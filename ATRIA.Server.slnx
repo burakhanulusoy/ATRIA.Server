@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/Core/">
+    <Project Path="Core/ATRIA.Application/ATRIA.Application.csproj" />
+    <Project Path="Core/ATRIA.Domain/ATRIA.Domain.csproj" />
+  </Folder>
+  <Folder Name="/Infrastructure/">
+    <Project Path="Infrastructure/ATRIA.Infrastructure/ATRIA.Infrastructure.csproj" />
+    <Project Path="Infrastructure/ATRIA.Persistence/ATRIA.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/Presentation/">
+    <Project Path="Presentation/ATRIA.API/ATRIA.API.csproj" />
+  </Folder>
+</Solution>
