@@ -1,4 +1,5 @@
-﻿using ATRIA.API.Endpoints.Departments;
+﻿using ATRIA.API.Endpoints.Auth;
+using ATRIA.API.Endpoints.Departments;
 
 namespace ATRIA.API.Registrations;
 
@@ -9,5 +10,6 @@ public static class EndpointRegistrations
     public static void MapAllEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapDepartmentEndpoints();
+        app.MapAuthEndpoints();
     }
 }

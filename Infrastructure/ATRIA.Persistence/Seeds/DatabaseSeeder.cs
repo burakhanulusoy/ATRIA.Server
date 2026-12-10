@@ -1,0 +1,214 @@
+﻿using ATRIA.Domain.Constants;
+using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
+using ATRIA.Persistence.Context;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ATRIA.Persistence.Seeds;
+
+// Uygulama açılırken veritabanına başlangıç verilerini ekler.
+//   - Roller: HER ortamda (canlıda da gerekli).
+//   - Test verisi (ABC Yazılım + kullanıcılar): SADECE geliştirmede.
+// "Yoksa ekle, varsa dokunma" mantığıyla yazıldı; uygulama her açıldığında güvenle çalışır.
+public static class DatabaseSeeder
+{
+    // Filmdeki örnek şirketin sabit Id'si (Secrets.json'daki DevTestUser:CompanyId ile aynı).
+    private static readonly Guid TestCompanyId = Guid.Parse("0193a1b2-0000-7000-8000-000000000001");
+    private const string TestCompanyCode = "ABC-4821";
+
+    public static async Task SeedAsync(IServiceProvider serviceProvider, IConfiguration configuration, bool includeDevelopmentData)
+    {
+        // Seed bir HTTP isteğinin içinde çalışmıyor; AppDbContext ve UserManager "Scoped" servisler.
+        // Scoped servisleri istek dışında kullanabilmek için kendimiz geçici bir kapsam (scope) açıyoruz.
+        using var scope = serviceProvider.CreateScope();
+        var services = scope.ServiceProvider;
+
+        // 1) ROLLER (her ortamda)
+        var roleManager = services.GetRequiredService<RoleManager<AppRole>>();
+        await SeedRolesAsync(roleManager);
+
+        // 2) TEST VERİSİ (sadece geliştirmede)
+        if (!includeDevelopmentData)
+        {
+            return;
+        }
+
+        string? password = configuration["DevSeed:Password"];
+        if (string.IsNullOrEmpty(password))
+        {
+            throw new InvalidOperationException("Secrets.json'da 'DevSeed:Password' bulunamadı.");
+        }
+
+        var context = services.GetRequiredService<AppDbContext>();
+        var userManager = services.GetRequiredService<UserManager<AppUser>>();
+
+        await SeedDevelopmentDataAsync(context, userManager, password);
+    }
+
+    // ---------- ROLLER ----------
+    private static async Task SeedRolesAsync(RoleManager<AppRole> roleManager)
+    {
+        // Rol adı (kodda kullanılan) → ekranda görünen Türkçe ad
+        var roles = new Dictionary<string, string>
+        {
+            { RoleNames.AppOwner, "Uygulama sahibi" },
+            { RoleNames.Manager, "Müdür" },
+            { RoleNames.HumanResources, "İnsan Kaynakları" },
+            { RoleNames.DepartmentManager, "Departman yöneticisi" },
+            { RoleNames.Employee, "Çalışan" }
+        };
+
+        foreach (var role in roles)
+        {
+            // Rol zaten varsa atla.
+            if (await roleManager.RoleExistsAsync(role.Key))
+            {
+                continue;
+            }
+
+            var result = await roleManager.CreateAsync(new AppRole { Name = role.Key, DisplayName = role.Value });
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException($"'{role.Key}' rolü oluşturulamadı.");
+            }
+        }
+    }
+
+    // ---------- TEST VERİSİ ----------
+    private static async Task SeedDevelopmentDataAsync(AppDbContext context, UserManager<AppUser> userManager, string password)
+    {
+        // 1) Şirket: ABC Yazılım (SQL ile eklemiştik; yoksa burada oluşur)
+        var company = await context.Companies.FirstOrDefaultAsync(c => c.Code == TestCompanyCode);
+        if (company == null)
+        {
+            company = new Company
+            {
+                Id = TestCompanyId,
+                Name = "ABC Yazılım A.Ş.",
+                Code = TestCompanyCode,
+                Sector = "Yazılım ve bilişim",
+                TaxOffice = "Kadıköy",
+                TaxNumber = "4820193756",
+                Phone = "0216 000 00 00",
+                Email = "info@abcyazilim.com",
+                Address = "Rasimpaşa Mah. Söğütlüçeşme Cad. No: 118 Kat: 4, Kadıköy / İstanbul",
+                Plan = SubscriptionPlan.Trial,
+                Status = CompanyStatus.Active,
+                SubscriptionEndDate = new DateOnly(2027, 3, 31),
+                UserLimit = 25
+            };
+            context.Companies.Add(company);
+            await context.SaveChangesAsync();
+        }
+
+        // 2) Departmanlar: katta departman varsa onu kullan, yoksa filmdeki adla oluştur.
+        var software = await GetOrCreateDepartmentAsync(context, company.Id, 3, "Yazılım", 10);
+        var finance = await GetOrCreateDepartmentAsync(context, company.Id, 2, "Maliye", 8);
+        var admin = await GetOrCreateDepartmentAsync(context, company.Id, 1, "İdari ofis", 6);
+
+        // 3) Kullanıcılar (filmdeki ekip). Kullanıcı adı = LoginName, Identity UserName = "ABC-4821:loginName".
+        await CreateUserIfMissingAsync(userManager, password, RoleNames.Manager, company, null,
+            "selim.erturk", "Selim", "Ertürk", "Genel Müdür");
+
+        await CreateUserIfMissingAsync(userManager, password, RoleNames.HumanResources, company, admin,
+            "gul.kara", "Gül", "Kara", "İK Uzmanı");
+
+        var zeynep = await CreateUserIfMissingAsync(userManager, password, RoleNames.DepartmentManager, company, software,
+            "zeynep.arslan", "Zeynep", "Arslan", "Yazılım Ekip Lideri");
+
+        await CreateUserIfMissingAsync(userManager, password, RoleNames.Employee, company, software,
+            "ahmet.yilmaz", "Ahmet", "Yılmaz", "Backend Geliştirici");
+
+        await CreateUserIfMissingAsync(userManager, password, RoleNames.Employee, company, software,
+            "ayse.koc", "Ayşe", "Koç", "Backend Geliştirici");
+
+        // Uygulama sahibi: şirketi YOK. UserName'inde ":" yok, yani hiçbir şirket kullanıcısıyla karışamaz.
+        // (Uygulama sahibinin nasıl giriş yapacağını giriş adımında netleştireceğiz.)
+        await CreateUserIfMissingAsync(userManager, password, RoleNames.AppOwner, null, null,
+            "burak.ulusoy", "Burak", "Ulusoy", "Uygulama sahibi");
+
+        // 4) Zeynep'i Yazılım departmanının yöneticisi yap (zaten değilse).
+        if (software.ManagerId != zeynep.Id)
+        {
+            software.ManagerId = zeynep.Id;
+            await context.SaveChangesAsync();
+        }
+    }
+
+    // Şirketin verilen katındaki departmanı getirir; yoksa oluşturur.
+    private static async Task<Department> GetOrCreateDepartmentAsync(AppDbContext context, Guid companyId, int floor, string name, int capacity)
+    {
+        // DİKKAT: Burada HTTP isteği ve token YOK, yani CurrentCompanyId null. Şirket filtresi açık kalsaydı
+        // hiçbir departman bulunamazdı. Bu yüzden SADECE şirket filtresini bilerek kapatıyoruz ve şirketi
+        // sorguya kendimiz yazıyoruz. (DbContext adımında "arka plan işlerinde filtreyi bilerek kapatırız" demiştik;
+        // ilk gerçek örneği bu.) Soft delete filtresi açık kalıyor: silinmiş departmanlar sayılmıyor.
+        var department = await context.Departments
+            .IgnoreQueryFilters(new[] { QueryFilterNames.Company })
+            .FirstOrDefaultAsync(d => d.CompanyId == companyId && d.Floor == floor);
+
+        if (department != null)
+        {
+            return department;
+        }
+
+        department = new Department
+        {
+            CompanyId = companyId,
+            Name = name,
+            Floor = floor,
+            Capacity = capacity
+        };
+        context.Departments.Add(department);
+        await context.SaveChangesAsync();
+
+        return department;
+    }
+
+    // Kullanıcı yoksa oluşturur ve rol atar; varsa olanı döndürür.
+    private static async Task<AppUser> CreateUserIfMissingAsync(
+        UserManager<AppUser> userManager, string password, string role,
+        Company? company, Department? department,
+        string loginName, string firstName, string lastName, string title)
+    {
+        // Şirketi varsa "KOD:kullanıcıadı", yoksa (uygulama sahibi) sadece kullanıcı adı.
+        string userName = company == null ? loginName : $"{company.Code}:{loginName}";
+
+        var existingUser = await userManager.FindByNameAsync(userName);
+        if (existingUser != null)
+        {
+            return existingUser;
+        }
+
+        // Test e-postaları gerçek değil (.local uzantısı hiçbir yere gitmez).
+        string emailDomain = company == null ? "atria.local" : "abcyazilim.local";
+
+        var user = new AppUser
+        {
+            UserName = userName,
+            LoginName = loginName,
+            Email = $"{loginName}@{emailDomain}",
+            EmailConfirmed = true,
+            FirstName = firstName,
+            LastName = lastName,
+            Title = title,
+            CompanyId = company?.Id,
+            DepartmentId = department?.Id,
+            Status = AccountStatus.Active,            // Test kullanıcıları ilk giriş adımını atlasın
+            KvkkAcceptedAt = DateTime.UtcNow
+        };
+
+        // CreateAsync: şifreyi kurallara göre kontrol eder, hash'ler ve kaydeder.
+        var createResult = await userManager.CreateAsync(user, password);
+        if (!createResult.Succeeded)
+        {
+            string errors = string.Join(", ", createResult.Errors.Select(e => e.Description));
+            throw new InvalidOperationException($"'{userName}' oluşturulamadı: {errors}");
+        }
+
+        await userManager.AddToRoleAsync(user, role);
+        return user;
+    }
+}

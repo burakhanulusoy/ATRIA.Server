@@ -4,6 +4,7 @@ using ATRIA.API.Registrations;
 using ATRIA.Application.Extensions;
 using ATRIA.Infrastructure.Extensions;
 using ATRIA.Persistence.Extensions;
+using ATRIA.Persistence.Seeds;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,7 +24,9 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
-
+// ================= BAŞLANGIÇ VERİLERİ =================
+// Roller her ortamda, test verisi (ABC Yazılım + kullanıcılar) sadece geliştirmede.
+await DatabaseSeeder.SeedAsync(app.Services, app.Configuration, app.Environment.IsDevelopment());
 // ================= İSTEK HATTI (middleware sırası ÖNEMLİ: yukarıdan aşağı çalışır) =================
 
 // 1) En başta: sonraki adımların herhangi birinde hata olursa GlobalExceptionHandler yakalar.

@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Domain.Entities;
 using ATRIA.Persistence.Context;
 using ATRIA.Persistence.Interceptors;
 using ATRIA.Persistence.Repositories;
@@ -35,7 +36,35 @@ public static class ServiceRegistration
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 
+        // ---------- IDENTITY (YENİ) ----------
+        // AddIdentityCore: Identity'nin ÇEKİRDEĞİ. Kullanıcı yönetimi (UserManager), şifre hash'leme, kilitleme.
+        // ZenBlog'daki AddIdentity'den farkı: AddIdentity cookie ile giriş altyapısını da kurar; biz JWT kullandığımız
+        // için cookie'ye ihtiyacımız yok. ZenBlog'da "önce Persistence, sonra Infrastructure kaydedilmeli" diye bir
+        // sıralama sorunu vardı; sebebi AddIdentity'nin cookie ayarlarıydı. AddIdentityCore ile o sorun hiç yok.
+        services.AddIdentityCore<AppUser>(options =>
+        {
+            // Şifre kuralları ("Yeni şifre belirleme" tasarımındaki kurallar)
+            options.Password.RequiredLength = 8;               // En az 8 karakter
+            options.Password.RequireUppercase = true;          // Büyük harf
+            options.Password.RequireLowercase = true;          // Küçük harf
+            options.Password.RequireDigit = true;              // En az bir rakam
+            options.Password.RequireNonAlphanumeric = false;   // Özel karakter (!, ? gibi) ZORUNLU DEĞİL (tasarımda yok)
+            // "Geçici şifreden farklı" kuralını Identity bilmez; onu şifre değiştirme handler'ında biz kontrol edeceğiz.
 
+            // Kullanıcı
+            options.User.RequireUniqueEmail = true;   // Aynı e-posta iki hesapta olamaz
+            // UserName'de izin verilen karakterler. Varsayılan listenin sonuna ":" ekledik, çünkü UserName'i
+            // "ŞİRKETKODU:kullanıcıadı" olarak tutuyoruz (örn. "ABC-4821:ahmet.yilmaz"). AppUser'da anlatmıştık.
+            options.User.AllowedUserNameCharacters =
+                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+:";
+
+            // Kilitleme: 5 hatalı şifreden sonra hesap 15 dakika kilitlenir (kaba kuvvet saldırısına karşı).
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            options.Lockout.AllowedForNewUsers = true;
+        })
+        .AddRoles<AppRole>()                          // Rolleri de kullan (RoleManager<AppRole>)
+        .AddEntityFrameworkStores<AppDbContext>();    // Kullanıcı ve rolleri bizim AppDbContext'e (PostgreSQL) kaydet
 
 
 

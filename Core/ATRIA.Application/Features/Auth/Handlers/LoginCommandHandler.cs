@@ -1,0 +1,133 @@
+﻿using ATRIA.Application.Base;
+using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.Auth.Commands;
+using ATRIA.Application.Features.Auth.Results;
+using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
+using MediatR;
+using Microsoft.AspNetCore.Identity;
+
+namespace ATRIA.Application.Features.Auth.Handlers;
+
+public class LoginCommandHandler(
+    UserManager<AppUser> userManager,
+    IRepository<Company> companyRepository,
+    IUnitOfWork unitOfWork,
+    IJwtService jwtService)
+    : IRequestHandler<LoginCommand, BaseResult<LoginResult>>
+{
+    // Şirket kodu, kullanıcı adı ya da şifre yanlışsa HEP bu mesaj: hangisinin yanlış olduğunu söylemiyoruz.
+    private const string InvalidCredentialsMessage = "Şirket kodu, kullanıcı adı ya da şifre hatalı.";
+
+    public async Task<BaseResult<LoginResult>> Handle(LoginCommand request, CancellationToken cancellationToken)
+    {
+        // Kullanıcının yazdıklarını düzenle: baştaki/sondaki boşlukları at.
+        // Şirket kodları büyük harfle ("ABC-4821"), kullanıcı adları küçük harfle ("ahmet.yilmaz") tutuluyor.
+        string companyCode = request.CompanyCode.Trim().ToUpperInvariant();
+        string loginName = request.LoginName.Trim().ToLowerInvariant();
+
+        // ---------- 1) ŞİRKET VE IDENTITY KULLANICI ADI ----------
+        Company? company = null;
+        string userName;
+
+        if (string.IsNullOrEmpty(companyCode))
+        {
+            // Şirket kodu yok → uygulama sahibi girişi. Onun UserName'i sadece kullanıcı adı.
+            userName = loginName;
+        }
+        else
+        {
+            // Companies tablosunda sadece soft delete filtresi var (şirket filtresi yok), kod ile bulabiliriz.
+            company = await companyRepository.GetFirstAsync(c => c.Code == companyCode);
+            if (company == null)
+            {
+                return BaseResult<LoginResult>.Unauthorized(InvalidCredentialsMessage);
+            }
+
+            if (company.Status == CompanyStatus.Suspended)
+            {
+                return BaseResult<LoginResult>.Forbidden("Şirketinizin hesabı askıya alınmış. Yöneticinizle iletişime geçin.");
+            }
+
+            userName = $"{company.Code}:{loginName}";   // "ABC-4821:ahmet.yilmaz"
+        }
+
+        // ---------- 2) KULLANICI ----------
+        AppUser? user = await userManager.FindByNameAsync(userName);
+        if (user == null)
+        {
+            return BaseResult<LoginResult>.Unauthorized(InvalidCredentialsMessage);
+        }
+
+        // Ek güvenlik: şirket kodu olmadan sadece uygulama sahibi (şirketi olmayan) girebilir.
+        if (company == null && user.CompanyId != null)
+        {
+            return BaseResult<LoginResult>.Unauthorized(InvalidCredentialsMessage);
+        }
+
+        // ---------- 3) KİLİT ----------
+        // 5 hatalı denemeden sonra Identity hesabı 15 dakika kilitler (ServiceRegistration'daki Lockout ayarları).
+        if (await userManager.IsLockedOutAsync(user))
+        {
+            return BaseResult<LoginResult>.Unauthorized("Çok fazla hatalı deneme yapıldı. Lütfen 15 dakika sonra tekrar deneyin.");
+        }
+
+        // ---------- 4) ŞİFRE ----------
+        // CheckPasswordAsync: yazılan şifreyi hash'leyip veritabanındaki hash ile karşılaştırır.
+        bool passwordCorrect = await userManager.CheckPasswordAsync(user, request.Password);
+        if (!passwordCorrect)
+        {
+            // Hatalı deneme sayısını 1 artır. 5'e ulaşınca Identity hesabı kendisi kilitler.
+            await userManager.AccessFailedAsync(user);
+            return BaseResult<LoginResult>.Unauthorized(InvalidCredentialsMessage);
+        }
+
+        // ---------- 5) HESAP DURUMU (şifre doğruysa, özel mesaj göstermek güvenli) ----------
+        if (user.Status == AccountStatus.Closed)
+        {
+            return BaseResult<LoginResult>.Forbidden("Hesabınız kapatılmış. Şirketinizin yöneticisi veya İK ile iletişime geçin.");
+        }
+
+        if (user.Status == AccountStatus.Draft)
+        {
+            // Taslak kişinin henüz hesabı yok (şifresi de olmaz); buraya normalde hiç gelinmez.
+            return BaseResult<LoginResult>.Unauthorized(InvalidCredentialsMessage);
+        }
+
+        // ---------- 6) BAŞARILI GİRİŞ ----------
+        // Hatalı deneme sayacını sıfırla (önceki yanlış denemeler unutulsun).
+        await userManager.ResetAccessFailedCountAsync(user);
+
+        // Son giriş zamanı ("Kişiler" ekranındaki Son giriş sütunu). UpdateAsync kullanıcıyı kaydeder.
+        user.LastLoginAt = DateTime.UtcNow;
+        await userManager.UpdateAsync(user);
+
+        // Şirket "Kurulumda" ise (müdür henüz hiç girmemişti) artık "Aktif" olur.
+        if (company != null && company.Status == CompanyStatus.Setup)
+        {
+            company.Status = CompanyStatus.Active;
+            companyRepository.Update(company);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        // ---------- 7) TOKEN ----------
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        JwtToken token = jwtService.CreateToken(user, roles);
+
+        var result = new LoginResult
+        {
+            AccessToken = token.Value,
+            ExpiresAt = token.ExpiresAt,
+            FullName = user.FullName,
+            Title = user.Title,
+            ProfilePhotoUrl = user.ProfilePhotoUrl,
+            CompanyName = company?.Name,
+            Roles = roles.ToList(),
+            RequiresPasswordChange = user.Status == AccountStatus.PendingFirstLogin,
+            RequiresKvkkConsent = user.KvkkAcceptedAt == null
+        };
+
+        return BaseResult<LoginResult>.Success(result);
+    }
+}
