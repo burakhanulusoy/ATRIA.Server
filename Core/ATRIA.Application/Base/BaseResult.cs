@@ -7,67 +7,138 @@ namespace ATRIA.Application.Base;
 // Her handler'ın döndürdüğü tek tip sonuç. Angular her cevabı aynı formatta alır:
 //   { "data": ..., "errors": [...], "isSuccessful": true/false }
 // ZenBlog'daki BaseResult'ın aynısı. Eklenen tek şey ErrorType ve onun kısayol metotları.
+//
+// <T> nedir? Sonucun içinde dönecek verinin tipi. Departman listesi dönüyorsa BaseResult<List<DepartmentDto>>,
+// veri dönmüyorsa (silme gibi) BaseResult<object> yazarız. Sınıf bir kere yazılır, her tiple kullanılır.
 public class BaseResult<T> : IBaseResult
 {
-    // Başarılıysa dönen veri. Hatada boş.
+    // Başarılıysa dönen veri. Hatada boş (null) kalır. "T?" = boş olabilir demek.
     public T? Data { get; init; }
 
-    // Hata listesi. Boşsa sonuç başarılıdır. [] = boş liste (C# 12 koleksiyon ifadesi, "new List<Error>()" ile aynı).
-    public IReadOnlyList<Error> Errors { get; init; } = [];
+    // Hata listesi. Başlangıçta boş bir liste; hata yoksa boş kalır.
+    // init: bu alan SADECE nesne oluşturulurken doldurulabilir, sonra değiştirilemez.
+    // Neden? Handler bir sonuç ürettikten sonra o sonucun yolda (behavior, endpoint) değiştirilmesini istemiyoruz.
+    public IReadOnlyList<Error> Errors { get; init; } = new List<Error>();
 
-    // Hata yoksa başarılı. Ayrı bir bool tutmuyoruz; tek bilgi kaynağı Errors listesi (ZenBlog'daki gibi).
-    public bool IsSuccessful => Errors.Count == 0;
+    // Sonuç başarılı mı? Ayrı bir bool tutmuyoruz: hata listesi boşsa başarılıdır.
+    // Böylece "IsSuccessful = true ama listede hata var" gibi çelişkili bir durum asla oluşamaz.
+    public bool IsSuccessful
+    {
+        get
+        {
+            return Errors.Count == 0;
+        }
+    }
 
-    // Hatanın türü. [JsonIgnore]: Angular'a gönderilmez. Tür bilgisini zaten HTTP durum kodu (404, 403...) taşıyor;
-    // böylece cevabın JSON formatı ZenBlog'dakiyle birebir aynı kalır.
+    // Hatanın türü (NotFound, Forbidden...). API bu türe bakıp doğru HTTP kodunu döner.
+    // [JsonIgnore]: Bu alan Angular'a gönderilen JSON'a YAZILMAZ. Türü zaten HTTP kodu (404, 403) söylüyor;
+    // böylece Angular'ın gördüğü cevap ZenBlog'dakiyle birebir aynı kalıyor (data, errors, isSuccessful).
     [JsonIgnore]
     public ErrorType ErrorType { get; init; } = ErrorType.None;
 
-    // init: sadece oluşturulurken atanabilir, sonra değiştirilemez. Sonuç bir kez üretilir, yolda değişmez.
+
+    // =====================================================================================
+    // AŞAĞIDAKİ METOTLARIN HEPSİ "static": nesne oluşturmadan doğrudan sınıf adıyla çağrılır.
+    //   BaseResult<object>.Success()    ← "new BaseResult<object>()" yazmamıza gerek kalmaz
+    // Bunlara "factory (üretici) metot" denir: sonucu doğru şekilde kurup geri verirler.
+    // Neden? Her handler'da "new BaseResult { Errors = ..., ErrorType = ... }" diye elle kurarsak
+    // birinde ErrorType'ı unuturuz. Factory metotlar sonucu her seferinde aynı ve doğru kurar.
+    // =====================================================================================
+
 
     // ---------- BAŞARI ----------
 
-    public static BaseResult<T> Success(T data) => new() { Data = data };
+    // Veri döndüren başarılı sonuç. Örnek: return BaseResult<List<DepartmentDto>>.Success(departmanlar);
+    public static BaseResult<T> Success(T data)
+    {
+        return new BaseResult<T> { Data = data };
+    }
 
-    // Veri döndürmeyen işlemler için (silme, güncelleme). ZenBlog'daki BaseResult<object>.Success() kullanımı.
-    public static BaseResult<T> Success() => new();
+    // Veri döndürmeyen başarılı sonuç (silme, güncelleme). Örnek: return BaseResult<object>.Success();
+    public static BaseResult<T> Success()
+    {
+        return new BaseResult<T>();
+    }
+
 
     // ---------- GENEL HATA ----------
 
-    // Tek mesajlı hata. Türü verilmezse Failure (400) sayılır.
-    // Örnek: BaseResult<object>.Fail("Departman sadece içinde kimse yokken silinebilir.")
+    // Tek mesajlı hata. "type" verilmezse Failure (400) sayılır (= ErrorType.Failure varsayılan değer).
+    // Örnek: return BaseResult<object>.Fail("Departman sadece içinde kimse yokken silinebilir.");
     public static BaseResult<T> Fail(string message, ErrorType type = ErrorType.Failure)
-        => new() { Errors = [new Error(string.Empty, message)], ErrorType = type };
+    {
+        // Genel hata belirli bir form alanına ait değil, bu yüzden PropertyName boş.
+        var errors = new List<Error>();
+        errors.Add(new Error(string.Empty, message));
 
-    // Belirli bir form alanına ait hata. Angular hatayı ilgili input'un altında gösterebilir.
-    // Örnek: BaseResult<object>.Fail("Capacity", "Kapasite kişi sayısının altına düşürülemez.")
+        return new BaseResult<T> { Errors = errors, ErrorType = type };
+    }
+
+    // Belirli bir form alanına ait hata. Angular bu hatayı ilgili input'un altında gösterebilir.
+    // Örnek: return BaseResult<object>.Fail("Capacity", "Kapasite kişi sayısının altına düşürülemez.");
     public static BaseResult<T> Fail(string propertyName, string message, ErrorType type = ErrorType.Failure)
-        => new() { Errors = [new Error(propertyName, message)], ErrorType = type };
+    {
+        var errors = new List<Error>();
+        errors.Add(new Error(propertyName, message));
 
-    // ---------- TÜRE ÖZEL KISAYOLLAR (okunurluk için) ----------
-    // "Fail(mesaj, ErrorType.NotFound)" yerine "NotFound(mesaj)" yazarız; handler'ı okuyan niyeti hemen anlar.
+        return new BaseResult<T> { Errors = errors, ErrorType = type };
+    }
 
-    public static BaseResult<T> NotFound(string message) => Fail(message, ErrorType.NotFound);
-    public static BaseResult<T> Forbidden(string message) => Fail(message, ErrorType.Forbidden);
-    public static BaseResult<T> Conflict(string message) => Fail(message, ErrorType.Conflict);
-    public static BaseResult<T> Unauthorized(string message) => Fail(message, ErrorType.Unauthorized);
+
+    // ---------- TÜRE ÖZEL KISAYOLLAR ----------
+    // Hepsi yukarıdaki Fail'i çağırıyor, sadece türü kendileri veriyor.
+    // Handler'da "Fail(mesaj, ErrorType.NotFound)" yerine "NotFound(mesaj)" yazarız; okuyan niyeti hemen anlar.
+
+    // 404: Kayıt bulunamadı. Örnek: return BaseResult<object>.NotFound("Departman bulunamadı.");
+    public static BaseResult<T> NotFound(string message)
+    {
+        return Fail(message, ErrorType.NotFound);
+    }
+
+    // 403: Giriş yapmış ama bu işe yetkisi yok.
+    public static BaseResult<T> Forbidden(string message)
+    {
+        return Fail(message, ErrorType.Forbidden);
+    }
+
+    // 409: Çakışma (aynı kata ikinci departman, aynı kullanıcı adı...).
+    public static BaseResult<T> Conflict(string message)
+    {
+        return Fail(message, ErrorType.Conflict);
+    }
+
+    // 401: Kim olduğu doğrulanamadı (şifre yanlış...).
+    public static BaseResult<T> Unauthorized(string message)
+    {
+        return Fail(message, ErrorType.Unauthorized);
+    }
+
 
     // ---------- DIŞ KAYNAKLI HATALARI ÇEVİRME (ZenBlog'dakiler) ----------
 
-    // FluentValidation hatalarını bizim formata çevirir. Tür: Validation (400).
+    // FluentValidation'ın hatalarını bizim Error formatına çevirir. Tür: Validation (400).
+    // Validator birden çok hata döndürebilir (Ad boş, e-posta hatalı...); hepsini listeye ekliyoruz.
     public static BaseResult<T> Fail(IEnumerable<ValidationFailure> failures)
-        => new()
+    {
+        var errors = new List<Error>();
+        foreach (var failure in failures)
         {
-            Errors = failures.Select(f => new Error(f.PropertyName, f.ErrorMessage)).ToList(),
-            ErrorType = ErrorType.Validation
-        };
+            errors.Add(new Error(failure.PropertyName, failure.ErrorMessage));
+        }
 
-    // Identity hatalarını (örn. "Şifre en az 8 karakter olmalı") bizim formata çevirir. Tür: Validation (400).
-    // Identity'de alan adı yok; ZenBlog'daki gibi hata kodunu (PasswordTooShort) PropertyName'e koyuyoruz.
+        return new BaseResult<T> { Errors = errors, ErrorType = ErrorType.Validation };
+    }
+
+    // Identity'nin hatalarını (örn. "Şifre en az 8 karakter olmalı") bizim formata çevirir. Tür: Validation (400).
+    // Identity hatalarında form alanı adı yok; ZenBlog'daki gibi hata kodunu (PasswordTooShort) PropertyName'e koyuyoruz.
     public static BaseResult<T> Fail(IEnumerable<IdentityError> identityErrors)
-        => new()
+    {
+        var errors = new List<Error>();
+        foreach (var identityError in identityErrors)
         {
-            Errors = identityErrors.Select(e => new Error(e.Code, e.Description)).ToList(),
-            ErrorType = ErrorType.Validation
-        };
+            errors.Add(new Error(identityError.Code, identityError.Description));
+        }
+
+        return new BaseResult<T> { Errors = errors, ErrorType = ErrorType.Validation };
+    }
 }

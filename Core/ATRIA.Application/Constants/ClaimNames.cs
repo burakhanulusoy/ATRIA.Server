@@ -8,8 +8,3 @@ public static class ClaimNames
 {
     public const string CompanyId = "companyId";
 }
-
-
-//Neden departman Id'si token'da yok? Token bir kere üretilir ve süresi dolana kadar değişmez.
-//İK kişinin departmanını değiştirirse token'daki eski departman yanlış kalır. Şirket ise hiç değişmez
-//, o yüzden token'a güvenle konur. Departman gerektiğinde veritabanından okunacak.

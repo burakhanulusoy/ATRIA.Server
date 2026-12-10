@@ -1,0 +1,45 @@
+﻿using ATRIA.Application.Behaviors;
+using FluentValidation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ATRIA.Application.Extensions;
+
+// Application katmanının servislerini DI'a kaydeder. Program.cs'ten tek satırla çağrılır.
+public static class ServiceRegistration
+{
+    public static IServiceCollection AddApplicationServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        // Bu projenin (Application) derlenmiş hali. MediatR, AutoMapper ve FluentValidation
+        // handler'ları, profilleri ve validator'ları bunun içinde arayıp bulacak.
+        var assembly = typeof(ServiceRegistration).Assembly;
+
+        // ---------- MEDIATR ----------
+        services.AddMediatR(cfg =>
+        {
+            // Lisans anahtarı Secrets.json'dan okunuyor. Yoksa MediatR yine çalışır ama loga uyarı yazar.
+            cfg.LicenseKey = configuration["LuckyPenny:MediatRLicenseKey"];
+
+            // Application içindeki bütün handler'ları bul ve kaydet. Yeni handler eklediğinde buraya dokunmazsın.
+            cfg.RegisterServicesFromAssembly(assembly);
+
+            // Behavior'lar. SIRA ÖNEMLİ: ilk eklenen en dışta çalışır (soğanın dış katmanı).
+            // Logging dışta: validasyon hatası da dahil her isteğin süresini ve sonucunu görür.
+            cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
+            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+        });
+
+        // ---------- AUTOMAPPER ----------
+        // Application içindeki bütün Profile sınıflarını bulur (DepartmentProfile gibi).
+        services.AddAutoMapper(cfg =>
+        {
+            cfg.LicenseKey = configuration["LuckyPenny:AutoMapperLicenseKey"];
+        }, assembly);
+
+        // ---------- FLUENTVALIDATION ----------
+        // Application içindeki bütün validator'ları bulur ve kaydeder.
+        services.AddValidatorsFromAssembly(assembly);
+
+        return services;
+    }
+}

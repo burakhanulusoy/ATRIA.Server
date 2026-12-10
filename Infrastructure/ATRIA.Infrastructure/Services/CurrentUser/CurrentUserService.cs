@@ -6,23 +6,84 @@ using System.Security.Claims;
 namespace ATRIA.Infrastructure.Services.CurrentUser;
 
 // İstekteki token'dan kullanıcı bilgilerini okur.
-// IHttpContextAccessor: o anki HTTP isteğine (HttpContext) her yerden erişmeyi sağlar.
 // Token'ı JWT middleware'i zaten doğrulayıp HttpContext.User'a koymuş oluyor; biz sadece okuyoruz.
+//
+// Primary constructor: "(IHttpContextAccessor httpContextAccessor)" sınıf adının yanında yazılıyor.
+// Ayrı bir alan (_httpContextAccessor) ve constructor gövdesi yazmaya gerek kalmıyor;
+// httpContextAccessor parametresi sınıfın her yerinden doğrudan kullanılabiliyor. DI yine aynı şekilde verir.
 public class CurrentUserService(IHttpContextAccessor httpContextAccessor) : ICurrentUserService
 {
-    // Kısayol: o anki isteğin kullanıcısı. İstek yoksa (örn. arka plan işi) null.
-    private ClaimsPrincipal? User => httpContextAccessor.HttpContext?.User;
+    // Giriş yapmış mı?
+    public bool IsAuthenticated
+    {
+        get
+        {
+            ClaimsPrincipal? user = GetUser();
 
-    public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
+            // Kullanıcı ya da kimlik bilgisi yoksa giriş yapılmamıştır.
+            if (user?.Identity == null)
+            {
+                return false;
+            }
 
-    public Guid? UserId => GetGuidClaim(ClaimTypes.NameIdentifier);
+            return user.Identity.IsAuthenticated;
+        }
+    }
 
-    public Guid? CompanyId => GetGuidClaim(ClaimNames.CompanyId);
+    // Giriş yapanın kullanıcı Id'si. Token'da "NameIdentifier" adıyla duruyor.
+    public Guid? UserId
+    {
+        get
+        {
+            return GetGuidClaim(ClaimTypes.NameIdentifier);
+        }
+    }
 
-    public bool IsInRole(string role) => User?.IsInRole(role) ?? false;
+    // Giriş yapanın şirket Id'si. Token'da bizim verdiğimiz "companyId" adıyla duruyor.
+    public Guid? CompanyId
+    {
+        get
+        {
+            return GetGuidClaim(ClaimNames.CompanyId);
+        }
+    }
 
-    // Token'daki bir bilgiyi Guid'e çevirir. Bilgi yoksa ya da Guid değilse null döner, hata fırlatmaz.
-    // TryParse: "çevirebilirsen çevir, çeviremezsen false de" demek; bozuk bir token uygulamayı çökertmez.
+    // Giriş yapan bu rolde mi? Giriş yapılmadıysa her zaman false.
+    public bool IsInRole(string role)
+    {
+        ClaimsPrincipal? user = GetUser();
+
+        if (user == null)
+        {
+            return false;
+        }
+
+        return user.IsInRole(role);
+    }
+
+    // O anki isteğin kullanıcısını verir.
+    // HTTP isteği olmayan yerlerde (örneğin arka plan işlerinde) HttpContext yoktur; o zaman null döner.
+    // "?." → HttpContext null ise hata vermeden null döndürür.
+    private ClaimsPrincipal? GetUser()
+    {
+        return httpContextAccessor.HttpContext?.User;
+    }
+
+    // Token'daki bir bilgiyi (claim) okuyup Guid'e çevirir.
+    // Bilgi yoksa ya da Guid formatında değilse null döner, HATA FIRLATMAZ;
+    // böylece eksik ya da bozuk bir token uygulamayı çökertmez, sadece "bilgi yok" sayılır.
     private Guid? GetGuidClaim(string claimType)
-        => Guid.TryParse(User?.FindFirstValue(claimType), out var id) ? id : null;
+    {
+        // Token'da bu adla bir bilgi var mı? Varsa değerini (metin olarak) al. Kullanıcı yoksa null.
+        string? value = GetUser()?.FindFirstValue(claimType);
+
+        // TryParse: "metni Guid'e çevirmeyi dene. Başarırsan true döner ve sonucu 'id'ye yazar,
+        // başaramazsan false döner." Hata fırlatmadan güvenli çeviri.
+        if (Guid.TryParse(value, out Guid id))
+        {
+            return id;
+        }
+
+        return null;
+    }
 }

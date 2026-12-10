@@ -8,75 +8,127 @@ using System.Reflection;
 
 namespace ATRIA.Persistence.Context;
 
-// DEĞİŞTİ: constructor'a ICurrentUserService geldi. Şirket filtresi "giriş yapan hangi şirkette?" bilgisini buradan alır.
+// =====================================================================================
+// AppDbContext: Veritabanının C#'taki karşılığı.
+// IdentityDbContext'ten türediği için Users, Roles, UserRoles gibi Identity tabloları otomatik gelir.
+// <AppUser, AppRole, Guid> = bizim kullanıcı sınıfımız, rol sınıfımız ve Id'lerin tipi.
+//
+// Primary constructor: DI bu sınıfı oluştururken iki şey verir:
+//   options     → bağlantı cümlesi, PostgreSQL ayarı, interceptor (Persistence ServiceRegistration'da kurduk)
+//   currentUser → giriş yapan kullanıcının bilgisi (Infrastructure'da kaydettik)
+// ": IdentityDbContext<...>(options)" → options'ı üst sınıfa iletir; EF ayarlarını oradan okur.
+// =====================================================================================
 public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserService currentUser)
     : IdentityDbContext<AppUser, AppRole, Guid>(options)
 {
-    public DbSet<Company> Companies => Set<Company>();
-    public DbSet<Department> Departments => Set<Department>();
+    // ---------- TABLOLAR ----------
+    // _context.Companies, _context.Departments diye kullanırız.
+    // Set<Company>() EF'in o tabloyu temsil eden nesnesini verir; EF bunu saklar, her seferinde aynısını döndürür.
+    public DbSet<Company> Companies
+    {
+        get { return Set<Company>(); }
+    }
 
-    // YENİ: Şirket filtresinin kullandığı değer: giriş yapanın şirketi.
-    // ÖNEMLİ: Bu bir PROPERTY ve DbContext'in üzerinde duruyor. EF Core filtreyi bir kere kurar (OnModelCreating
-    // uygulama boyunca bir kez çalışır) ama filtrede DbContext'in bir property'si geçtiği için bu değeri
-    // HER SORGUDA yeniden okur. Böylece Ahmet'in isteğinde ABC'nin, Oğuz'un isteğinde Nova'nın Id'si kullanılır.
-    private Guid? CurrentCompanyId => currentUser.CompanyId;
+    public DbSet<Department> Departments
+    {
+        get { return Set<Department>(); }
+    }
 
+    // ---------- GİRİŞ YAPANIN ŞİRKETİ ----------
+    // Şirket filtresi bu değeri kullanır. Ahmet ABC'den giriş yaptıysa ABC'nin Id'si, Oğuz Nova'dan girdiyse Nova'nınki.
+    // Giriş yapılmadıysa ya da uygulama sahibiyse null.
+    private Guid? CurrentCompanyId
+    {
+        get { return currentUser.CompanyId; }
+    }
+
+    // ---------- MODELİN KURULMASI ----------
+    // EF, uygulama açıldıktan sonra veritabanını ilk kez kullanacağı an bu metodu BİR KERE çalıştırır.
+    // Burada "hangi tablo var, hangi sütun ne uzunlukta, hangi filtre var" bilgilerini EF'e anlatıyoruz.
+    // EF sonucu saklar, bir daha çalıştırmaz.
     protected override void OnModelCreating(ModelBuilder builder)
     {
-        // 1) Identity tabloları
+        // 1) Önce Identity kendi tablolarını kursun. Bunu en başta çağırmazsak Identity tabloları eksik kalır.
         base.OnModelCreating(builder);
 
-        // 2) Configurations klasöründeki bütün ayarlar
+        // 2) Configurations klasöründeki bütün ayar dosyalarını (CompanyConfiguration, DepartmentConfiguration...)
+        //    bulup uygular. Yeni bir Configuration dosyası eklediğinde buraya dokunmana gerek yok.
         builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
-        // 3) Identity'nin yardımcı tablolarına sade isimler
+        // 3) Identity'nin yardımcı tablolarına "AspNet..." öneki yerine sade isimler veriyoruz.
         builder.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles");
         builder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims");
         builder.Entity<IdentityUserLogin<Guid>>().ToTable("UserLogins");
         builder.Entity<IdentityUserToken<Guid>>().ToTable("UserTokens");
         builder.Entity<IdentityRoleClaim<Guid>>().ToTable("RoleClaims");
 
-        // 4) DEĞİŞTİ: Global filtreler (soft delete + şirket) tek bir metotta
+        // 4) Global filtreleri ekle (soft delete + şirket).
         ApplyGlobalFilters(builder);
     }
 
-    // YENİ: Modeldeki her tabloya bakar ve uygun filtreleri ekler.
-    //   BaseEntity'den türeyen     → soft delete filtresi   (Company, Department, ...)
-    //   CompanyEntity'den türeyen  → şirket filtresi de     (Department, ...; ileride mesaj, izin, görev...)
-    // Department ikisinden de türediği için İKİ filtreyi birden alır; isimli filtre olduğu için birbirini silmezler.
+    // ---------- FİLTRELERİ DAĞITAN METOT ----------
+    // Modeldeki bütün tabloları tek tek dolaşır ve her birine uygun filtreyi ekler:
+    //   BaseEntity'den türüyorsa     → soft delete filtresi
+    //   CompanyEntity'den türüyorsa  → şirket filtresi de
     private void ApplyGlobalFilters(ModelBuilder builder)
     {
-        // ToList(): döngüde modele filtre ekliyoruz; listenin kopyası üzerinde dönmek daha güvenli.
-        var entityTypes = builder.Model.GetEntityTypes().Select(t => t.ClrType).ToList();
+        // Modeldeki bütün tablolar. ToList(): döngüde modele filtre ekliyoruz, kopyası üzerinde dönmek güvenli.
+        var entityTypes = builder.Model.GetEntityTypes().ToList();
 
-        foreach (var type in entityTypes)
+        foreach (var entityType in entityTypes)
         {
-            if (typeof(BaseEntity).IsAssignableFrom(type))
-                InvokeGenericFilter(nameof(ApplySoftDeleteFilter), type, builder);
+            // Tablonun C# sınıfı: typeof(Company), typeof(Department), typeof(AppUser)...
+            Type clrType = entityType.ClrType;
 
-            if (typeof(CompanyEntity).IsAssignableFrom(type))
-                InvokeGenericFilter(nameof(ApplyCompanyFilter), type, builder);
+            // Bu sınıf BaseEntity'den türüyor mu? Evet → soft delete filtresi ekle.
+            if (typeof(BaseEntity).IsAssignableFrom(clrType))
+            {
+                InvokeGenericFilter(nameof(ApplySoftDeleteFilter), clrType, builder);
+            }
+
+            // Bu sınıf CompanyEntity'den türüyor mu? Evet → şirket filtresi de ekle.
+            if (typeof(CompanyEntity).IsAssignableFrom(clrType))
+            {
+                InvokeGenericFilter(nameof(ApplyCompanyFilter), clrType, builder);
+            }
         }
     }
 
-    // YENİ: Önceki adımda döngünün içinde yazdığımız "metodu bul → tipi ver → çağır" işlemini tek yere topladık.
-    // Artık iki filtre metodu da aynı yardımcıyı kullanıyor; tekrar yok.
-    // BindingFlags.Instance: metotlar artık static değil (şirket filtresi "this"e, yani bu context'e ihtiyaç duyuyor).
-    // Invoke(this, ...): metodu BU context nesnesi üzerinden çağır.
+    // ---------- GENERIC METODU ÇAĞIRAN YARDIMCI ----------
+    // Örnek: InvokeGenericFilter("ApplyCompanyFilter", typeof(Department), builder)
+    //        → sonuçta ApplyCompanyFilter<Department>(builder) çağrılmış olur.
     private void InvokeGenericFilter(string methodName, Type entityType, ModelBuilder builder)
-        => typeof(AppDbContext)
-            .GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Instance)!
-            .MakeGenericMethod(entityType)
-            .Invoke(this, [builder]);
+    {
+        // 1) Metodu adıyla bul. NonPublic = private, Instance = static değil (bu nesneye ait).
+        MethodInfo? method = typeof(AppDbContext).GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Instance);
 
-    // Silinmişleri gizler: WHERE "IsDeleted" = false
-    // (DEĞİŞTİ: static değil artık; iki filtre metodu aynı şekilde çağrılsın diye.)
+        if (method == null)
+        {
+            // Sadece metot adını yanlış yazarsak buraya düşeriz; uygulama açılırken hemen fark ederiz.
+            throw new InvalidOperationException($"{methodName} metodu bulunamadı.");
+        }
+
+        // 2) Generic metoda gerçek tipi ver: ApplyCompanyFilter<TEntity> → ApplyCompanyFilter<Department>
+        MethodInfo genericMethod = method.MakeGenericMethod(entityType);
+
+        // 3) Çağır. "this" = bu AppDbContext üzerinden; parametre olarak builder'ı ver.
+        genericMethod.Invoke(this, new object[] { builder });
+    }
+
+    // ---------- FİLTRE 1: SOFT DELETE ----------
+    // Bu tablodan okurken silinmişleri getirme: WHERE "IsDeleted" = false
+    // "where TEntity : BaseEntity" → derleyici TEntity'de IsDeleted alanı olduğunu bilir.
     private void ApplySoftDeleteFilter<TEntity>(ModelBuilder builder) where TEntity : BaseEntity
-        => builder.Entity<TEntity>().HasQueryFilter(QueryFilterNames.SoftDelete, e => !e.IsDeleted);
+    {
+        builder.Entity<TEntity>().HasQueryFilter(QueryFilterNames.SoftDelete, e => !e.IsDeleted);
+    }
 
-    // YENİ: Sadece giriş yapanın şirketini gösterir: WHERE "CompanyId" = @CurrentCompanyId
-    // CurrentCompanyId null ise (uygulama sahibi, giriş yapılmamış istek, arka plan işi) eşitlik hiçbir kayıtta
-    // sağlanmaz ve HİÇBİR ŞEY dönmez. Bilerek böyle: şüphede kalırsan gösterme (güvenli varsayılan).
+    // ---------- FİLTRE 2: ŞİRKET ----------
+    // Bu tablodan okurken sadece giriş yapanın şirketini getir: WHERE "CompanyId" = (giriş yapanın şirketi)
+    // CurrentCompanyId null ise eşitlik hiçbir kayıtta sağlanmaz ve HİÇBİR ŞEY dönmez.
+    // Bilerek böyle: şüphede kalırsan gösterme (güvenli varsayılan).
     private void ApplyCompanyFilter<TEntity>(ModelBuilder builder) where TEntity : CompanyEntity
-        => builder.Entity<TEntity>().HasQueryFilter(QueryFilterNames.Company, e => e.CompanyId == CurrentCompanyId);
+    {
+        builder.Entity<TEntity>().HasQueryFilter(QueryFilterNames.Company, e => e.CompanyId == CurrentCompanyId);
+    }
 }

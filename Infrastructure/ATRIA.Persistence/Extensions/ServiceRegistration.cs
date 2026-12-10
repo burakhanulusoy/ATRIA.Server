@@ -1,5 +1,7 @@
-﻿using ATRIA.Persistence.Context;
+﻿using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Persistence.Context;
 using ATRIA.Persistence.Interceptors;
+using ATRIA.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,7 +26,19 @@ public static class ServiceRegistration
             options.AddInterceptors(sp.GetRequiredService<AuditInterceptor>());
         });
 
-        // Repository'ler, UnitOfWork ve Identity kaydı ilgili adımlarda buraya eklenecek.
+
+        // ---------- REPOSITORY VE UNITOFWORK (YENİ) ----------
+        // typeof(IRepository<>): "<>" boş = her tip için. Handler IRepository<Department> isterse
+        // DI kendisi GenericRepository<Department> oluşturup verir. Her tablo için ayrı kayıt yazmıyoruz.
+        // Scoped: bir HTTP isteği boyunca aynı nesne; böylece repository'ler ve UnitOfWork aynı context'i paylaşır.
+        services.AddScoped(typeof(IRepository<>), typeof(GenericRepository<>));
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+
+
+
+
+
         return services;
     }
 }
