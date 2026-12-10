@@ -2,10 +2,12 @@
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Options;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace ATRIA.Infrastructure.Services.Jwt;
@@ -46,6 +48,16 @@ public class JwtService(IOptions<JwtOptions> jwtOptions) : IJwtService
             claims.Add(new Claim(ClaimTypes.Role, role));
         }
 
+
+        // YENİ: İlk giriş tamamlanmadıysa (KVKK onaylanmadı ya da geçici şifre değiştirilmedi) token'ı işaretle.
+        // Yetki kuralları bu işareti gören token'ı ilk giriş endpoint'leri dışında hiçbir yere sokmaz.
+        bool setupRequired = user.Status == AccountStatus.PendingFirstLogin || user.KvkkAcceptedAt == null;
+        if (setupRequired)
+        {
+            claims.Add(new Claim(ClaimNames.SetupRequired, "true"));
+        }
+
+
         // ---------- 2) İMZA ----------
         // Gizli anahtardan imza anahtarı oluştur. HmacSha256: token içeriği + anahtar → imza.
         // İçerikte tek harf değişirse imza tutmaz ve token reddedilir (sahte token'a karşı koruma).
@@ -69,4 +81,37 @@ public class JwtService(IOptions<JwtOptions> jwtOptions) : IJwtService
 
         return new JwtToken(token, expiresAt);
     }
+
+    // YENİ: Rastgele refresh token üretir.
+    // RandomNumberGenerator: tahmin edilemeyen, kriptografik olarak güvenli rastgele sayı üretir
+    // (Random sınıfı tahmin edilebilir; güvenlik işlerinde kullanılmaz).
+    // 64 bayt = 512 bit rastgelelik; deneme yanılmayla bulunması imkansız.
+    public GeneratedRefreshToken CreateRefreshToken(bool rememberMe)
+    {
+        JwtOptions options = jwtOptions.Value;
+
+        byte[] randomBytes = RandomNumberGenerator.GetBytes(64);
+        string value = Convert.ToBase64String(randomBytes);
+
+        DateTime expiresAt;
+        if (rememberMe)
+        {
+            expiresAt = DateTime.UtcNow.AddDays(options.RememberMeRefreshTokenDays);
+        }
+        else
+        {
+            expiresAt = DateTime.UtcNow.AddHours(options.RefreshTokenHours);
+        }
+
+        return new GeneratedRefreshToken(value, HashRefreshToken(value), expiresAt);
+    }
+
+    // YENİ: SHA-256 hash. Aynı girdi her zaman aynı hash'i verir ama hash'ten girdiye geri dönülemez.
+    // Sonuç 64 karakterlik hex metin (configuration'daki HasMaxLength(64) bundan).
+    public string HashRefreshToken(string refreshToken)
+    {
+        byte[] hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken));
+        return Convert.ToHexString(hashBytes);
+    }
+
 }

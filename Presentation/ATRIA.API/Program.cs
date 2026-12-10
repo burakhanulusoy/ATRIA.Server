@@ -1,5 +1,4 @@
 using ATRIA.API.ExceptionHandlers;
-using ATRIA.API.Middlewares;
 using ATRIA.API.Registrations;
 using ATRIA.Application.Extensions;
 using ATRIA.Infrastructure.Extensions;
@@ -11,41 +10,51 @@ var builder = WebApplication.CreateBuilder(args);
 
 // ================= SERVİSLER (DI'a kayıt) =================
 
-// Her katman kendi servislerini kendisi kaydeder; Program.cs sadece çağırır.
+// Her katman kendi servislerini kendisi kaydeder. (JWT doğrulama Infrastructure'ın içinde.)
 builder.Services.AddApplicationServices(builder.Configuration);
 builder.Services.AddPersistenceServices(builder.Configuration);
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
-// Hata yakalayıcımız + .NET'in hata altyapısı (UseExceptionHandler bunları ister).
+// Yetki kuralları (policy'ler + "her şey varsayılan olarak korumalı" kuralı).
+builder.Services.AddAuthorizationPolicies();
+
+// Hata yakalayıcımız + .NET'in hata altyapısı.
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
-// API'nin tarifini (OpenAPI belgesi) üretir; Scalar bunu okuyarak ekranı oluşturur.
+// API tarifi (OpenAPI). Scalar endpoint listesini buradan gösterir.
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
 // ================= BAŞLANGIÇ VERİLERİ =================
 // Roller her ortamda, test verisi (ABC Yazılım + kullanıcılar) sadece geliştirmede.
 await DatabaseSeeder.SeedAsync(app.Services, app.Configuration, app.Environment.IsDevelopment());
-// ================= İSTEK HATTI (middleware sırası ÖNEMLİ: yukarıdan aşağı çalışır) =================
 
-// 1) En başta: sonraki adımların herhangi birinde hata olursa GlobalExceptionHandler yakalar.
+// ================= İSTEK HATTI (yukarıdan aşağı çalışır, SIRA ÖNEMLİ) =================
+
+// 1) En başta: sonraki adımların hatalarını yakalar.
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
-    // 2) API tarifi ve Scalar ekranı sadece geliştirmede açık.
-    app.MapOpenApi();
-    app.MapScalarApiReference();
-
-    // 3) GEÇİCİ test kullanıcısı. Giriş adımında silinecek.
-    app.UseMiddleware<DevTestUserMiddleware>();
+    // 2) API tarifi ve Scalar sadece geliştirmede. AllowAnonymous: varsayılan kural her şeyi kapattığı için
+    //    bu sayfaları açabilmek adına bilerek açıyoruz.
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous();
 }
 
-// 4) http isteklerini https'e yönlendir.
+// 3) http → https
 app.UseHttpsRedirection();
 
-// 5) Endpoint'ler.
+// 4) KİMLİK DOĞRULAMA: "Sen kimsin?" Token'ı okur, doğrular, HttpContext.User'ı doldurur.
+app.UseAuthentication();
+
+// 5) YETKİ: "Buna iznin var mı?" Endpoint'in kuralına bakar; uymuyorsa 401/403 döner, endpoint hiç çalışmaz.
+//    Sıra önemli: önce kim olduğunu bilmeliyiz, sonra yetkisine bakabiliriz.
+app.UseAuthorization();
+
+// 6) Endpoint'ler
 app.MapAllEndpoints();
 
 app.Run();

@@ -6,6 +6,11 @@ public class LoginResult
     public string AccessToken { get; set; } = string.Empty;   // Angular her istekte bunu gönderecek
     public DateTime ExpiresAt { get; set; }                   // Token'ın bitiş zamanı (UTC)
 
+    // YENİ: Yeni access token almak için. Sadece giriş ve yenilemede dolu; KVKK ve şifre adımlarında boş
+    // (Angular elindeki refresh token'ı kullanmaya devam eder).
+    public string? RefreshToken { get; set; }
+    public DateTime? RefreshTokenExpiresAt { get; set; }
+
     // Ekranın üst köşesinde görünen bilgiler (her seferinde ayrıca istek atmamak için)
     public string FullName { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;

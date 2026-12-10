@@ -2,6 +2,7 @@
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Auth.Commands;
+using ATRIA.Application.Features.Auth.Helpers;
 using ATRIA.Application.Features.Auth.Results;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -14,6 +15,7 @@ public class LoginCommandHandler(
     UserManager<AppUser> userManager,
     IRepository<Company> companyRepository,
     IUnitOfWork unitOfWork,
+    IRepository<RefreshToken> refreshTokenRepository,
     IJwtService jwtService)
     : IRequestHandler<LoginCommand, BaseResult<LoginResult>>
 {
@@ -111,23 +113,24 @@ public class LoginCommandHandler(
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
-        // ---------- 7) TOKEN ----------
-        IList<string> roles = await userManager.GetRolesAsync(user);
-        JwtToken token = jwtService.CreateToken(user, roles);
+        // ---------- 7) TOKEN VE SONUÇ ----------
+        LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository);
 
-        var result = new LoginResult
+        // YENİ: Refresh token üret. Veritabanına HASH'i yazılır, kullanıcıya token'ın KENDİSİ bir kez döner.
+        GeneratedRefreshToken refreshToken = jwtService.CreateRefreshToken(request.RememberMe);
+        refreshTokenRepository.Add(new RefreshToken
         {
-            AccessToken = token.Value,
-            ExpiresAt = token.ExpiresAt,
-            FullName = user.FullName,
-            Title = user.Title,
-            ProfilePhotoUrl = user.ProfilePhotoUrl,
-            CompanyName = company?.Name,
-            Roles = roles.ToList(),
-            RequiresPasswordChange = user.Status == AccountStatus.PendingFirstLogin,
-            RequiresKvkkConsent = user.KvkkAcceptedAt == null
-        };
+            UserId = user.Id,
+            TokenHash = refreshToken.Hash,
+            ExpiresAt = refreshToken.ExpiresAt,
+            IsRememberMe = request.RememberMe
+        });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        result.RefreshToken = refreshToken.Value;
+        result.RefreshTokenExpiresAt = refreshToken.ExpiresAt;
 
         return BaseResult<LoginResult>.Success(result);
+
     }
 }

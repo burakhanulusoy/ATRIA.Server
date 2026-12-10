@@ -125,6 +125,10 @@ public static class DatabaseSeeder
         await CreateUserIfMissingAsync(userManager, password, RoleNames.Employee, company, software,
             "ayse.koc", "Ayşe", "Koç", "Backend Geliştirici");
 
+        // YENİ: İlk girişini henüz yapmamış kullanıcı (ilk giriş akışını denemek için). Şifresi = DevSeed şifresi (geçici).
+        await CreateUserIfMissingAsync(userManager, password, RoleNames.Employee, company, finance,
+            "emre.kilic", "Emre", "Kılıç", "Muhasebe Uzmanı", isFirstLoginPending: true);
+
         // Uygulama sahibi: şirketi YOK. UserName'inde ":" yok, yani hiçbir şirket kullanıcısıyla karışamaz.
         // (Uygulama sahibinin nasıl giriş yapacağını giriş adımında netleştireceğiz.)
         await CreateUserIfMissingAsync(userManager, password, RoleNames.AppOwner, null, null,
@@ -171,7 +175,8 @@ public static class DatabaseSeeder
     private static async Task<AppUser> CreateUserIfMissingAsync(
         UserManager<AppUser> userManager, string password, string role,
         Company? company, Department? department,
-        string loginName, string firstName, string lastName, string title)
+        string loginName, string firstName, string lastName, string title,
+           bool isFirstLoginPending = false)
     {
         // Şirketi varsa "KOD:kullanıcıadı", yoksa (uygulama sahibi) sadece kullanıcı adı.
         string userName = company == null ? loginName : $"{company.Code}:{loginName}";
@@ -196,8 +201,9 @@ public static class DatabaseSeeder
             Title = title,
             CompanyId = company?.Id,
             DepartmentId = department?.Id,
-            Status = AccountStatus.Active,            // Test kullanıcıları ilk giriş adımını atlasın
-            KvkkAcceptedAt = DateTime.UtcNow
+            // DEĞİŞTİ: İlk giriş bekleyen test kullanıcısı (Emre) geçici şifreyle başlar, KVKK'yı henüz onaylamamıştır.
+            Status = isFirstLoginPending ? AccountStatus.PendingFirstLogin : AccountStatus.Active,
+            KvkkAcceptedAt = isFirstLoginPending ? null : DateTime.UtcNow
         };
 
         // CreateAsync: şifreyi kurallara göre kontrol eder, hash'ler ve kaydeder.

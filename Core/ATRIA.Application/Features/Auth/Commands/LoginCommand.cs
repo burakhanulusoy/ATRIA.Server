@@ -11,4 +11,6 @@ public record LoginCommand : IRequest<BaseResult<LoginResult>>
     public string CompanyCode { get; init; } = string.Empty;
     public string LoginName { get; init; } = string.Empty;
     public string Password { get; init; } = string.Empty;
+    // YENİ: Giriş ekranındaki "Oturumum açık kalsın" kutusu. Seçiliyse refresh token 30 gün, değilse 12 saat.
+    public bool RememberMe { get; init; }
 }

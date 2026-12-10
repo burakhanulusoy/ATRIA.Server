@@ -12,4 +12,10 @@ public class JwtOptions
     public string Audience { get; set; } = string.Empty;
     public string Key { get; set; } = string.Empty;
     public int ExpireInMinutes { get; set; }
+
+    // YENİ: Refresh token süresi, "Oturumum açık kalsın" SEÇİLİ DEĞİLSE (saat).
+    public int RefreshTokenHours { get; set; }
+
+    // YENİ: Refresh token süresi, "Oturumum açık kalsın" SEÇİLİYSE (gün).
+    public int RememberMeRefreshTokenDays { get; set; }
 }

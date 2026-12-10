@@ -7,4 +7,21 @@
 public static class ClaimNames
 {
     public const string CompanyId = "companyId";
+
+
+
+    // YENİ: İlk giriş adımları (KVKK onayı, şifre belirleme) bitmediyse token'a "true" olarak eklenir.
+    // Böyle bir token'la sadece ilk giriş endpoint'leri çalışır; diğer her yer 403 döner.
+    public const string SetupRequired = "setupRequired";
+
+
+
+
+
 }
+
+
+
+
+
+

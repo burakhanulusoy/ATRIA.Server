@@ -1,4 +1,5 @@
-﻿using ATRIA.API.Extensions;
+﻿using ATRIA.API.Authorization;
+using ATRIA.API.Extensions;
 using ATRIA.Application.Features.Departments.Commands;
 using ATRIA.Application.Features.Departments.Queries;
 using MediatR;
@@ -11,8 +12,12 @@ public static class DepartmentEndpoints
 {
     public static void MapDepartmentEndpoints(this IEndpointRouteBuilder app)
     {
-        // Ortak adres: /api/departments. WithTags: Scalar'da "Departments" başlığı altında gruplanır.
-        var departments = app.MapGroup("/api/departments").WithTags("Departments");
+        // Ortak adres: /api/departments. Sadece müdür ve İK (şirket yönetimi ekranı).
+        // RequireAuthorization grubun TAMAMINA uygulanır; içindeki her endpoint bu kuralı alır.
+        var departments = app.MapGroup("/api/departments")
+            .WithTags("Departments")
+            .RequireAuthorization(Policies.ManagerOrHumanResources);
+
 
         // GET /api/departments → şirketin departmanlarını listele
         departments.MapGet("", async (IMediator mediator) =>
