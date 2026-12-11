@@ -1,4 +1,5 @@
-﻿using ATRIA.Application.Features.People.Commands;
+﻿using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Results;
 using ATRIA.Application.Mappings;
 using ATRIA.Domain.Constants;
@@ -60,6 +61,23 @@ public class PeopleProfile : Profile
             .ForMember(d => d.UploadedByName, o => o.MapFrom(s => s.UploadedBy.FullName))   // UploadedBy handler'da Include edildi
             .ForMember(d => d.IsRequired, o => o.MapFrom(s => DocumentTypeRules.IsRequired(s.Type)))
             .ForMember(d => d.IsSpecialCategory, o => o.MapFrom(s => DocumentTypeRules.IsSpecialCategory(s.Type)));
+
+
+
+
+
+        // ---------- KİŞİLER LİSTESİ ----------
+        CreateMap<PersonListRow, PersonListItemResult>()
+            .ForMember(d => d.FullName, o => o.MapFrom(s => s.FirstName + " " + s.LastName))
+            .ForMember(d => d.ProfilePhotoUrl, o => o.ConvertUsing<ProfilePhotoUrlConverter, string?>(s => s.ProfilePhotoPath))
+            .ForMember(d => d.RequiredDocumentCount, o => o.MapFrom(s => DocumentTypeRules.RequiredTypes.Count()))
+            // DayNumber: tarihin "kaçıncı gün" karşılığı; farkı gün sayısını verir. Rapor yoksa null.
+            .ForMember(d => d.HealthReportDaysLeft, o => o.MapFrom(s => s.HealthReportExpiresOn.HasValue
+                ? s.HealthReportExpiresOn.Value.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber
+                : (int?)null));
+
+
+
 
 
     }

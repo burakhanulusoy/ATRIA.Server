@@ -109,7 +109,7 @@ public class ActivatePersonHandler(
             }
 
             // SON İŞ: e-posta. Gönderilemezse exception -> commit yapılmaz -> hesap açılmamış olur.
-            var email = new AccountCreatedEmail(
+            var email = new LoginCredentialsEmail(
                 ToEmail: user.Email!,
                 FullName: user.FullName,
                 CompanyName: company.Name,

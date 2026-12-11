@@ -34,12 +34,38 @@ public static class EmailTemplates
     private const string TableHeaderBackground = "#F9FAFB";
 
     // ================== HESAP AÇILDI ==================
-    // Dönüş: (konu, HTML gövde, düz metin gövde). Düz metin, HTML gösteremeyen programlar ve spam filtreleri için.
-    public static (string Subject, string HtmlBody, string TextBody) AccountCreated(AccountCreatedEmail email, string appUrl)
+    public static (string Subject, string HtmlBody, string TextBody) AccountCreated(LoginCredentialsEmail email, string appUrl)
     {
-        string subject = "Atria hesabınız hazır";
+        return CredentialsEmail(
+            email,
+            appUrl,
+            subject: "Atria hesabınız hazır",
+            heading: "Atria hesabınız hazır",
+            intro: $"{email.CompanyName} için Atria hesabınız açıldı. Giriş bilgileriniz:",
+            preheader: "Atria hesabınız açıldı. Giriş bilgileriniz bu e-postada.");
+    }
 
-        // Kullanıcıdan gelen bütün değerler HTML'e girmeden önce kodlanır
+    // ================== GEÇİCİ ŞİFRE YENİLENDİ (YENİ) ==================
+    public static (string Subject, string HtmlBody, string TextBody) TemporaryPasswordReset(LoginCredentialsEmail email, string appUrl)
+    {
+        return CredentialsEmail(
+            email,
+            appUrl,
+            subject: "Atria geçici şifreniz yenilendi",
+            heading: "Geçici şifreniz yenilendi",
+            intro: $"{email.CompanyName} için Atria hesabınızın geçici şifresi yenilendi. Önceki geçici şifre artık geçersizdir. Giriş bilgileriniz:",
+            preheader: "Yeni geçici şifreniz bu e-postada.");
+    }
+
+    // ================== ORTAK: GİRİŞ BİLGİLERİ E-POSTASI ==================
+    // İki e-postanın sadece konusu, başlığı ve giriş cümlesi farklı; geri kalanı aynı.
+    // Ortak gövde tek yerde: tasarım değişirse ikisi birlikte değişir.
+    private static (string Subject, string HtmlBody, string TextBody) CredentialsEmail(
+        LoginCredentialsEmail email, string appUrl, string subject, string heading, string intro, string preheader)
+    {
+        // Kullanıcıdan gelen bütün değerler HTML'e girmeden önce kodlanır (giriş cümlesi şirket adını içeriyor)
+        string encodedHeading = WebUtility.HtmlEncode(heading);
+        string encodedIntro = WebUtility.HtmlEncode(intro);
         string fullName = WebUtility.HtmlEncode(email.FullName);
         string companyName = WebUtility.HtmlEncode(email.CompanyName);
         string companyCode = WebUtility.HtmlEncode(email.CompanyCode);
@@ -49,10 +75,10 @@ public static class EmailTemplates
 
         string content = $$"""
             <h1 style="margin:0 0 20px;font-family:{{FontStack}};font-size:22px;line-height:30px;font-weight:600;color:{{Heading}};">
-              Atria hesabınız hazır
+              {{encodedHeading}}
             </h1>
             <p style="margin:0 0 14px;">Merhaba {{fullName}},</p>
-            <p style="margin:0 0 28px;">{{companyName}} için Atria hesabınız açıldı. Giriş bilgileriniz:</p>
+            <p style="margin:0 0 28px;">{{encodedIntro}}</p>
 
             <!-- GİRİŞ BİLGİLERİ TABLOSU: başlık satırı + 3 bilgi satırı -->
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {{Border}};">
@@ -102,12 +128,12 @@ public static class EmailTemplates
             $"Bu e-posta {companyName} tarafından Atria üzerinden otomatik olarak gönderilmiştir; lütfen yanıtlamayın.<br>" +
             "Giriş bilgilerinizi kimseyle paylaşmayın. Şirketinizin yöneticisi veya insan kaynakları birimi şifrenizi asla sizden istemez.";
 
-        string html = Layout("Atria hesabınız açıldı. Giriş bilgileriniz bu e-postada.", "Hesap bildirimi", content, footerNote);
+        string html = Layout(preheader, "Hesap bildirimi", content, footerNote);
 
         // Düz metin sürümü (HTML'siz). HtmlEncode YOK: düz metinde HTML çalışmaz.
         string text =
             $"Merhaba {email.FullName},\n\n" +
-            $"{email.CompanyName} için Atria hesabınız açıldı. Giriş bilgileriniz:\n\n" +
+            $"{intro}\n\n" +
             $"Şirket kodu: {email.CompanyCode}\n" +
             $"Kullanıcı adı: {email.LoginName}\n" +
             $"Geçici şifre: {email.TemporaryPassword}\n\n" +

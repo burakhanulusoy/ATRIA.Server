@@ -29,36 +29,53 @@ public class UpdateWorkInfoHandler(
             return BaseResult<bool>.NotFound("Kişi bulunamadı.");
         }
 
-        // 2) Sadece taslak. Aktif kişide departman/rol değişikliğinin yan etkileri var (yönetici devri);
-        // o işlem Kişiler listesindeki satır işlemleriyle yapılacak.
-        if (user.Status != AccountStatus.Draft)
+        if (user.Status == AccountStatus.Closed)
         {
-            return BaseResult<bool>.Conflict("Hesabı açılmış kişinin departman ve rolü Kişiler listesinden değiştirilir.");
+            return BaseResult<bool>.Conflict("Kapatılmış bir hesabın bilgileri değiştirilemez.");
         }
 
-        // 3) İK rolünü sadece müdür verebilir (validator rolün geçerli olduğunu zaten kontrol etti)
+        // 2) İK rolünü sadece müdür verebilir
         if (request.Role == RoleNames.HumanResources && !currentUser.IsInRole(RoleNames.Manager))
         {
             return BaseResult<bool>.Forbidden("İnsan Kaynakları rolünü sadece müdür verebilir.");
         }
 
-        // 4) Departman bu şirketin mi? Şirket filtresi otomatik: başka şirketinkiyse null döner.
-        // Users da yüklenir: kapasiteyi saymak için.
+        IList<string> currentRoles = await userManager.GetRolesAsync(user);
+        bool isDraft = user.Status == AccountStatus.Draft;
+
+        // 3) AÇIK HESAP: departman ve rol buradan değişmez (yan etkileri var: yönetici devri, kapasite).
+        // Departman -> "Departman değiştir" işlemi. Departman yöneticiliği -> Departmanlar sayfası.
+        if (!isDraft)
+        {
+            if (request.DepartmentId != user.DepartmentId)
+            {
+                return BaseResult<bool>.Conflict("Departman, Kişiler listesindeki \"Departman değiştir\" işlemiyle değiştirilir.");
+            }
+
+            if (!currentRoles.Contains(request.Role))
+            {
+                return BaseResult<bool>.Conflict("Hesabı açılmış kişinin rolü buradan değiştirilemez.");
+            }
+        }
+
+        // 4) Departman bu şirketin mi? (şirket filtresi otomatik)
         Department? department = await departmentRepository.GetByIdAsync(request.DepartmentId, d => d.Users);
         if (department is null)
         {
             return BaseResult<bool>.NotFound("Departman bulunamadı.");
         }
 
-        // 5) Kapasite: koltuk tutanlar = aktifler + ilk girişi beklenenler. Taslaklar ve kapalı hesaplar sayılmaz.
-        // Kişi zaten bu departmandaysa kendisi sayılmaz (taslak olduğu için zaten sayılmıyor ama kural açık olsun).
-        int occupiedSeats = department.Users.Count(u =>
-            u.Id != user.Id &&
-            (u.Status == AccountStatus.Active || u.Status == AccountStatus.PendingFirstLogin));
-
-        if (occupiedSeats >= department.Capacity)
+        // 5) Kapasite sadece TASLAKTA kontrol edilir (açık hesapta departman zaten değişmiyor)
+        if (isDraft)
         {
-            return BaseResult<bool>.Conflict($"{department.Name} departmanı dolu ({department.Capacity} kişi). Kapasiteyi Departmanlar sayfasından artırabilirsiniz.");
+            int occupiedSeats = department.Users.Count(u =>
+                u.Id != user.Id &&
+                (u.Status == AccountStatus.Active || u.Status == AccountStatus.PendingFirstLogin));
+
+            if (occupiedSeats >= department.Capacity)
+            {
+                return BaseResult<bool>.Conflict($"{department.Name} departmanı dolu ({department.Capacity} kişi). Kapasiteyi Departmanlar sayfasından artırabilirsiniz.");
+            }
         }
 
         EmployeeProfile? profile = await profileRepository.GetFirstAsync(p => p.UserId == user.Id);
@@ -67,22 +84,17 @@ public class UpdateWorkInfoHandler(
             return BaseResult<bool>.NotFound("Kişinin özlük bilgileri bulunamadı.");
         }
 
-        // 6) Yeni değerleri yaz: departman ve ünvan -> AppUser; tarih, sözleşme, izin -> EmployeeProfile.
-        // Rol, AppUser'ın bir alanı değil (UserRoles tablosu); eşleme onu atlar, aşağıda ayrıca işlenir.
+        // 6) Yeni değerleri yaz: departman ve ünvan -> AppUser; tarih, sözleşme, izin -> EmployeeProfile
         mapper.Map(request, user);
         mapper.Map(request, profile);
 
-        // 7) Rol ve bilgiler TEK transaction'da.
-        // Neden transaction? Rol işlemleri (RemoveFromRoles, AddToRole) ve UpdateAsync her biri AYRI kayıt yapar.
-        // Biri başarısız olursa öncekiler de geri alınsın; kişi rolsüz ya da yarım kalmasın.
-        IList<string> currentRoles = await userManager.GetRolesAsync(user);
+        // 7) Rol (sadece taslakta değişebilir; açık hesapta yukarıda aynı olduğu garanti edildi) + kayıt
         bool roleChanged = !(currentRoles.Count == 1 && currentRoles[0] == request.Role);
 
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             if (roleChanged)
             {
-                // Bir kişinin tek rolü olur: eskileri kaldır, yenisini ekle
                 if (currentRoles.Count > 0)
                 {
                     (await userManager.RemoveFromRolesAsync(user, currentRoles)).EnsureSucceeded();

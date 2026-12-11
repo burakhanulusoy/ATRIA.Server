@@ -18,4 +18,11 @@ public interface IImageStorage
     Task<string> UploadCompanyLogoAsync(Guid companyId, Stream content, string contentType, CancellationToken cancellationToken = default);
 
     Task DeleteCompanyLogoAsync(string logoUrl, CancellationToken cancellationToken = default);
+
+    // Logonun İÇERİĞİ (Excel/PDF gibi dosyalara gömmek için). Dosya yoksa null.
+    Task<ImageFile?> DownloadCompanyLogoAsync(string logoUrl, CancellationToken cancellationToken = default);
+
 }
+
+// Bir resmin içeriği ve türü ("image/png"). Türüne bakılarak gömülüp gömülemeyeceğine karar verilir.
+public record ImageFile(byte[] Content, string ContentType);

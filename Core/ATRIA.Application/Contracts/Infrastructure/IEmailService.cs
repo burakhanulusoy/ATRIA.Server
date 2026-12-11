@@ -6,11 +6,13 @@
 // (doğrulama kodu, şifremi unuttum, belge hatırlatması...).
 public interface IEmailService
 {
-    Task SendAccountCreatedAsync(AccountCreatedEmail email, CancellationToken cancellationToken = default);
+    Task SendAccountCreatedAsync(LoginCredentialsEmail email, CancellationToken cancellationToken = default);
+    // "Geçici şifreniz yenilendi": İK geçici şifreyi yeniden gönderdiğinde
+    Task SendTemporaryPasswordResetAsync(LoginCredentialsEmail email, CancellationToken cancellationToken = default);
 }
 
 // "Atria hesabınız hazır" e-postasının verileri ("Yeni şirket kur" tasarımındaki e-posta).
-public record AccountCreatedEmail(
+public record LoginCredentialsEmail(
     string ToEmail,
     string FullName,           // "Oğuz Nalbant"
     string CompanyName,        // "Nova Muhasebe"

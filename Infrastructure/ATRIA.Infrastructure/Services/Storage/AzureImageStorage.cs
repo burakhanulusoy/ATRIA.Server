@@ -107,4 +107,21 @@ public class AzureImageStorage(BlobServiceClient blobServiceClient, IOptions<Azu
 
         throw new ArgumentException($"Desteklenmeyen resim türü: {contentType}", nameof(contentType));
     }
+
+    public async Task<ImageFile?> DownloadCompanyLogoAsync(string logoUrl, CancellationToken cancellationToken = default)
+    {
+        // Adresin içinden dosya yolunu çıkar (silmedeki gibi)
+        var uriBuilder = new BlobUriBuilder(new Uri(logoUrl));
+        BlobClient blobClient = GetCompanyLogosContainer().GetBlobClient(uriBuilder.BlobName);
+
+        if (!await blobClient.ExistsAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        // DownloadContentAsync: dosyanın tamamını belleğe indirir (logo küçük, en fazla 10 MB)
+        var response = await blobClient.DownloadContentAsync(cancellationToken);
+        return new ImageFile(response.Value.Content.ToArray(), response.Value.Details.ContentType);
+    }
+
 }

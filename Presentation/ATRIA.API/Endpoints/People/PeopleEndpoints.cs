@@ -1,5 +1,6 @@
 ﻿using ATRIA.API.Authorization;
 using ATRIA.API.Extensions;
+using ATRIA.Application.Base;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Queries;
 using ATRIA.Domain.Enums;
@@ -123,15 +124,56 @@ public static class PeopleEndpoints
         });
 
 
+        // GET /api/people?search=&departmentId=&role=&status=&page=&pageSize=
+        // [AsParameters]: query string'deki her değer GetPeopleQuery'nin aynı adlı alanına yazılır
+        people.MapGet("", async ([AsParameters] GetPeopleQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // PUT /api/people/department : departman değiştir (gövde: userId, departmentId)
+        people.MapPut("/department", async (ChangeDepartmentCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/people/{id}/resend-password : geçici şifreyi yeniden gönder
+        people.MapPost("/{id:guid}/resend-password", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new ResendTemporaryPasswordCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/people/{id}/close : hesabı kapat
+        // (DELETE değil POST: kayıt silinmiyor, durumu değişiyor)
+        people.MapPost("/{id:guid}/close", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new CloseAccountCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        });
 
 
 
 
+        // GET /api/people/export : filtreye uyan kişiler, kurumsal biçimli Excel dosyası olarak
+        people.MapGet("/export", async ([AsParameters] ExportPeopleQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
 
+            // Hata varsa (400/403...) normal JSON hata yanıtı; yoksa dosya
+            if (!response.IsSuccessful)
+            {
+                return response.ToHttpResult();
+            }
 
+            ExportFileResult file = response.Data!;
 
-
-
+            // Results.File: dosyayı "indirilecek dosya" olarak gönderir (Content-Disposition: attachment; filename=...)
+            return Results.File(file.Content, file.ContentType, file.FileName);
+        });
 
 
 
