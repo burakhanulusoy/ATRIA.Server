@@ -1,5 +1,6 @@
 ﻿using Amazon.S3;
 using Amazon.S3.Model;
+using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Infrastructure.Options;
 using Microsoft.Extensions.Options;
@@ -7,46 +8,71 @@ using Microsoft.Extensions.Options;
 namespace ATRIA.Infrastructure.Services.Storage;
 
 // IDocumentStorage'ın AWS S3 ile yazılmış hali.
-// IAmazonS3: AWS'nin S3 istemcisi. ServiceRegistration'da bir kere oluşturup (Singleton) DI ile veriyoruz.
-public class S3DocumentStorage(IAmazonS3 s3Client, IOptions<AwsS3Options> options) : IDocumentStorage
+public class S3DocumentStorage(IAmazonS3 s3Client, IOptions<AwsS3Options> s3Options) : IDocumentStorage
 {
-    public async Task UploadAsync(string key, Stream content, string contentType, CancellationToken cancellationToken = default)
+    public async Task<string> UploadAsync(Guid companyId, Guid userId, Stream content, string contentType, CancellationToken cancellationToken = default)
     {
+        // Anahtar: şirket/kullanıcı/yeni-id.uzantı. Kullanıcının dosya adı anahtarda YOK:
+        // içinde Türkçe karakter, boşluk ya da kişisel bilgi olabilir. Gerçek ad veritabanında (FileName) saklanır.
+        string key = $"{companyId}/{userId}/{Guid.CreateVersion7()}{GetExtension(contentType)}";
+
         var request = new PutObjectRequest
         {
-            BucketName = options.Value.BucketName,
+            BucketName = s3Options.Value.BucketName,
             Key = key,
             InputStream = content,
             ContentType = contentType,
-
-            // Diskte şifreli sakla (AES-256). Bucket'ın varsayılan şifrelemesi zaten açık;
-            // burada da açıkça istiyoruz ki ayar bir gün değişse bile belgeler şifresiz kalmasın.
-            ServerSideEncryptionMethod = ServerSideEncryptionMethod.AES256
+            // Sunucu tarafı şifreleme: dosya S3'ün diskinde AES-256 ile şifreli durur
+            ServerSideEncryptionMethod = ServerSideEncryptionMethod.AES256,
+            // Akışı (stream) S3 kapatmasın; açan endpoint kapatır ("await using")
+            AutoCloseStream = false
         };
 
         await s3Client.PutObjectAsync(request, cancellationToken);
+        return key;
     }
 
-    public async Task<string> GetDownloadUrlAsync(string key, string fileName, TimeSpan validFor)
+    public async Task<string> GetDownloadUrlAsync(string storageKey, string fileName, CancellationToken cancellationToken = default)
     {
         var request = new GetPreSignedUrlRequest
         {
-            BucketName = options.Value.BucketName,
-            Key = key,
-            Verb = HttpVerb.GET,                       // Sadece OKUMA linki (bu linkle yükleme ya da silme yapılamaz)
-            Expires = DateTime.UtcNow.Add(validFor)    // Bu andan sonra link çalışmaz
+            BucketName = s3Options.Value.BucketName,
+            Key = storageKey,
+            Verb = HttpVerb.GET,
+            Expires = DateTime.UtcNow.Add(FileLimits.DocumentLinkLifetime)   // 5 dakika
         };
 
-        // Tarayıcı dosyayı hangi adla göstersin? "inline": mümkünse tarayıcıda aç (PDF gibi), değilse indir.
-        // filename*=UTF-8'': Türkçe karakterli dosya adları ("özgeçmiş.pdf") bozulmasın diye standart yazım.
+        // inline: tarayıcı indirmek yerine göstermeye çalışır (PDF görüntüleyici açılır).
+        // filename*=UTF-8''...: Türkçe karakterli dosya adının doğru görünmesi için standart yazım.
         request.ResponseHeaderOverrides.ContentDisposition = $"inline; filename*=UTF-8''{Uri.EscapeDataString(fileName)}";
 
-        // Bu işlem AWS'ye istek ATMAZ: link, anahtarımızla bilgisayarımızda imzalanarak üretilir (çok hızlı).
+        // İmza bellekte hesaplanır; S3'e istek atılmaz
         return await s3Client.GetPreSignedURLAsync(request);
     }
 
-    public async Task DeleteAsync(string key, CancellationToken cancellationToken = default)
+    public async Task DeleteAsync(string storageKey, CancellationToken cancellationToken = default)
     {
-        await s3Client.DeleteObjectAsync(options.Value.BucketName, key, cancellationToken);
+        await s3Client.DeleteObjectAsync(s3Options.Value.BucketName, storageKey, cancellationToken);
+    }
+
+    // Uzantı içerik türünden belirlenir; kullanıcının verdiği dosya adına güvenmiyoruz
+    private static string GetExtension(string contentType)
+    {
+        if (contentType == "application/pdf")
+        {
+            return ".pdf";
+        }
+
+        if (contentType == "image/jpeg")
+        {
+            return ".jpg";
+        }
+
+        if (contentType == "image/png")
+        {
+            return ".png";
+        }
+
+        throw new ArgumentException($"Desteklenmeyen belge türü: {contentType}", nameof(contentType));
     }
 }

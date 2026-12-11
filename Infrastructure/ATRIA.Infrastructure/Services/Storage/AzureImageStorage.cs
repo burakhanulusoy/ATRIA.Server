@@ -1,4 +1,5 @@
-﻿using ATRIA.Application.Contracts.Infrastructure;
+﻿using ATRIA.Application.Constants;
+using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Infrastructure.Options;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
@@ -7,71 +8,103 @@ using Microsoft.Extensions.Options;
 
 namespace ATRIA.Infrastructure.Services.Storage;
 
-// IImageStorage'ın Azure Blob ile yazılmış hali.
-// BlobServiceClient: Azure Storage hesabına bağlantı. ServiceRegistration'da bir kere oluşturuluyor (Singleton).
-public class AzureImageStorage(BlobServiceClient blobServiceClient, IOptions<AzureBlobStorageOptions> options) : IImageStorage
+// IImageStorage'ın Azure Blob Storage ile yazılmış hali.
+public class AzureImageStorage(BlobServiceClient blobServiceClient, IOptions<AzureBlobStorageOptions> storageOptions) : IImageStorage
 {
-    // ---------- PROFİL FOTOĞRAFLARI (kapalı container) ----------
-
-    public async Task UploadProfilePhotoAsync(string blobName, Stream content, string contentType, CancellationToken cancellationToken = default)
+    // ================== PROFİL FOTOĞRAFI ==================
+    public async Task<string> UploadProfilePhotoAsync(Guid companyId, Guid userId, Stream content, string contentType, CancellationToken cancellationToken = default)
     {
-        BlobClient blobClient = GetProfilePhotosContainer().GetBlobClient(blobName);
-        await UploadAsync(blobClient, content, contentType, cancellationToken);
+        // Yol: şirket/kullanıcı/yeni-id.uzantı
+        // Şirket klasörü: bir şirket silinirse bütün dosyaları tek klasörden bulunur.
+        // Her yüklemede yeni id: tarayıcı önbelleğindeki eski fotoğraf görünmez, eski imzalı adresler de yeni dosyayı açamaz.
+        string path = $"{companyId}/{userId}/{Guid.CreateVersion7()}{GetExtension(contentType)}";
+
+        await UploadAsync(GetProfilePhotosContainer(), path, content, contentType, cancellationToken);
+        return path;
     }
 
-    public string GetProfilePhotoUrl(string blobName, TimeSpan validFor)
+    public string? GetProfilePhotoUrl(string? path)
     {
-        BlobClient blobClient = GetProfilePhotosContainer().GetBlobClient(blobName);
+        if (string.IsNullOrEmpty(path))
+        {
+            return null;
+        }
 
-        // SAS (Shared Access Signature) = Azure'un imzalı linki. Sadece OKUMA izni, belirtilen süre kadar geçerli.
-        // Bu da Azure'a istek atmaz; connection string'deki anahtarla bilgisayarımızda üretilir.
-        Uri sasUri = blobClient.GenerateSasUri(BlobSasPermissions.Read, DateTimeOffset.UtcNow.Add(validFor));
+        BlobClient blobClient = GetProfilePhotosContainer().GetBlobClient(path);
+
+        // SAS (Shared Access Signature): sadece OKUMA izni olan, süresi dolunca çalışmayan imzalı adres.
+        // Bağlantı cümlesindeki hesap anahtarıyla imzalanır; Azure'a istek atılmaz.
+        Uri sasUri = blobClient.GenerateSasUri(BlobSasPermissions.Read, DateTimeOffset.UtcNow.Add(FileLimits.PhotoLinkLifetime));
         return sasUri.ToString();
     }
 
-    public async Task DeleteProfilePhotoAsync(string blobName, CancellationToken cancellationToken = default)
+    public async Task DeleteProfilePhotoAsync(string path, CancellationToken cancellationToken = default)
     {
-        // DeleteIfExists: dosya yoksa hata vermez.
-        await GetProfilePhotosContainer().GetBlobClient(blobName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
+        // DeleteIfExists: dosya zaten yoksa hata vermez
+        await GetProfilePhotosContainer().GetBlobClient(path).DeleteIfExistsAsync(cancellationToken: cancellationToken);
     }
 
-    // ---------- ŞİRKET LOGOLARI (herkese açık container) ----------
-
-    public async Task<string> UploadCompanyLogoAsync(string blobName, Stream content, string contentType, CancellationToken cancellationToken = default)
+    // ================== ŞİRKET LOGOSU ==================
+    public async Task<string> UploadCompanyLogoAsync(Guid companyId, Stream content, string contentType, CancellationToken cancellationToken = default)
     {
-        BlobClient blobClient = GetCompanyLogosContainer().GetBlobClient(blobName);
-        await UploadAsync(blobClient, content, contentType, cancellationToken);
+        string path = $"{companyId}/{Guid.CreateVersion7()}{GetExtension(contentType)}";
+        BlobContainerClient container = GetCompanyLogosContainer();
 
-        // Container herkese açık (Blob seviyesi) olduğu için düz adres yeterli, imza gerekmez.
-        return blobClient.Uri.ToString();
+        await UploadAsync(container, path, content, contentType, cancellationToken);
+
+        // Konteyner herkese açık: dosyanın düz adresi doğrudan açılır, imza gerekmez
+        return container.GetBlobClient(path).Uri.ToString();
     }
 
-    public async Task DeleteCompanyLogoAsync(string blobName, CancellationToken cancellationToken = default)
+    public async Task DeleteCompanyLogoAsync(string logoUrl, CancellationToken cancellationToken = default)
     {
-        await GetCompanyLogosContainer().GetBlobClient(blobName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
+        // Adresin içinden dosya yolunu çıkar: https://hesap.blob.core.windows.net/company-logos/{yol}
+        var uriBuilder = new BlobUriBuilder(new Uri(logoUrl));
+        await GetCompanyLogosContainer().GetBlobClient(uriBuilder.BlobName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
     }
 
-    // ---------- YARDIMCILAR ----------
-
-    private BlobContainerClient GetProfilePhotosContainer()
+    // ================== ORTAK ==================
+    private static async Task UploadAsync(BlobContainerClient container, string path, Stream content, string contentType, CancellationToken cancellationToken)
     {
-        return blobServiceClient.GetBlobContainerClient(options.Value.ProfilePhotosContainer);
-    }
+        BlobClient blobClient = container.GetBlobClient(path);
 
-    private BlobContainerClient GetCompanyLogosContainer()
-    {
-        return blobServiceClient.GetBlobContainerClient(options.Value.CompanyLogosContainer);
-    }
-
-    // Yükleme iki container'da da aynı: içerik türünü (image/png gibi) dosyaya yaz ki tarayıcı onu resim olarak göstersin.
-    // Aynı ada tekrar yüklenirse üzerine yazar (fotoğraf değiştirme).
-    private static async Task UploadAsync(BlobClient blobClient, Stream content, string contentType, CancellationToken cancellationToken)
-    {
+        // ContentType verilmezse tarayıcı dosyayı resim olarak göstermez, indirmeye çalışır
         var uploadOptions = new BlobUploadOptions
         {
             HttpHeaders = new BlobHttpHeaders { ContentType = contentType }
         };
 
         await blobClient.UploadAsync(content, uploadOptions, cancellationToken);
+    }
+
+    private BlobContainerClient GetProfilePhotosContainer()
+    {
+        return blobServiceClient.GetBlobContainerClient(storageOptions.Value.ProfilePhotosContainer);
+    }
+
+    private BlobContainerClient GetCompanyLogosContainer()
+    {
+        return blobServiceClient.GetBlobContainerClient(storageOptions.Value.CompanyLogosContainer);
+    }
+
+    // Dosya uzantısı içerik türünden belirlenir; kullanıcının verdiği dosya adına güvenmiyoruz
+    private static string GetExtension(string contentType)
+    {
+        if (contentType == "image/jpeg")
+        {
+            return ".jpg";
+        }
+
+        if (contentType == "image/png")
+        {
+            return ".png";
+        }
+
+        if (contentType == "image/svg+xml")
+        {
+            return ".svg";
+        }
+
+        throw new ArgumentException($"Desteklenmeyen resim türü: {contentType}", nameof(contentType));
     }
 }

@@ -1,5 +1,7 @@
 ﻿using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Results;
+using ATRIA.Application.Mappings;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using AutoMapper;
 
@@ -31,10 +33,34 @@ public class PeopleProfile : Profile
 
         // ---------- OKUMA: iki varlık tek sonuçta birleşir ----------
         CreateMap<AppUser, PersonalInfoResult>()
-            .ForMember(d => d.LastSavedAt, o => o.MapFrom(s => s.UpdatedAt ?? s.CreatedAt));   // Hiç güncellenmediyse oluşturma zamanı
+            .ForMember(d => d.LastSavedAt, o => o.MapFrom(s => s.UpdatedAt ?? s.CreatedAt))   // Hiç güncellenmediyse oluşturma zamanı
+                        .ForMember(d => d.ProfilePhotoUrl, o => o.ConvertUsing<ProfilePhotoUrlConverter, string?>(s => s.ProfilePhotoPath));
 
         // Profilin Id'si sonucun Id'sinin (kullanıcı Id'si) üstüne yazılmasın
         CreateMap<EmployeeProfile, PersonalInfoResult>()
             .ForMember(d => d.Id, o => o.Ignore());
+
+
+        // ---------- İŞ BİLGİLERİ ----------
+        // Komut -> AppUser: DepartmentId, Title. Komut -> EmployeeProfile: StartDate, WorkType, ContractType,
+        // ContractEndDate, AnnualLeaveDays. Role iki tarafta da yok, kendiliğinden atlanır.
+        CreateMap<UpdateWorkInfoCommand, AppUser>()
+            .ForMember(d => d.Id, o => o.Ignore());
+        CreateMap<UpdateWorkInfoCommand, EmployeeProfile>()
+            .ForMember(d => d.Id, o => o.Ignore());
+
+        // Okuma: DepartmentName, Role ve AssignableRoles handler'da doldurulur
+        CreateMap<AppUser, WorkInfoResult>();
+        CreateMap<EmployeeProfile, WorkInfoResult>()
+            .ForMember(d => d.Id, o => o.Ignore());
+
+        // ---------- BELGELER ----------
+        CreateMap<EmployeeDocument, EmployeeDocumentResult>()
+            .ForMember(d => d.UploadedAt, o => o.MapFrom(s => s.CreatedAt))
+            .ForMember(d => d.UploadedByName, o => o.MapFrom(s => s.UploadedBy.FullName))   // UploadedBy handler'da Include edildi
+            .ForMember(d => d.IsRequired, o => o.MapFrom(s => DocumentTypeRules.IsRequired(s.Type)))
+            .ForMember(d => d.IsSpecialCategory, o => o.MapFrom(s => DocumentTypeRules.IsSpecialCategory(s.Type)));
+
+
     }
 }

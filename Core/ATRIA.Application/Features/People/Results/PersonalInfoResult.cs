@@ -12,6 +12,7 @@ public class PersonalInfoResult
     public string LastName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string? PhoneNumber { get; set; }
+    public string? ProfilePhotoUrl { get; set; }            // Sihirbazdaki fotoğraf alanında gösterilir
     public AccountStatus Status { get; set; }               // Draft ise Angular "Taslak" rozeti gösterir
     public DateTime LastSavedAt { get; set; }               // Tasarımdaki "Son taslak kaydı: bugün 21:40"
 

@@ -2,7 +2,9 @@
 using ATRIA.API.Extensions;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Queries;
+using ATRIA.Domain.Enums;
 using MediatR;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ATRIA.API.Endpoints.People;
 
@@ -35,5 +37,119 @@ public static class PeopleEndpoints
             var response = await mediator.Send(command, cancellationToken);
             return response.ToHttpResult();
         });
+
+        // PUT /api/people/{id}/photo : fotoğraf yükle veya değiştir (form-data, alan adı "file")
+        people.MapPut("/{id:guid}/photo", async (Guid id, IFormFile file, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            // OpenReadStream: dosyanın içeriğini okuyan akış. "await using": iş bitince kapatılır.
+            await using Stream content = file.OpenReadStream();
+
+            var command = new UploadProfilePhotoCommand(id, content, file.ContentType, file.Length);
+            var response = await mediator.Send(command, cancellationToken);
+            return response.ToHttpResult();
+        })
+        // .NET, dosya alan endpoint'lere otomatik olarak CSRF (antiforgery) koruması ister.
+        // Bu koruma çerez ile giriş yapılan sitelere karşı saldırılar içindir. Biz JWT'yi Authorization başlığında
+        // gönderiyoruz; başka bir site bu başlığı bizim adımıza ekleyemez, o yüzden burada gerekmez.
+        .DisableAntiforgery();
+
+        // DELETE /api/people/{id}/photo : fotoğrafı kaldır (Angular baş harfleri gösterir)
+        people.MapDelete("/{id:guid}/photo", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new RemoveProfilePhotoCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // GET /api/people/{id}/work-info : iş bilgileri sayfası (+ işlemi yapanın verebileceği roller)
+        people.MapGet("/{id:guid}/work-info", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetWorkInfoQuery(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // PUT /api/people/work-info : iş bilgilerini kaydet (sadece taslak)
+        people.MapPut("/work-info", async (UpdateWorkInfoCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/people/{id}/documents : güncel belgeler + zorunlu belge özeti
+        people.MapGet("/{id:guid}/documents", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetEmployeeDocumentsQuery(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/people/{id}/documents : belge yükle ya da değiştir (form-data: file, type, expiresOn)
+        // [FromForm]: bu değerler JSON gövdeden değil, form alanlarından okunur (dosyayla birlikte gönderildikleri için)
+        people.MapPost("/{id:guid}/documents", async (
+            Guid id,
+            IFormFile file,
+            [FromForm] DocumentType type,
+            [FromForm] DateOnly? expiresOn,
+            IMediator mediator,
+            CancellationToken cancellationToken) =>
+        {
+            await using Stream content = file.OpenReadStream();
+
+            var command = new UploadEmployeeDocumentCommand(id, type, expiresOn, content, file.FileName, file.ContentType, file.Length);
+            var response = await mediator.Send(command, cancellationToken);
+            return response.ToHttpResult();
+        })
+        .DisableAntiforgery();   // JWT kullanıyoruz; fotoğraf endpoint'indeki açıklamayla aynı
+
+        // GET /api/people/{id}/documents/{documentId}/link : 5 dakikalık açma bağlantısı
+        people.MapGet("/{id:guid}/documents/{documentId:guid}/link", async (Guid id, Guid documentId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetEmployeeDocumentLinkQuery(id, documentId), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // DELETE /api/people/{id}/documents/{documentId} : isteğe bağlı belgeyi sil
+        people.MapDelete("/{id:guid}/documents/{documentId:guid}", async (Guid id, Guid documentId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new DeleteEmployeeDocumentCommand(id, documentId), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // POST /api/people/{id}/activate : "Kişiyi ekle ve e-posta gönder"
+        people.MapPost("/{id:guid}/activate", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new ActivatePersonCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     }
 }

@@ -1,5 +1,6 @@
 ﻿using ATRIA.Application.Features.Departments.Commands;
 using ATRIA.Application.Features.Departments.Results;
+using ATRIA.Application.Mappings;
 using ATRIA.Domain.Entities;
 using AutoMapper;
 
@@ -15,7 +16,9 @@ public class DepartmentProfile : Profile
         // AppUser → DepartmentMemberResult
         // Alan adları aynı (Id, FullName, Title, ProfilePhotoUrl), ek ayar gerekmiyor; AutoMapper adlardan eşler.
         // FullName AppUser'da hesaplanan bir property; AutoMapper onu da normal alan gibi okur.
-        CreateMap<AppUser, DepartmentMemberResult>();
+        CreateMap<AppUser, DepartmentMemberResult>()
+            // Yol -> 2 saatlik imzalı adres. Adlar artık farklı (Path / Url) olduğu için kendiliğinden eşlenmez.
+            .ForMember(d => d.ProfilePhotoUrl, o => o.ConvertUsing<ProfilePhotoUrlConverter, string?>(s => s.ProfilePhotoPath));
 
         // Department → DepartmentResult
         CreateMap<Department, DepartmentResult>()

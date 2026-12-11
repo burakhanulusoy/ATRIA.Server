@@ -14,7 +14,8 @@ public class AcceptKvkkCommandHandler(
     UserManager<AppUser> userManager,
     ICurrentUserService currentUser,
     IJwtService jwtService,
-    IRepository<Company> companyRepository)
+    IRepository<Company> companyRepository,
+    IImageStorage imageStorage)
     : IRequestHandler<AcceptKvkkCommand, BaseResult<LoginResult>>
 {
     public async Task<BaseResult<LoginResult>> Handle(AcceptKvkkCommand request, CancellationToken cancellationToken)
@@ -34,7 +35,7 @@ public class AcceptKvkkCommandHandler(
         }
 
         // Güncel durumla yeni token. Şifre de belirlenmişse artık tam token; değilse hâlâ sınırlı.
-        LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository);
+        LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository, imageStorage);
         return BaseResult<LoginResult>.Success(result);
     }
 

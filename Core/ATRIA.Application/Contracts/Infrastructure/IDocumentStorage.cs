@@ -1,15 +1,13 @@
 ﻿namespace ATRIA.Application.Contracts.Infrastructure;
 
-// Özlük belgelerinin depolandığı yer (AWS S3, KAPALI bucket).
-// "key": dosyanın depodaki yolu, örn. "companies/{şirketId}/employees/{kişiId}/documents/{belgeId}.pdf"
+// Özlük belgeleri depolama (AWS S3). Bucket gizli ve şifreli; belge sadece süreli imzalı bağlantıyla açılır.
 public interface IDocumentStorage
 {
-    // Dosyayı yükler. Aynı key'e tekrar yüklenirse üzerine yazar (biz her belgeye yeni key verdiğimiz için olmayacak).
-    Task UploadAsync(string key, Stream content, string contentType, CancellationToken cancellationToken = default);
+    // Belgeyi yükler, veritabanına yazılacak ANAHTARI (S3'teki yolu) döndürür.
+    Task<string> UploadAsync(Guid companyId, Guid userId, Stream content, string contentType, CancellationToken cancellationToken = default);
 
-    // Dosyayı açmak için kısa süreli imzalı link üretir.
-    // fileName: tarayıcının göstereceği/indireceği ad ("kimlik_onur_demirtas.pdf").
-    Task<string> GetDownloadUrlAsync(string key, string fileName, TimeSpan validFor);
+    // 5 dakikalık imzalı bağlantı. fileName: tarayıcıda görünecek dosya adı (S3'teki ad GUID'li).
+    Task<string> GetDownloadUrlAsync(string storageKey, string fileName, CancellationToken cancellationToken = default);
 
-    Task DeleteAsync(string key, CancellationToken cancellationToken = default);
+    Task DeleteAsync(string storageKey, CancellationToken cancellationToken = default);
 }

@@ -16,7 +16,8 @@ public class LoginCommandHandler(
     IRepository<Company> companyRepository,
     IUnitOfWork unitOfWork,
     IRepository<RefreshToken> refreshTokenRepository,
-    IJwtService jwtService)
+    IJwtService jwtService,
+    IImageStorage imageStorage)
     : IRequestHandler<LoginCommand, BaseResult<LoginResult>>
 {
     // Şirket kodu, kullanıcı adı ya da şifre yanlışsa HEP bu mesaj: hangisinin yanlış olduğunu söylemiyoruz.
@@ -114,7 +115,7 @@ public class LoginCommandHandler(
         }
 
         // ---------- 7) TOKEN VE SONUÇ ----------
-        LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository);
+        LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository, imageStorage);
 
         // YENİ: Refresh token üret. Veritabanına HASH'i yazılır, kullanıcıya token'ın KENDİSİ bir kez döner.
         GeneratedRefreshToken refreshToken = jwtService.CreateRefreshToken(request.RememberMe);

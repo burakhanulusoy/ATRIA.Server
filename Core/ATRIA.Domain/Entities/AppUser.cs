@@ -20,8 +20,10 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     // Hesaplanan alan: veritabanında sütun OLMAZ (Persistence'ta Ignore edilecek), sadece kodda kolaylık.
     public string FullName => $"{FirstName} {LastName}";
 
-    // Profil fotoğrafı (Azure Blob). Yoksa ekranda baş harfler (AY) gösterilir.
-    public string? ProfilePhotoUrl { get; set; }
+    // Azure'daki fotoğraf dosyasının YOLU, adresi değil. Örnek: "{şirketId}/{kullanıcıId}/{dosyaId}.jpg"
+    // Konteyner gizli; gösterilecek adres her istekte 2 saatlik imzalı bağlantı olarak üretilir.
+    // Adres saklasaydık 2 saat sonra geçersiz olurdu.
+    public string? ProfilePhotoPath { get; set; }
 
     // Ünvan: "Backend Geliştirici". Rol yetkiyi belirler, ekranda ise ünvan görünür; kimsenin kartında "Çalışan" yazmaz.
     public string Title { get; set; } = string.Empty;

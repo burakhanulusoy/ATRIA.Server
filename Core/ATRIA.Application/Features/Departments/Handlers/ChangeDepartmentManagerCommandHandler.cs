@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Extensions;
 using ATRIA.Application.Features.Departments.Commands;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
@@ -81,12 +82,14 @@ public class ChangeDepartmentManagerCommandHandler(
     }
 
     // Çalışansa "Departman yöneticisi" yap. Müdür ya da İK'ysa rolüne dokunma (zaten daha geniş yetkisi var).
+    // EnsureSucceeded: ATRIA.Application/Extensions/IdentityResultExtensions.cs içindeki ortak metot.
+    // Identity işlemi başarısızsa exception fırlatır; ExecuteInTransactionAsync commit'e ulaşmaz ve her şey geri alınır.
     private async Task PromoteToDepartmentManagerAsync(AppUser user)
     {
         if (await userManager.IsInRoleAsync(user, RoleNames.Employee))
         {
-            EnsureSucceeded(await userManager.RemoveFromRoleAsync(user, RoleNames.Employee));
-            EnsureSucceeded(await userManager.AddToRoleAsync(user, RoleNames.DepartmentManager));
+            (await userManager.RemoveFromRoleAsync(user, RoleNames.Employee)).EnsureSucceeded();
+            (await userManager.AddToRoleAsync(user, RoleNames.DepartmentManager)).EnsureSucceeded();
         }
     }
 
@@ -96,20 +99,8 @@ public class ChangeDepartmentManagerCommandHandler(
     {
         if (await userManager.IsInRoleAsync(user, RoleNames.DepartmentManager))
         {
-            EnsureSucceeded(await userManager.RemoveFromRoleAsync(user, RoleNames.DepartmentManager));
-            EnsureSucceeded(await userManager.AddToRoleAsync(user, RoleNames.Employee));
-        }
-    }
-
-    // Identity işlemleri hata FIRLATMAZ, sonucu IdentityResult olarak döner.
-    // Transaction'ın geri alınabilmesi için başarısız sonucu exception'a çeviriyoruz:
-    // exception fırlarsa ExecuteInTransactionAsync commit'e hiç ulaşmaz ve her şey geri alınır.
-    private static void EnsureSucceeded(IdentityResult result)
-    {
-        if (!result.Succeeded)
-        {
-            string errors = string.Join(", ", result.Errors.Select(e => e.Description));
-            throw new InvalidOperationException($"Rol değiştirilemedi: {errors}");
+            (await userManager.RemoveFromRoleAsync(user, RoleNames.DepartmentManager)).EnsureSucceeded();
+            (await userManager.AddToRoleAsync(user, RoleNames.Employee)).EnsureSucceeded();
         }
     }
 }

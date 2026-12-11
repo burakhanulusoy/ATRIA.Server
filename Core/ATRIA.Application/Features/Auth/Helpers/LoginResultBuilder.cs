@@ -17,7 +17,8 @@ public static class LoginResultBuilder
         AppUser user,
         UserManager<AppUser> userManager,
         IJwtService jwtService,
-        IRepository<Company> companyRepository)
+        IRepository<Company> companyRepository,
+        IImageStorage imageStorage)
     {
         IList<string> roles = await userManager.GetRolesAsync(user);
         JwtToken token = jwtService.CreateToken(user, roles);
@@ -36,7 +37,7 @@ public static class LoginResultBuilder
             ExpiresAt = token.ExpiresAt,
             FullName = user.FullName,
             Title = user.Title,
-            ProfilePhotoUrl = user.ProfilePhotoUrl,
+            ProfilePhotoUrl = imageStorage.GetProfilePhotoUrl(user.ProfilePhotoPath),   // Yol -> 2 saatlik imzalı adres
             CompanyName = companyName,
             Roles = roles.ToList(),
             RequiresPasswordChange = user.Status == AccountStatus.PendingFirstLogin,

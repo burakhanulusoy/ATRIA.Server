@@ -16,7 +16,8 @@ public class RefreshTokenCommandHandler(
     IRepository<RefreshToken> refreshTokenRepository,
     IRepository<Company> companyRepository,
     IUnitOfWork unitOfWork,
-    IJwtService jwtService)
+    IJwtService jwtService,
+    IImageStorage imageStorage)
     : IRequestHandler<RefreshTokenCommand, BaseResult<LoginResult>>
 {
     private const string SessionExpiredMessage = "Oturumun sona erdi. Lütfen tekrar giriş yap.";
@@ -82,7 +83,7 @@ public class RefreshTokenCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         // 6) Yeni access token. Kullanıcının GÜNCEL durumuyla üretilir: rolü değiştiyse yeni token'da yeni rol olur.
-        LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository);
+        LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository, imageStorage);
         result.RefreshToken = newRefreshToken.Value;
         result.RefreshTokenExpiresAt = newRefreshToken.ExpiresAt;
 

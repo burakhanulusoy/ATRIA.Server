@@ -15,7 +15,8 @@ public class SetInitialPasswordCommandHandler(
     UserManager<AppUser> userManager,
     ICurrentUserService currentUser,
     IJwtService jwtService,
-    IRepository<Company> companyRepository)
+    IRepository<Company> companyRepository,
+    IImageStorage imageStorage)
     : IRequestHandler<SetInitialPasswordCommand, BaseResult<LoginResult>>
 {
     public async Task<BaseResult<LoginResult>> Handle(SetInitialPasswordCommand request, CancellationToken cancellationToken)
@@ -69,7 +70,7 @@ public class SetInitialPasswordCommandHandler(
         await userManager.UpdateSecurityStampAsync(user);
 
         // 7) Artık her şey tamam: "setupRequired" işareti OLMAYAN tam token.
-        LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository);
+        LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository, imageStorage);
         return BaseResult<LoginResult>.Success(result);
     }
 

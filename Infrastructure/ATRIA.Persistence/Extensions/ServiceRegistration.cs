@@ -3,6 +3,7 @@ using ATRIA.Domain.Entities;
 using ATRIA.Persistence.Context;
 using ATRIA.Persistence.Interceptors;
 using ATRIA.Persistence.Repositories;
+using ATRIA.Persistence.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,7 +67,7 @@ public static class ServiceRegistration
         .AddRoles<AppRole>()                          // Rolleri de kullan (RoleManager<AppRole>)
         .AddEntityFrameworkStores<AppDbContext>();    // Kullanıcı ve rolleri bizim AppDbContext'e (PostgreSQL) kaydet
 
-
+        services.AddScoped<IUserReadService, UserReadService>();   // Kullanıcı okuma sorguları (şirket açıkça verilir)
 
         return services;
     }

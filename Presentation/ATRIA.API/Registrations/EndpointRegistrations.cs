@@ -1,6 +1,5 @@
 ﻿using ATRIA.API.Endpoints.Auth;
 using ATRIA.API.Endpoints.Departments;
-using ATRIA.API.Endpoints.Dev;
 using ATRIA.API.Endpoints.People;
 
 namespace ATRIA.API.Registrations;
@@ -13,7 +12,6 @@ public static class EndpointRegistrations
     {
         app.MapDepartmentEndpoints();
         app.MapAuthEndpoints();
-        app.MapDevEndpoints();
         app.MapPeopleEndpoints();
     }
 

@@ -16,7 +16,7 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.Title).HasMaxLength(150).IsRequired();
         // DEĞİŞTİ: IsRequired kaldırıldı; taslakta kullanıcı adı henüz yok.
         builder.Property(u => u.LoginName).HasMaxLength(100);
-        builder.Property(u => u.ProfilePhotoUrl).HasMaxLength(500);
+        builder.Property(u => u.ProfilePhotoPath).HasMaxLength(500);
         builder.Property(u => u.Status).HasConversion<string>().HasMaxLength(30);
 
         // FullName hesaplanan bir alan, sütunu yok. EF zaten eşlemezdi; okuyan kişi anlasın diye açıkça yazıyoruz.

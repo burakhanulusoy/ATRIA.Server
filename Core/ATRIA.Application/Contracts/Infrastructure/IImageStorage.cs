@@ -1,21 +1,21 @@
 ﻿namespace ATRIA.Application.Contracts.Infrastructure;
 
-// Görsellerin depolandığı yer (Azure Blob). İki ayrı container:
-//   profile-photos → KAPALI; imzalı link ile gösterilir (kişisel veri)
-//   company-logos  → HERKESE AÇIK okuma; giriş ekranında (token olmadan) görünmesi gerekiyor
-// "blobName": dosyanın container içindeki yolu, örn. "companies/{şirketId}/users/{kişiId}/photo.jpg"
+// Resim depolama (Azure Blob). İki konteyner:
+// - profile-photos: GİZLİ. Yol saklanır, imzalı (süreli) adresle gösterilir.
+// - company-logos: HERKESE AÇIK. Logo giriş ekranında, oturum açmadan da görünür; adres saklanır.
 public interface IImageStorage
 {
-    // Profil fotoğrafını yükler.
-    Task UploadProfilePhotoAsync(string blobName, Stream content, string contentType, CancellationToken cancellationToken = default);
+    // Fotoğrafı yükler, veritabanına yazılacak YOLU döndürür.
+    Task<string> UploadProfilePhotoAsync(Guid companyId, Guid userId, Stream content, string contentType, CancellationToken cancellationToken = default);
 
-    // Profil fotoğrafı için imzalı link üretir. Veritabanında link DEĞİL blobName tutulur; link her gösterimde üretilir.
-    string GetProfilePhotoUrl(string blobName, TimeSpan validFor);
+    // Yoldan 2 saatlik imzalı adres üretir. Yol boşsa null (fotoğraf yok, Angular baş harfleri gösterir).
+    // Ağa çıkmaz: imza, hesap anahtarıyla bellekte hesaplanır. Bu yüzden senkron ve hızlı.
+    string? GetProfilePhotoUrl(string? path);
 
-    Task DeleteProfilePhotoAsync(string blobName, CancellationToken cancellationToken = default);
+    Task DeleteProfilePhotoAsync(string path, CancellationToken cancellationToken = default);
 
-    // Şirket logosunu yükler ve HERKESE AÇIK adresini döner (bu adres değişmez, veritabanına doğrudan yazılabilir).
-    Task<string> UploadCompanyLogoAsync(string blobName, Stream content, string contentType, CancellationToken cancellationToken = default);
+    // Logoyu yükler, herkese açık ADRESİ döndürür.
+    Task<string> UploadCompanyLogoAsync(Guid companyId, Stream content, string contentType, CancellationToken cancellationToken = default);
 
-    Task DeleteCompanyLogoAsync(string blobName, CancellationToken cancellationToken = default);
+    Task DeleteCompanyLogoAsync(string logoUrl, CancellationToken cancellationToken = default);
 }
