@@ -1,4 +1,5 @@
 ﻿using ATRIA.API.Endpoints.Auth;
+using ATRIA.API.Endpoints.CompanySettings;
 using ATRIA.API.Endpoints.Departments;
 using ATRIA.API.Endpoints.People;
 
@@ -13,6 +14,11 @@ public static class EndpointRegistrations
         app.MapDepartmentEndpoints();
         app.MapAuthEndpoints();
         app.MapPeopleEndpoints();
+        app.MapCompanySettingsEndpoints();
+
+
+
+
     }
 
 }

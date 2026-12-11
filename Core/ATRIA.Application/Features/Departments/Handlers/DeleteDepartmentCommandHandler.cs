@@ -8,35 +8,41 @@ using MediatR;
 namespace ATRIA.Application.Features.Departments.Handlers;
 
 public class DeleteDepartmentCommandHandler(
-    IRepository<Department> repository,
-    IUnitOfWork unitOfWork)
-    : IRequestHandler<DeleteDepartmentCommand, BaseResult<object>>
+    IRepository<Department> departmentRepository,
+    IUnitOfWork unitOfWork) : IRequestHandler<DeleteDepartmentCommand, BaseResult<object>>
 {
     public async Task<BaseResult<object>> Handle(DeleteDepartmentCommand request, CancellationToken cancellationToken)
     {
-        // 1) Departmanı, KAPALI OLMAYAN bütün kişileriyle getir.
-        //    Kapasitede sadece aktifleri saydık; silmede taslakları da sayıyoruz: henüz hesabı açılmamış ama
-        //    bu departmana yazılmış biri varken departman silinirse o taslak sahipsiz kalır.
-        //    Kapalı hesaplar (ayrılanlar) engel değil; geçmiş kayıtları için departman bağlantıları kalabilir.
-        var department = await repository.GetByIdAsync(
-            request.Id,
-            d => d.Users.Where(u => u.Status != AccountStatus.Closed));
-
-        if (department == null)
+        // Şirket filtresi otomatik. Users: departmandaki BÜTÜN kullanıcılar (taslak ve kapalı dahil), takip edilir.
+        Department? department = await departmentRepository.GetByIdAsync(request.Id, d => d.Users);
+        if (department is null)
         {
             return BaseResult<object>.NotFound("Departman bulunamadı.");
         }
 
-        // 2) KURAL: Departman sadece içinde kimse yokken silinebilir.
-        if (department.Users.Count > 0)
+        // Silmeyi sadece AÇIK hesaplar engeller (listede görünen kişiler).
+        // Tasarımdaki uyarının metni: "Bu departmanda hâlâ 4 kişi var. Önce bu kişileri başka bir departmana taşıyın..."
+        int activeCount = department.Users.Count(u =>
+            u.Status == AccountStatus.Active || u.Status == AccountStatus.PendingFirstLogin);
+
+        if (activeCount > 0)
         {
-            return BaseResult<object>.Fail(
-                $"Departman sadece içinde kimse yokken silinebilir. Şu an {department.Users.Count} kişi var; önce departmanlarını değiştirin.");
+            return BaseResult<object>.Conflict(
+                $"Bu departmanda hâlâ {activeCount} kişi var. Önce bu kişileri başka bir departmana taşıyın, sonra departmanı silebilirsiniz.");
         }
 
-        // 3) Sil. Interceptor bunu soft delete'e çevirir: IsDeleted = true, DeletedAt = şimdi.
-        //    Departman kanalının mesajlarının arşive alınması mesajlaşma modülünde buraya eklenecek.
-        repository.Delete(department);
+        // Taslakların departman seçimi boşaltılır: İK hesabı açarken yeni bir departman seçer
+        // (hesap açmadaki eksik kontrolü "Departman seçilmedi." der).
+        // Kapalı hesaplara dokunulmaz: hangi departmanda çalıştıkları geçmiş kaydı olarak kalır.
+        foreach (AppUser draft in department.Users.Where(u => u.Status == AccountStatus.Draft))
+        {
+            draft.DepartmentId = null;
+        }
+
+        department.ManagerId = null;
+
+        // Soft delete (AuditInterceptor). Taslak değişiklikleri de aynı SaveChanges'te kaydedilir.
+        departmentRepository.Delete(department);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return BaseResult<object>.Success();
