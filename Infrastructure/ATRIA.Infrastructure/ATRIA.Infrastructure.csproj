@@ -17,7 +17,18 @@
 		<FrameworkReference Include="Microsoft.AspNetCore.App" />
 	</ItemGroup>
 	<ItemGroup>
+	  <PackageReference Include="AWSSDK.S3" Version="4.1.4.3" />
+	  <PackageReference Include="Azure.Storage.Blobs" Version="12.30.2" />
+	  <PackageReference Include="MailKit" Version="5.1.0" />
 	  <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
+	</ItemGroup>
+
+	<!-- E-posta logosu DLL'in İÇİNE gömülür (Embedded Resource).
+       Böylece uygulama nerede çalışırsa çalışsın dosya yolu aramaz, logo her zaman yanındadır.
+       LogicalName: koddan bu dosyayı hangi adla isteyeceğimiz. Sabit bir ad verdik ki
+       klasör adı değişse bile kod bozulmasın. -->
+	<ItemGroup>
+		<EmbeddedResource Include="Services\Email\Assets\atria-logo.png" LogicalName="Atria.Email.Logo.png" />
 	</ItemGroup>
 	
 </Project>

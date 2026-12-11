@@ -54,5 +54,16 @@ public static class DepartmentEndpoints
         });
 
 
+        // PUT /api/departments/manager → departmanın yöneticisini değiştir
+        departments.MapPut("/manager", async (ChangeDepartmentManagerCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        });
+
+
+
+
+
     }
 }

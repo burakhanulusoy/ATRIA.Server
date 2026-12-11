@@ -29,10 +29,11 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     // ---------- GİRİŞ ----------
 
     // Kullanıcının gördüğü ve girdiği kullanıcı adı: "oguz.nalbant".
-    // Identity'nin kendi UserName alanı BÜTÜN sistemde benzersiz olmak zorunda. Farklı şirketlerde aynı kullanıcı adı
-    // olabilsin diye UserName'e "ŞİRKETKODU:kullanıcıadı" yazacağız (örn. "NOV-8862:oguz.nalbant").
-    // Kullanıcı bunu hiç görmez; giriş ekranındaki 3 alanı (kod + ad + şifre) birleştirip biz buluruz. Ayrıntısı giriş adımında.
-    public string LoginName { get; set; } = string.Empty;
+    // DEĞİŞTİ: Artık boş olabilir (string?). Taslakta henüz yok; "Kişiyi ekle ve e-posta gönder" anında üretilir.
+    // Identity'nin UserName'i ise boş olamadığı için taslakta ona geçici olarak "draft:{Id}" yazılır
+    // (şifresi olmadığı için bu değerle kimse giriş yapamaz).
+    // Etkinleşince UserName = "ŞİRKETKODU:kullanıcıadı" olur. Ayrıntısı etkinleştirme adımında.
+    public string? LoginName { get; set; }
 
     public AccountStatus Status { get; set; } = AccountStatus.Draft;
 
@@ -53,8 +54,22 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     public Guid? DepartmentId { get; set; }
     public Department? Department { get; set; }
 
+    // ---------- ÖZLÜK (YENİ) ----------
+
+    // Kişisel ve iş bilgileri (bire bir). Uygulama sahibinde ve test kullanıcılarında boş olabilir.
+    public EmployeeProfile? Profile { get; set; }
+
+    // Özlük dosyasındaki belgeler (güncel + geçmiş).
+    public ICollection<EmployeeDocument> Documents { get; set; } = new List<EmployeeDocument>();
+
+
+
     // ---------- ZAMAN (IAuditableEntity) ----------
 
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+
+
+
+
 }

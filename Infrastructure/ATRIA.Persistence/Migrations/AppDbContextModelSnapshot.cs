@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210192452_mig_refresh_tokens";
+    public override string LastMigrationId => "20261211104607_mig_employee_profiles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -111,7 +111,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("LoginName")
-                    .IsRequired()
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)");
 
@@ -329,6 +328,149 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Departments");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.EmployeeDocument", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateOnly?>("ExpiresOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<bool>("IsCurrent")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<long>("SizeInBytes")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("StorageKey")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UploadedById")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("UploadedById");
+
+                b.HasIndex("UserId", "Type", "IsCurrent");
+
+                b.ToTable("EmployeeDocuments");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.EmployeeProfile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Address")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<int>("AnnualLeaveDays")
+                    .HasColumnType("integer");
+
+                b.Property<DateOnly?>("BirthDate")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateOnly?>("ContractEndDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("ContractType")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("EmergencyContactName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("EmergencyContactPhone")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("EmergencyContactRelation")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("NationalId")
+                    .HasMaxLength(11)
+                    .HasColumnType("character varying(11)");
+
+                b.Property<DateOnly?>("StartDate")
+                    .HasColumnType("date");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("WorkType")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.HasIndex("CompanyId", "NationalId")
+                    .IsUnique()
+                    .HasFilter("\"NationalId\" IS NOT NULL AND \"IsDeleted\" = false");
+
+                b.ToTable("EmployeeProfiles");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.RefreshToken", b =>
             {
                 b.Property<Guid>("Id")
@@ -512,6 +654,52 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Manager");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.EmployeeDocument", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "UploadedBy")
+                    .WithMany()
+                    .HasForeignKey("UploadedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "User")
+                    .WithMany("Documents")
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+
+                b.Navigation("UploadedBy");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.EmployeeProfile", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "User")
+                    .WithOne("Profile")
+                    .HasForeignKey("ATRIA.Domain.Entities.EmployeeProfile", "UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.RefreshToken", b =>
             {
                 b.HasOne("ATRIA.Domain.Entities.AppUser", "User")
@@ -572,6 +760,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AppUser", b =>
+            {
+                b.Navigation("Documents");
+
+                b.Navigation("Profile");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Company", b =>

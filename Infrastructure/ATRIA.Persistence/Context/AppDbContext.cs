@@ -39,6 +39,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
         get { return Set<RefreshToken>(); }
     }
 
+    // YENİ
+    public DbSet<EmployeeProfile> EmployeeProfiles
+    {
+        get { return Set<EmployeeProfile>(); }
+    }
+
+    // YENİ
+    public DbSet<EmployeeDocument> EmployeeDocuments
+    {
+        get { return Set<EmployeeDocument>(); }
+    }
+
+
     // ---------- GİRİŞ YAPANIN ŞİRKETİ ----------
     // Şirket filtresi bu değeri kullanır. Ahmet ABC'den giriş yaptıysa ABC'nin Id'si, Oğuz Nova'dan girdiyse Nova'nınki.
     // Giriş yapılmadıysa ya da uygulama sahibiyse null.

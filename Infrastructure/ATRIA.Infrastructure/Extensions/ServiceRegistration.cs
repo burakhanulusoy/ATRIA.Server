@@ -1,7 +1,14 @@
-﻿using ATRIA.Application.Contracts.Infrastructure;
+﻿using Amazon;
+using Amazon.Runtime;
+using Amazon.S3;
+using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Options;
+using ATRIA.Infrastructure.Options;
 using ATRIA.Infrastructure.Services.CurrentUser;
+using ATRIA.Infrastructure.Services.Email;
 using ATRIA.Infrastructure.Services.Jwt;
+using ATRIA.Infrastructure.Services.Storage;
+using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,6 +76,36 @@ public static class ServiceRegistration
                     RoleClaimType = ClaimTypes.Role
                 };
             });
+
+
+        // ---------- DOSYA DEPOLAMA (YENİ) ----------
+        // Ayarları IOptions<...> olarak kullanılabilir yap.
+        services.Configure<AwsS3Options>(configuration.GetSection(AwsS3Options.SectionName));
+        services.Configure<AzureBlobStorageOptions>(configuration.GetSection(AzureBlobStorageOptions.SectionName));
+
+        // AWS S3 istemcisi. SINGLETON: AWS'nin önerisi; istemci kendi içinde bağlantıları yönetir ve güvenle paylaşılır.
+        // Her istekte yeni istemci oluşturmak gereksiz yere bağlantı açıp kapatır.
+        AwsS3Options awsOptions = configuration.GetSection(AwsS3Options.SectionName).Get<AwsS3Options>()
+            ?? throw new InvalidOperationException("Secrets.json'da 'AwsS3' bulunamadı.");
+
+        services.AddSingleton<IAmazonS3>(new AmazonS3Client(
+            new BasicAWSCredentials(awsOptions.AccessKeyId, awsOptions.SecretAccessKey),
+            RegionEndpoint.GetBySystemName(awsOptions.Region)));
+
+        // Azure Blob istemcisi. Aynı sebeple Singleton.
+        AzureBlobStorageOptions azureOptions = configuration.GetSection(AzureBlobStorageOptions.SectionName).Get<AzureBlobStorageOptions>()
+            ?? throw new InvalidOperationException("Secrets.json'da 'AzureBlobStorage' bulunamadı.");
+
+        services.AddSingleton(new BlobServiceClient(azureOptions.ConnectionString));
+
+        // Bizim servislerimiz
+        services.AddScoped<IDocumentStorage, S3DocumentStorage>();
+        services.AddScoped<IImageStorage, AzureImageStorage>();
+
+        // ---------- E-POSTA (YENİ) ----------
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+        services.AddScoped<IEmailService, SmtpEmailService>();
+
 
 
         return services;

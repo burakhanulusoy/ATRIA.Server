@@ -1,0 +1,40 @@
+﻿using ATRIA.Application.Features.People.Commands;
+using ATRIA.Application.Features.People.Results;
+using ATRIA.Domain.Entities;
+using AutoMapper;
+
+namespace ATRIA.Application.Features.People;
+
+public class PeopleProfile : Profile
+{
+    public PeopleProfile()
+    {
+        // TEMİZLİK: Bu profildeki BÜTÜN string alanlara uygulanır (sadece bu profil, diğer profiller etkilenmez).
+        // Baştaki ve sondaki boşluklar silinir; boş metin ("") null olur.
+        // Neden önemli? Angular boş alanı "" gönderebilir. İki kişinin kimlik no'su "" olursa veritabanındaki
+        // "aynı şirkette aynı kimlik no olamaz" kuralına takılır (o kural sadece NULL'ları hariç tutuyor).
+        ValueTransformers.Add<string?>(value => string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+
+        // ---------- OLUŞTURMA: komut iki varlığa bölünür ----------
+        // Ad, soyad, e-posta, telefon -> AppUser.  Kimlik no, doğum tarihi, adres, acil kişi -> EmployeeProfile.
+        // AutoMapper adı aynı olan alanları eşler; diğer tarafta karşılığı olmayan alanlara dokunmaz.
+        CreateMap<CreatePersonDraftCommand, AppUser>();
+        CreateMap<CreatePersonDraftCommand, EmployeeProfile>();
+
+        // ---------- GÜNCELLEME ----------
+        // Id YOKSAYILIR: komuttaki Id kullanıcının Id'si. Profile eşlenirse profilin kendi Id'sinin üstüne yazılır
+        // ve EF Core "anahtar değiştirilemez" hatası verir. Kullanıcıda da yoksayıyoruz; zaten aynı değer, değişmemeli.
+        CreateMap<UpdatePersonalInfoCommand, AppUser>()
+            .ForMember(d => d.Id, o => o.Ignore());
+        CreateMap<UpdatePersonalInfoCommand, EmployeeProfile>()
+            .ForMember(d => d.Id, o => o.Ignore());
+
+        // ---------- OKUMA: iki varlık tek sonuçta birleşir ----------
+        CreateMap<AppUser, PersonalInfoResult>()
+            .ForMember(d => d.LastSavedAt, o => o.MapFrom(s => s.UpdatedAt ?? s.CreatedAt));   // Hiç güncellenmediyse oluşturma zamanı
+
+        // Profilin Id'si sonucun Id'sinin (kullanıcı Id'si) üstüne yazılmasın
+        CreateMap<EmployeeProfile, PersonalInfoResult>()
+            .ForMember(d => d.Id, o => o.Ignore());
+    }
+}
