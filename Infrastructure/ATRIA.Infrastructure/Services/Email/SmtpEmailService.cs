@@ -90,4 +90,37 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, email.FullName, subject, htmlBody, textBody, cancellationToken);
     }
 
+    // ---------- İZİN E-POSTALARI (YENİ) ----------
+    // Bu metotları handler'lar doğrudan ÇAĞIRMAZ; Hangfire işçisi kuyruktan alıp çağırır.
+    // Burada hata fırlarsa (SMTP kapalı gibi) Hangfire işi "başarısız" işaretler ve bir süre sonra tekrar dener.
+
+    public async Task SendLeaveApprovalRequestedAsync(LeaveEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.LeaveApprovalRequested(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendLeaveForwardedToHumanResourcesAsync(LeaveEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.LeaveForwardedToHumanResources(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendLeaveApprovedAsync(LeaveEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.LeaveApproved(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendTeamLeaveApprovedAsync(LeaveEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.TeamLeaveApproved(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendLeaveRejectedAsync(LeaveEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.LeaveRejected(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
 }

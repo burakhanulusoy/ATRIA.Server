@@ -3,6 +3,7 @@ using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Leaves.Commands;
 using ATRIA.Application.Features.Leaves.Results;
+using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Application.Helpers;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -15,6 +16,7 @@ namespace ATRIA.Application.Features.Leaves.Handlers;
 public class UploadLeaveDocumentHandler(
     IRepository<LeaveRequest> leaveRepository,
     IRepository<LeaveRequestHistory> historyRepository,
+    LeaveHistoryFactory historyFactory,
     IDocumentStorage documentStorage,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser,
@@ -51,14 +53,9 @@ public class UploadLeaveDocumentHandler(
         leave.DocumentFileName = Path.GetFileName(request.FileName);
         leave.DocumentContentType = request.ContentType;
 
-        historyRepository.Add(new LeaveRequestHistory
-        {
-            CompanyId = leave.CompanyId,
-            LeaveRequestId = leave.Id,
-            Action = LeaveAction.DocumentAdded,
-            ActorId = userId,
-            Note = leave.DocumentFileName
-        });
+        // (DEĞİŞTİ) Geçmiş satırı LeaveHistoryFactory'den: işlemi yapanın adı ve rolü de yazılır
+        LeaveRequestHistory history = await historyFactory.CreateAsync(leave, LeaveAction.DocumentAdded, userId, leave.DocumentFileName);
+        historyRepository.Add(history);
 
         try
         {

@@ -9,6 +9,18 @@ public interface IEmailService
     Task SendAccountCreatedAsync(LoginCredentialsEmail email, CancellationToken cancellationToken = default);
     // "Geçici şifreniz yenilendi": İK geçici şifreyi yeniden gönderdiğinde
     Task SendTemporaryPasswordResetAsync(LoginCredentialsEmail email, CancellationToken cancellationToken = default);
+
+    // ---------- İZİN E-POSTALARI (kuyruktan, Hangfire işçisi çağırır) ----------
+    // Onaylayıcıya: "Onayınızı bekleyen bir izin talebi var" (yeni talep ya da yönetici onayından gelen talep)
+    Task SendLeaveApprovalRequestedAsync(LeaveEmail email, CancellationToken cancellationToken = default);
+    // Çalışana: "İzin talebiniz yönetici onayından geçti, İK onayında"
+    Task SendLeaveForwardedToHumanResourcesAsync(LeaveEmail email, CancellationToken cancellationToken = default);
+    // Çalışana: "İzniniz onaylanmıştır" ve tarihler
+    Task SendLeaveApprovedAsync(LeaveEmail email, CancellationToken cancellationToken = default);
+    // Departman yöneticisine: "Ekibinizden X'in izni kesinleşti"
+    Task SendTeamLeaveApprovedAsync(LeaveEmail email, CancellationToken cancellationToken = default);
+    // Çalışana: "İzin talebiniz reddedildi", reddedenin adı, rolü ve gerekçe
+    Task SendLeaveRejectedAsync(LeaveEmail email, CancellationToken cancellationToken = default);
 }
 
 // "Atria hesabınız hazır" e-postasının verileri ("Yeni şirket kur" tasarımındaki e-posta).
@@ -19,3 +31,19 @@ public record LoginCredentialsEmail(
     string CompanyCode,        // "NOV-8862"
     string LoginName,          // "oguz.nalbant"
     string TemporaryPassword); // 12 karakter, otomatik üretilmiş
+
+// İzin e-postalarının ortak verileri. Bütün alanlar EKRANA HAZIR metin: şablon hiçbir şey hesaplamaz.
+// Neden hazır metin? Bu nesne Hangfire kuyruğunda JSON olarak saklanır; düz metin her sürümde sorunsuz
+// saklanıp geri okunur (DateOnly, enum gibi tipler JSON çeviricisine göre farklı davranabilir).
+public record LeaveEmail(
+    string ToEmail,
+    string ToName,             // Selamlamadaki ad: "Merhaba Gül Kara,"
+    string CompanyName,        // Alt bilgideki şirket adı
+    string EmployeeName,       // Talep sahibi: "Ahmet Yılmaz"
+    string LeaveTypeName,      // "Yıllık izin"
+    string DateRange,          // "15 Mart 2027 – 19 Mart 2027" ya da "15 Mart 2027 (sabah)"
+    string DaysText,           // "5 iş günü", "0,5 iş günü"
+    string? Reason,            // Çalışanın açıklaması
+    string? ActorName,         // Kararı veren (onay ve ret e-postalarında): "Zeynep Arslan"
+    string? ActorRole,         // Kararı verenin o anki rolü, Türkçe: "Departman yöneticisi"
+    string? Note);             // Onay notu ya da ret gerekçesi

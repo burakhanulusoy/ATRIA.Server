@@ -33,4 +33,7 @@ public interface IUserReadService
     // verilmezse şirketin (departmanId varsa o departmanın) AKTİF çalışanları.
     Task<IReadOnlyList<ConversationMemberRow>> GetConversationMembersAsync(Guid companyId, Guid? departmentId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default);
 
+    // (YENİ) Şirkette verilen roldeki AKTİF kişiler (ad ve e-posta). İzin onaylayıcılarını ve bildirim alıcılarını bulmak için.
+    // Örnek: GetActiveUsersInRoleAsync(companyId, RoleNames.HumanResources) → şirketin aktif İK çalışanları
+    Task<IReadOnlyList<UserContactRow>> GetActiveUsersInRoleAsync(Guid companyId, string roleName, CancellationToken cancellationToken = default);
 }

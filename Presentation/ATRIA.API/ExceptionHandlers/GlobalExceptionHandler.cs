@@ -22,16 +22,26 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             result = BaseResult<object>.Fail(validationException.Errors);
             statusCode = StatusCodes.Status400BadRequest;
         }
+        else if (exception is DbUpdateConcurrencyException)
+        {
+            // 2) (YENİ) EŞZAMANLILIK ÇAKIŞMASI: Kayıt okunduktan sonra başka biri değiştirmiş (xmin tutmadı).
+            //    Örnek: iki İK aynı izin talebini aynı anda onayladı; ilki kaydedildi, ikincisi buraya düştü.
+            //    Kullanıcının hatası değil, gerçek bir sorun da değil: uyarı olarak loglanır, 409 döner.
+            //    DİKKAT: DbUpdateConcurrencyException da bir DbUpdateException; bu yüzden benzersizlik kontrolünden ÖNCE.
+            logger.LogWarning(exception, "Eşzamanlılık çakışması: {Path}", httpContext.Request.Path);
+            result = BaseResult<object>.Conflict("Bu kayıt siz işlem yaparken başka biri tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin.");
+            statusCode = StatusCodes.Status409Conflict;
+        }
         else if (IsUniqueViolation(exception))
         {
-            // 2) BENZERSİZLİK İHLALİ: Validator'dan geçmiş ama veritabanı reddetmiş (iki kişi aynı anda aynı katı eklemiş gibi).
+            // 3) BENZERSİZLİK İHLALİ: Validator'dan geçmiş ama veritabanı reddetmiş (iki kişi aynı anda aynı katı eklemiş gibi).
             logger.LogWarning(exception, "Benzersizlik ihlali: {Path}", httpContext.Request.Path);
             result = BaseResult<object>.Conflict("Bu kayıt zaten var. Sayfayı yenileyip tekrar deneyin.");
             statusCode = StatusCodes.Status409Conflict;
         }
         else
         {
-            // 3) BEKLENMEYEN HATA: Gerçek bir sorun. Tüm ayrıntısıyla LOGLA ama kullanıcıya ayrıntı GÖSTERME.
+            // 4) BEKLENMEYEN HATA: Gerçek bir sorun. Tüm ayrıntısıyla LOGLA ama kullanıcıya ayrıntı GÖSTERME.
             //    exception.Message içinde tablo adları, SQL, sunucu bilgisi olabilir; saldırgana ipucu vermemek için
             //    kullanıcı sadece genel bir mesaj görür. Ayrıntıyı biz logdan okuruz.
             logger.LogError(exception, "Beklenmeyen hata: {Path}", httpContext.Request.Path);

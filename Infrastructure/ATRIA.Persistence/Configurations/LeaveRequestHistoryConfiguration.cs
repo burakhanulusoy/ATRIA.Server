@@ -11,6 +11,10 @@ public class LeaveRequestHistoryConfiguration : IEntityTypeConfiguration<LeaveRe
         builder.Property(h => h.Action).HasConversion<string>().HasMaxLength(30);
         builder.Property(h => h.Note).HasMaxLength(1000);
 
+        // İşlemi yapanın o anki adı ve rolü (rol anahtarı en uzun "DepartmentManager", 17 karakter)
+        builder.Property(h => h.ActorName).HasMaxLength(200);
+        builder.Property(h => h.ActorRole).HasMaxLength(30);
+
         builder.HasIndex(h => h.LeaveRequestId);
 
         builder.HasOne(h => h.LeaveRequest)

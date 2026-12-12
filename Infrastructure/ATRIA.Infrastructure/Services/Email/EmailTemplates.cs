@@ -1,5 +1,6 @@
 ﻿using ATRIA.Application.Contracts.Infrastructure;
 using System.Net;
+using System.Text;
 
 namespace ATRIA.Infrastructure.Services.Email;
 
@@ -144,6 +145,261 @@ public static class EmailTemplates
             "Bu e-posta otomatik olarak gönderilmiştir; lütfen yanıtlamayın.";
 
         return (subject, html, text);
+    }
+
+    // ================== İZİN E-POSTALARI (YENİ) ==================
+    // Beş e-posta da aynı gövdeyi (LeaveEmailBody) kullanır. Her biri sadece konusunu, başlığını, giriş cümlesini,
+    // bilgi satırlarını, notlarını ve düğmesini belirler. Görünüm tek yerde: tasarım değişirse beşi birlikte değişir.
+    // Düğme adresleri Angular sayfalarıdır: /approvals (İzin onayları), /leaves (İzinlerim).
+
+    // Onaylayıcıya: yeni talep (alıcı yönetici ya da İK) veya yönetici onayından gelen talep (alıcı İK)
+    public static (string Subject, string HtmlBody, string TextBody) LeaveApprovalRequested(LeaveEmail email, string appUrl)
+    {
+        // ActorName doluysa talep yönetici onayından geçmiş demektir
+        string intro = email.ActorName is null
+            ? $"{email.EmployeeName} yeni bir izin talebi gönderdi. Talep sizin onayınızı bekliyor."
+            : $"{email.EmployeeName} adlı çalışanın izin talebi {email.ActorName} ({email.ActorRole}) tarafından onaylandı ve şimdi sizin onayınızı bekliyor.";
+
+        var notes = new List<(string Label, string Value)>();
+        AddNote(notes, "Çalışanın açıklaması", email.Reason);
+        AddNote(notes, "Yönetici notu", email.Note);
+
+        return LeaveEmailBody(email, appUrl, new LeaveEmailContent(
+            Subject: $"Onayınızı bekleyen izin talebi: {email.EmployeeName}",
+            Heading: "Onayınızı bekleyen bir izin talebi var",
+            Intro: intro,
+            Preheader: $"{email.EmployeeName} · {email.LeaveTypeName} · {email.DateRange}",
+            Rows: LeaveRows(email, includeEmployee: true, actorLabel: null),
+            Notes: notes,
+            ButtonText: "Talebi incele",
+            ButtonPath: "/approvals"));
+    }
+
+    // Çalışana: yönetici onayladı, talep İK'da
+    public static (string Subject, string HtmlBody, string TextBody) LeaveForwardedToHumanResources(LeaveEmail email, string appUrl)
+    {
+        var notes = new List<(string Label, string Value)>();
+        AddNote(notes, "Yönetici notu", email.Note);
+
+        return LeaveEmailBody(email, appUrl, new LeaveEmailContent(
+            Subject: "İzin talebiniz yönetici onayından geçti",
+            Heading: "İzin talebiniz yönetici onayından geçti",
+            Intro: $"{email.ActorName} ({email.ActorRole}) izin talebinizi onayladı. Talebiniz şimdi insan kaynaklarının onayını bekliyor.",
+            Preheader: "Talebiniz şimdi insan kaynaklarının onayında.",
+            Rows: LeaveRows(email, includeEmployee: false, actorLabel: "Onaylayan"),
+            Notes: notes,
+            ButtonText: "Taleplerimi görüntüle",
+            ButtonPath: "/leaves"));
+    }
+
+    // Çalışana: izin kesinleşti
+    public static (string Subject, string HtmlBody, string TextBody) LeaveApproved(LeaveEmail email, string appUrl)
+    {
+        var notes = new List<(string Label, string Value)>();
+        AddNote(notes, "Onay notu", email.Note);
+
+        return LeaveEmailBody(email, appUrl, new LeaveEmailContent(
+            Subject: "İzniniz onaylanmıştır",
+            Heading: "İzniniz onaylanmıştır",
+            Intro: "Aşağıdaki izin talebiniz onaylanmış ve takvime işlenmiştir.",
+            Preheader: $"{email.LeaveTypeName} · {email.DateRange}",
+            Rows: LeaveRows(email, includeEmployee: false, actorLabel: "Onaylayan"),
+            Notes: notes,
+            ButtonText: "Taleplerimi görüntüle",
+            ButtonPath: "/leaves"));
+    }
+
+    // Departman yöneticisine: ekibinden birinin izni kesinleşti (not ve açıklama gönderilmez, KVKK: gereken en az bilgi)
+    public static (string Subject, string HtmlBody, string TextBody) TeamLeaveApproved(LeaveEmail email, string appUrl)
+    {
+        return LeaveEmailBody(email, appUrl, new LeaveEmailContent(
+            Subject: $"Ekibinizden {email.EmployeeName} için izin onaylandı",
+            Heading: "Ekibinizde kesinleşen bir izin var",
+            Intro: $"{email.EmployeeName} adlı çalışanın izni insan kaynakları onayıyla kesinleşti ve takvime işlendi.",
+            Preheader: $"{email.EmployeeName} · {email.DateRange}",
+            Rows: LeaveRows(email, includeEmployee: true, actorLabel: null),
+            Notes: [],
+            ButtonText: "İzin takvimini aç",
+            ButtonPath: "/approvals"));
+    }
+
+    // Çalışana: talep reddedildi (reddedenin adı, rolü ve gerekçe)
+    public static (string Subject, string HtmlBody, string TextBody) LeaveRejected(LeaveEmail email, string appUrl)
+    {
+        var notes = new List<(string Label, string Value)>();
+        AddNote(notes, "Ret gerekçesi", email.Note);
+
+        return LeaveEmailBody(email, appUrl, new LeaveEmailContent(
+            Subject: "İzin talebiniz reddedildi",
+            Heading: "İzin talebiniz reddedildi",
+            Intro: "Aşağıdaki izin talebiniz reddedilmiştir. Gerekçesi bu e-postada yer almaktadır.",
+            Preheader: "Ret gerekçesi bu e-postada.",
+            Rows: LeaveRows(email, includeEmployee: false, actorLabel: "Reddeden"),
+            Notes: notes,
+            ButtonText: "Taleplerimi görüntüle",
+            ButtonPath: "/leaves"));
+    }
+
+    // ================== İZİN: ORTAK PARÇALAR (YENİ) ==================
+
+    // Bir izin e-postasının değişen kısımları. Sadece bu dosyanın içinde kullanılır (private).
+    private sealed record LeaveEmailContent(
+        string Subject,
+        string Heading,
+        string Intro,
+        string Preheader,
+        IReadOnlyList<(string Label, string Value)> Rows,    // "İzin bilgileri" tablosunun satırları
+        IReadOnlyList<(string Label, string Value)> Notes,   // Tablonun altındaki not kutuları
+        string ButtonText,
+        string ButtonPath);
+
+    // Bilgi tablosunun satırları. actorLabel verilirse kararı veren de yazılır ("Reddeden: Gül Kara · İnsan Kaynakları").
+    private static List<(string Label, string Value)> LeaveRows(LeaveEmail email, bool includeEmployee, string? actorLabel)
+    {
+        var rows = new List<(string Label, string Value)>();
+
+        if (includeEmployee)
+        {
+            rows.Add(("Çalışan", email.EmployeeName));
+        }
+
+        rows.Add(("İzin türü", email.LeaveTypeName));
+        rows.Add(("Tarihler", email.DateRange));
+        rows.Add(("Süre", email.DaysText));
+
+        if (actorLabel is not null && email.ActorName is not null)
+        {
+            rows.Add((actorLabel, $"{email.ActorName} · {email.ActorRole}"));
+        }
+
+        return rows;
+    }
+
+    // Boş not kutusu çizilmez
+    private static void AddNote(List<(string Label, string Value)> notes, string label, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            notes.Add((label, value));
+        }
+    }
+
+    // Bütün izin e-postalarının ortak gövdesi: selamlama, giriş, bilgi tablosu, notlar, düğme, imza.
+    private static (string Subject, string HtmlBody, string TextBody) LeaveEmailBody(LeaveEmail email, string appUrl, LeaveEmailContent content)
+    {
+        string url = appUrl.TrimEnd('/') + content.ButtonPath;
+
+        // Kullanıcıdan gelen her değer HTML'e girmeden önce kodlanır (ad, açıklama, gerekçe...)
+        string heading = WebUtility.HtmlEncode(content.Heading);
+        string intro = WebUtility.HtmlEncode(content.Intro);
+        string toName = WebUtility.HtmlEncode(email.ToName);
+        string companyName = WebUtility.HtmlEncode(email.CompanyName);
+        string buttonText = WebUtility.HtmlEncode(content.ButtonText);
+        string encodedUrl = WebUtility.HtmlEncode(url);
+
+        // Bilgi satırları (etiketler sabit metin, değerler kodlanır)
+        var rowsHtml = new StringBuilder();
+        for (int i = 0; i < content.Rows.Count; i++)
+        {
+            bool isLast = i == content.Rows.Count - 1;
+            rowsHtml.Append(InfoRow(content.Rows[i].Label, WebUtility.HtmlEncode(content.Rows[i].Value), false, isLast));
+        }
+
+        var notesHtml = new StringBuilder();
+        foreach (var note in content.Notes)
+        {
+            notesHtml.Append(NoteBox(note.Label, note.Value));
+        }
+
+        string contentHtml = $$"""
+            <h1 style="margin:0 0 20px;font-family:{{FontStack}};font-size:22px;line-height:30px;font-weight:600;color:{{Heading}};">
+              {{heading}}
+            </h1>
+            <p style="margin:0 0 14px;">Merhaba {{toName}},</p>
+            <p style="margin:0 0 28px;">{{intro}}</p>
+
+            <!-- İZİN BİLGİLERİ TABLOSU -->
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {{Border}};">
+              <tr>
+                <td colspan="2" style="padding:12px 20px;background-color:{{TableHeaderBackground}};border-bottom:1px solid {{Border}};
+                                       font-family:{{FontStack}};font-size:12px;font-weight:600;letter-spacing:0.6px;
+                                       text-transform:uppercase;color:#475467;">
+                  İzin bilgileri
+                </td>
+              </tr>
+              {{rowsHtml}}
+            </table>
+
+            {{notesHtml}}
+
+            <!-- DÜĞME -->
+            <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:32px;">
+              <tr>
+                <td style="background-color:{{Navy}};border-radius:6px;">
+                  <a href="{{encodedUrl}}" target="_blank"
+                     style="display:inline-block;padding:13px 32px;font-family:{{FontStack}};font-size:15px;font-weight:600;
+                            color:#FFFFFF;text-decoration:none;border-radius:6px;">
+                    {{buttonText}}
+                  </a>
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin:20px 0 0;font-size:13px;line-height:20px;color:{{LabelColor}};">
+              Düğme çalışmazsa bu adresi tarayıcınıza yapıştırın:<br>
+              <a href="{{encodedUrl}}" target="_blank" style="color:{{Navy}};">{{encodedUrl}}</a>
+            </p>
+
+            <!-- İMZA -->
+            <p style="margin:32px 0 0;padding-top:24px;border-top:1px solid {{Border}};">
+              Saygılarımızla,<br>
+              <strong style="color:{{Heading}};">Atria Ekibi</strong>
+            </p>
+            """;
+
+        string footerNote = $"Bu e-posta {companyName} tarafından Atria üzerinden otomatik olarak gönderilmiştir; lütfen yanıtlamayın.";
+
+        string html = Layout(WebUtility.HtmlEncode(content.Preheader), "İzin bildirimi", contentHtml, footerNote);
+
+        // Düz metin sürümü (HTML'siz)
+        var text = new StringBuilder();
+        text.Append($"Merhaba {email.ToName},\n\n");
+        text.Append($"{content.Intro}\n\n");
+
+        foreach (var row in content.Rows)
+        {
+            text.Append($"{row.Label}: {row.Value}\n");
+        }
+
+        foreach (var note in content.Notes)
+        {
+            text.Append($"\n{note.Label}:\n{note.Value}\n");
+        }
+
+        text.Append($"\n{content.ButtonText}: {url}\n\n");
+        text.Append("Saygılarımızla,\nAtria Ekibi\n\n");
+        text.Append("Bu e-posta otomatik olarak gönderilmiştir; lütfen yanıtlamayın.");
+
+        return (content.Subject, html, text.ToString());
+    }
+
+    // Not kutusu (açıklama, yönetici notu, ret gerekçesi): solda lacivert çizgi, üstte küçük başlık.
+    // Satır sonları korunur: kişi gerekçeyi birkaç satır yazdıysa e-postada da öyle görünür (\n → <br>).
+    private static string NoteBox(string label, string value)
+    {
+        string encodedValue = WebUtility.HtmlEncode(value.Replace("\r\n", "\n")).Replace("\n", "<br>");
+
+        return $$"""
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px;">
+              <tr>
+                <td style="padding:16px 20px;background-color:{{TableHeaderBackground}};border-left:3px solid {{Navy}};
+                           font-family:{{FontStack}};font-size:14px;line-height:22px;color:{{TextColor}};">
+                  <div style="margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:0.6px;text-transform:uppercase;color:#475467;">{{label}}</div>
+                  {{encodedValue}}
+                </td>
+              </tr>
+            </table>
+            """;
     }
 
     // ================== ORTAK ÇERÇEVE ==================

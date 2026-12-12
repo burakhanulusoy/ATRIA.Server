@@ -4,6 +4,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Leaves.Commands;
 using ATRIA.Application.Features.Leaves.Helpers;
 using ATRIA.Application.Features.Leaves.Results;
+using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using AutoMapper;
@@ -15,6 +16,7 @@ namespace ATRIA.Application.Features.Leaves.Handlers;
 public class RemoveLeaveDocumentHandler(
     IRepository<LeaveRequest> leaveRepository,
     IRepository<LeaveRequestHistory> historyRepository,
+    LeaveHistoryFactory historyFactory,
     IDocumentStorage documentStorage,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser,
@@ -39,14 +41,9 @@ public class RemoveLeaveDocumentHandler(
 
         string key = leave.DocumentStorageKey;
 
-        historyRepository.Add(new LeaveRequestHistory
-        {
-            CompanyId = leave.CompanyId,
-            LeaveRequestId = leave.Id,
-            Action = LeaveAction.DocumentRemoved,
-            ActorId = userId,
-            Note = leave.DocumentFileName
-        });
+        // (DEĞİŞTİ) Geçmiş satırı LeaveHistoryFactory'den: işlemi yapanın adı ve rolü de yazılır
+        LeaveRequestHistory history = await historyFactory.CreateAsync(leave, LeaveAction.DocumentRemoved, userId, leave.DocumentFileName);
+        historyRepository.Add(history);
 
         leave.DocumentStorageKey = null;
         leave.DocumentFileName = null;

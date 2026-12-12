@@ -14,5 +14,10 @@ public class LeaveRequestHistory : CompanyEntity
     public Guid ActorId { get; set; }              // İşlemi yapan
     public AppUser Actor { get; set; } = null!;
 
+    // İşlemi yapanın adı ve rolü, işlem ANINDAKİ haliyle (rol anahtarı: "DepartmentManager").
+    // Kişinin adı ya da rolü sonradan değişse bile bu satır değişmez: B reddettiyse kayıtta hep B yazar.
+    public string ActorName { get; set; } = string.Empty;
+    public string ActorRole { get; set; } = string.Empty;
+
     public string? Note { get; set; }              // Onay notu, ret gerekçesi, iptal açıklaması
 }

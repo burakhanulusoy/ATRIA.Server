@@ -52,6 +52,39 @@ public static class LeaveEndpoints
             return response.ToHttpResult();
         });
 
+
+        // =====================================================================
+        // ONAY VE RET (YENİ)
+        // Kimin karar verebileceğini handler belirler (LeaveApproverResolver); buradaki policy sadece CompanyUser.
+        // Neden policy'de rol yok? Departman yöneticisi rolü olmayan biri de onaylayıcı olabilir
+        // (İK yoksa müdür), rolü olan biri de olmayabilir (başka departmanın talebi). Kural talebe bağlı.
+        // =====================================================================
+
+        // POST /api/leaves/{id}/approve
+        // NE YAPAR: Talebi bulunduğu adımda onaylar. Yönetici adımındaysa İK'ya geçer; İK adımındaysa izin kesinleşir.
+        //           Talep sahibine, sonraki onaylayıcılara (ve İK onayında departman yöneticisine) e-posta ve canlı sinyal gider.
+        // KİM: O adımın onaylayıcısı. Yönetici adımında talep sahibinin departman yöneticisi; İK adımında talep sahibi
+        //      dışındaki İK çalışanları, başka aktif İK yoksa müdür.
+        // ANGULAR: "İzin onayları" > liste görünümünde sağdaki talep detayı ya da takvimde çubuğa tıklayınca açılan kart > "Onayla".
+        // GÖVDE (isteğe bağlı): { "note": "Kolay gelsin, devir teslimi Ayşe'ye yap." }
+        // CEVAPLAR: 200 güncel talep | 403 sizin adımınız değil / kendi talebiniz | 404 talep yok | 409 talep artık sizde değil
+        leaves.MapPost("/{id:guid}/approve", async (Guid id, ApproveLeaveBody? body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new DecideLeaveRequestCommand(id, Approve: true, body?.Note), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/leaves/{id}/reject
+        // NE YAPAR: Talebi bulunduğu adımda reddeder (talep kapanır). Çalışana reddedenin adı, rolü ve gerekçesiyle e-posta gider.
+        // KİM: approve ile aynı.
+        // ANGULAR: Aynı kartta "Reddet" > gerekçe penceresi (gerekçe zorunlu) > "Reddet".
+        // GÖVDE: { "reason": "Bu tarihlerde proje teslimi var, bir hafta sonrası için tekrar talep açın." }
+        leaves.MapPost("/{id:guid}/reject", async (Guid id, RejectLeaveBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new DecideLeaveRequestCommand(id, Approve: false, body.Reason), cancellationToken);
+            return response.ToHttpResult();
+        });
+
         // =====================================================================
         // TALEP BELGESİ (rapor, mazeret belgesi)
         // =====================================================================
@@ -143,9 +176,23 @@ public static class LeaveEndpoints
             var response = await mediator.Send(new AddTurkeyHolidaysCommand(year), cancellationToken);
             return response.ToHttpResult();
         }).RequireAuthorization("ManagerOrHumanResources");
+
+
+
+
+
+
+
+
+
+
+
     }
 
     // ---------- İSTEK GÖVDELERİ ----------
     public record CreateLeaveRequestBody(LeaveType Type, DateOnly StartDate, DateOnly EndDate, HalfDayPart? HalfDay, string? Reason);
     public record HolidayBody(DateOnly Date, string Name, bool IsHalfDay);
+
+    public record ApproveLeaveBody(string? Note);       // (YENİ) Onay notu, isteğe bağlı
+    public record RejectLeaveBody(string? Reason);      // (YENİ) Ret gerekçesi; zorunluluğu validator kontrol eder (Türkçe mesaj için)
 }

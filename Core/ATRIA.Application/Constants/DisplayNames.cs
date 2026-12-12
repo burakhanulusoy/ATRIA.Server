@@ -51,4 +51,41 @@ public static class DisplayNames
             default: return string.Empty;
         }
     }
+
+    // ---------- İZİNLER (YENİ) ----------
+
+    public static string ForLeaveType(LeaveType type)
+    {
+        switch (type)
+        {
+            case LeaveType.Annual: return "Yıllık izin";
+            case LeaveType.Excuse: return "Mazeret izni";
+            case LeaveType.Sick: return "Hastalık izni";
+            default: return type.ToString();
+        }
+    }
+
+    public static string ForHalfDay(HalfDayPart halfDay)
+    {
+        switch (halfDay)
+        {
+            case HalfDayPart.Morning: return "Sabah";
+            case HalfDayPart.Afternoon: return "Öğleden sonra";
+            default: return halfDay.ToString();
+        }
+    }
+
+    // Talebin durumu. Hata mesajlarında ("Talebin durumu: İK onayında") ve ileride Excel/PDF'te.
+    public static string ForLeaveStatus(LeaveStatus status)
+    {
+        switch (status)
+        {
+            case LeaveStatus.PendingManager: return "Yönetici onayında";
+            case LeaveStatus.PendingHumanResources: return "İK onayında";
+            case LeaveStatus.Approved: return "Onaylandı";
+            case LeaveStatus.Rejected: return "Reddedildi";
+            case LeaveStatus.Cancelled: return "İptal edildi";
+            default: return status.ToString();
+        }
+    }
 }

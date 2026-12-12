@@ -217,9 +217,18 @@ public class UserReadService(AppDbContext context) : IUserReadService
             .ToListAsync(cancellationToken);
     }
 
-
-
-
-
-
+    // (YENİ) Verilen roldeki aktif kişiler. Rol, kişiler listesindeki rol filtresiyle aynı alt sorguyla aranır.
+    // Tek SQL: kullanıcılar belleğe yüklenmez, sadece Id, ad ve e-posta gelir.
+    public async Task<IReadOnlyList<UserContactRow>> GetActiveUsersInRoleAsync(Guid companyId, string roleName, CancellationToken cancellationToken = default)
+    {
+        return await context.Users
+            .Where(u => u.CompanyId == companyId                                   // Şirket ELLE
+                        && u.Status == AccountStatus.Active                          // İlk girişini yapmamış kişi onay veremez
+                        && context.UserRoles.Any(ur => ur.UserId == u.Id
+                            && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == roleName)))
+            .OrderBy(u => u.FirstName)
+            .ThenBy(u => u.LastName)
+            .Select(u => new UserContactRow(u.Id, u.FirstName + " " + u.LastName, u.Email ?? string.Empty))
+            .ToListAsync(cancellationToken);
+    }
 }

@@ -7,6 +7,7 @@ using ATRIA.Application.Extensions;
 using ATRIA.Infrastructure.Extensions;
 using ATRIA.Persistence.Extensions;
 using ATRIA.Persistence.Seeds;
+using Hangfire;
 using Scalar.AspNetCore;
 using System.Text.Json.Serialization;
 
@@ -38,15 +39,14 @@ builder.Services.AddProblemDetails();
 // API tarifi (OpenAPI). Scalar endpoint listesini buradan gösterir.
 builder.Services.AddOpenApi();
 
-builder.Services.AddScoped<IOfficeNotifier, OfficeNotifier>();   // Handler'ların canlı yayın yapması için
-// Singleton: içinde sadece IHubContext var (o da singleton). Arka plan servisi de kullanabilsin diye.
+// ---------- CANLI YAYIN (SignalR notifier'ları) ----------
+// Singleton: içlerinde sadece IHubContext var (o da singleton). Arka plan servisleri de kullanabilsin diye.
+// (DEĞİŞTİ) IOfficeNotifier'ın fazladan AddScoped kaydı silindi; iki kayıt olunca sonuncusu geçerli oluyordu, kafa karıştırıyordu.
 builder.Services.AddSingleton<IOfficeNotifier, OfficeNotifier>();
-builder.Services.AddHostedService<AwayDetectionService>();   // Hareketsizleri "Uzakta" yapan arka plan görevi
 builder.Services.AddSingleton<IMessagingNotifier, MessagingNotifier>();
+builder.Services.AddSingleton<ILeaveNotifier, LeaveNotifier>();   // (YENİ) İzin talebi değişti sinyali
 
-
-
-
+builder.Services.AddHostedService<AwayDetectionService>();   // Hareketsizleri "Uzakta" yapan arka plan görevi
 
 var app = builder.Build();
 
@@ -66,6 +66,12 @@ if (app.Environment.IsDevelopment())
     //    bu sayfaları açabilmek adına bilerek açıyoruz.
     app.MapOpenApi().AllowAnonymous();
     app.MapScalarApiReference().AllowAnonymous();
+
+    // (YENİ) Hangfire paneli: https://localhost:7018/hangfire
+    // Kuyruktaki, başarılı, başarısız ve tekrar denenecek işler burada görünür. Sadece geliştirmede açık.
+    // AllowAnonymous: bizim JWT kuralımızdan muaf (tarayıcıdan token'sız açılsın diye). Hangfire'ın kendi kuralı
+    // yine çalışır: panel varsayılan olarak SADECE bu bilgisayardan (localhost) açılabilir.
+    app.MapHangfireDashboard("/hangfire").AllowAnonymous();
 }
 
 // 3) http → https

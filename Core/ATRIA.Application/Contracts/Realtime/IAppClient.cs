@@ -24,9 +24,17 @@ public interface IAppClient
     Task ReactionsChanged(ReactionsChangedMessage message);
 
     Task PinsChanged(PinsChangedMessage message);
+
+    // (YENİ) Bir izin talebinin durumu değişti (açıldı, onaylandı, reddedildi).
+    // Angular: "İzinlerim" listesini, "İzin onayları" listesini/takvimini ve menüdeki bekleyen sayısını yeniler.
+    // Mesajda kişisel ayrıntı yok; ekran güncel veriyi API'den kendisi ister (yetki kontrolü de orada yapılır).
+    Task LeaveRequestChanged(LeaveRequestChangedMessage message);
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }
 public record PresenceChangedMessage(Guid UserId, PresenceStatus Status);
 
 public record LayoutChangedMessage(Guid DepartmentId);
+
+// (YENİ) LeaveRequestId: değişen talep. UserId: talep sahibi. Status: yeni durum. Action: ne oldu.
+public record LeaveRequestChangedMessage(Guid LeaveRequestId, Guid UserId, LeaveStatus Status, LeaveAction Action);

@@ -48,7 +48,10 @@ public static class ServiceRegistration
         // İzin bakiyesi hesabı. Talep oluşturma, bakiye ekranı ve İK ekranı kullanıyor.
         services.AddScoped<LeaveBalanceService>();
 
-
+        // (YENİ) İzin onay akışının ortak parçaları. Scoped: içlerinde UserManager ve repository var (istek başına).
+        services.AddScoped<LeaveApproverResolver>();      // "Talep kimin onayında?" kuralı (yetki + bildirim)
+        services.AddScoped<LeaveHistoryFactory>();        // Geçmiş satırı (işlemi yapanın o anki adı ve rolüyle)
+        services.AddScoped<LeaveNotificationService>();   // Kime hangi e-posta, kime canlı sinyal
 
         return services;
     }

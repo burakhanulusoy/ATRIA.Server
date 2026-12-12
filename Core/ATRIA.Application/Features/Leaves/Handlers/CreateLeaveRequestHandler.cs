@@ -18,7 +18,11 @@ public class CreateLeaveRequestHandler(
     IRepository<LeaveRequest> leaveRepository,
     IRepository<CompanyHoliday> holidayRepository,
     IRepository<Department> departmentRepository,
+    IRepository<Company> companyRepository,
     LeaveBalanceService balanceService,
+    LeaveApproverResolver approverResolver,
+    LeaveHistoryFactory historyFactory,
+    LeaveNotificationService notifications,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser,
     IMapper mapper) : IRequestHandler<CreateLeaveRequestCommand, BaseResult<LeaveRequestResult>>
@@ -32,6 +36,19 @@ public class CreateLeaveRequestHandler(
         if (user is null)
         {
             return BaseResult<LeaveRequestResult>.NotFound("Kullanıcı bulunamadı.");
+        }
+
+        // ---------- 0) BEKLEYEN TALEP SINIRI (YENİ): aynı anda en fazla N bekleyen talep (şirket ayarı, varsayılan 3) ----------
+        // Onaylanan, reddedilen ve iptal edilenler sayılmaz; sadece yönetici ya da İK adımında bekleyenler.
+        Company company = (await companyRepository.GetByIdAsync(companyId))!;
+        int pendingCount = await leaveRepository.CountAsync(l =>
+            l.UserId == userId
+            && (l.Status == LeaveStatus.PendingManager || l.Status == LeaveStatus.PendingHumanResources));
+
+        if (pendingCount >= company.MaxPendingLeaveRequests)
+        {
+            return BaseResult<LeaveRequestResult>.Conflict(
+                $"Aynı anda en fazla {company.MaxPendingLeaveRequests} bekleyen talebiniz olabilir. Yenisini açmak için birinin sonuçlanmasını bekleyin ya da birini geri çekin.");
         }
 
         // ---------- 1) TARİH: yıllık ve mazeret geçmişe alınamaz (hastalık alınabilir, rapor sonradan gelir) ----------
@@ -94,18 +111,16 @@ public class CreateLeaveRequestHandler(
             Status = firstStatus
         };
 
-        leave.History.Add(new LeaveRequestHistory
-        {
-            CompanyId = companyId,
-            Action = LeaveAction.Submitted,
-            ActorId = userId,
-            Note = skipNote
-        });
+        // (DEĞİŞTİ) Geçmiş satırı LeaveHistoryFactory'den: talep sahibinin adı ve rolü o anki haliyle yazılır
+        LeaveRequestHistory submitted = await historyFactory.CreateAsync(leave, LeaveAction.Submitted, userId, skipNote);
+        leave.History.Add(submitted);
 
         leaveRepository.Add(leave);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // Onaylayıcıya e-posta ve canlı bildirim 5. adımda eklenecek
+        // ---------- 7) BİLDİRİM (YENİ): ilk onaylayıcıya e-posta (kuyruktan) ve canlı sinyal ----------
+        await notifications.NotifySubmittedAsync(leave, user);
+
         return BaseResult<LeaveRequestResult>.Success(mapper.Map<LeaveRequestResult>(leave));
     }
 
@@ -135,6 +150,13 @@ public class CreateLeaveRequestHandler(
         if (department.ManagerId == user.Id)
         {
             return (LeaveStatus.PendingHumanResources, "Departman yöneticisinin kendi talebi; doğrudan İK onayına gönderildi.");
+        }
+
+        // (YENİ) Yöneticinin hesabı aktif değilse karar veremez; talep kimsenin önüne düşmeden beklemesin diye doğrudan İK.
+        // "Kim onaylayabilir?" kuralı LeaveApproverResolver'da: ilk adım ile onay yetkisi aynı kuralı kullanır.
+        if (await approverResolver.GetDepartmentManagerAsync(user) is null)
+        {
+            return (LeaveStatus.PendingHumanResources, "Departman yöneticisinin hesabı aktif olmadığı için doğrudan İK onayına gönderildi.");
         }
 
         return (LeaveStatus.PendingManager, null);

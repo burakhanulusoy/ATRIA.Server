@@ -4,6 +4,7 @@ using Amazon.S3;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Options;
 using ATRIA.Infrastructure.Options;
+using ATRIA.Infrastructure.Services.BackgroundJobs;
 using ATRIA.Infrastructure.Services.CurrentUser;
 using ATRIA.Infrastructure.Services.Email;
 using ATRIA.Infrastructure.Services.Encryption;
@@ -12,6 +13,8 @@ using ATRIA.Infrastructure.Services.Jwt;
 using ATRIA.Infrastructure.Services.Presence;
 using ATRIA.Infrastructure.Services.Storage;
 using Azure.Storage.Blobs;
+using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -150,7 +153,28 @@ public static class ServiceRegistration
 
         services.AddScoped<IChatAttachmentStorage, S3ChatAttachmentStorage>();
 
+        // ---------- ARKA PLAN İŞLERİ: HANGFIRE (YENİ) ----------
+        // İşler (şimdilik e-postalar; 7. adımda gece işleri) uygulamanın kendi PostgreSQL veritabanında,
+        // ayrı "hangfire" şemasında tutulur. Bizim tablolarımıza karışmaz; şemayı Hangfire ilk açılışta kendisi kurar.
+        string connectionString = configuration.GetConnectionString("PostgreSql")
+            ?? throw new InvalidOperationException("Bağlantı cümlesi 'PostgreSql' bulunamadı.");
 
+        services.AddHangfire(config => config
+            // Hangfire 1.8'in veri biçimi (yeni kurulum: en güncel biçimle başlıyoruz)
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            // İş kaydına tip adları kısa yazılır ("ATRIA.Application" sürüm numarası olmadan);
+            // projeyi yeniden derleyince eski kuyruktaki işler yine okunabilir.
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(
+                options => options.UseNpgsqlConnection(connectionString),
+                new PostgreSqlStorageOptions { SchemaName = "hangfire" }));
+
+        // İşçi: uygulamanın içinde arka planda çalışır, kuyruktaki işleri alıp yürütür.
+        services.AddHangfireServer();
+
+        // Handler'ların kullandığı kuyruk. Scoped: IBackgroundJobClient'ı kullanır, durum tutmaz.
+        services.AddScoped<IEmailQueue, HangfireEmailQueue>();
 
         return services;
     }

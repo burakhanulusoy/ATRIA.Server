@@ -20,6 +20,14 @@ public class LeaveRequestConfiguration : IEntityTypeConfiguration<LeaveRequest>
         builder.Property(l => l.DocumentFileName).HasMaxLength(255);
         builder.Property(l => l.DocumentContentType).HasMaxLength(100);
 
+        // ÇAKIŞMA KORUMASI (optimistic concurrency):
+        // PostgreSQL her satırda gizli bir "xmin" sütunu tutar; satır her güncellendiğinde değeri değişir.
+        // "Version" adında, entity'de görünmeyen (shadow) bir alanı ona bağlıyoruz. EF güncellerken
+        // "UPDATE ... WHERE Id = @id AND xmin = @okuduğumDeğer" yazar. İki İK aynı talebi aynı anda onaylarsa
+        // ikincinin okuduğu xmin artık eskidir, hiçbir satır güncellenmez ve EF DbUpdateConcurrencyException fırlatır
+        // (GlobalExceptionHandler bunu 409'a çevirir). Yeni sütun AÇILMAZ, xmin zaten var.
+        builder.Property<uint>("Version").IsRowVersion();
+
         // Kişinin izinleri tarihe göre (çakışma ve bakiye sorguları)
         builder.HasIndex(l => new { l.UserId, l.StartDate });
         // Onay bekleyenler listesi
