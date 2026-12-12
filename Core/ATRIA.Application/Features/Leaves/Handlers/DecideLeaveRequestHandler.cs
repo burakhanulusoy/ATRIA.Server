@@ -69,7 +69,14 @@ public class DecideLeaveRequestHandler(
         }
 
         // ---------- 3) KARAR ----------
-        (LeaveAction action, LeaveStatus newStatus) = GetTransition(leave.Status, request.Approve);
+        // (YENİ) Yönetici adımında departmanın aktif yöneticisi yoksa kararı İK verir (resolver bunu sağladı).
+        // İK'nın kararı iki adımın yerine geçer: İK adımındaymış gibi işlenir, onayda izin doğrudan kesinleşir.
+        bool humanResourcesDecidesManagerStep = leave.Status == LeaveStatus.PendingManager
+            && await approverResolver.GetDepartmentManagerAsync(owner) is null;
+
+        LeaveStatus step = humanResourcesDecidesManagerStep ? LeaveStatus.PendingHumanResources : leave.Status;
+
+        (LeaveAction action, LeaveStatus newStatus) = GetTransition(step, request.Approve);
         string? note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
 
         LeaveRequestHistory decision = await historyFactory.CreateAsync(leave, action, userId, note);

@@ -21,6 +21,14 @@ public interface IEmailService
     Task SendTeamLeaveApprovedAsync(LeaveEmail email, CancellationToken cancellationToken = default);
     // Çalışana: "İzin talebiniz reddedildi", reddedenin adı, rolü ve gerekçe
     Task SendLeaveRejectedAsync(LeaveEmail email, CancellationToken cancellationToken = default);
+
+    // (YENİ) Onaylayanlara: "Çalışan onaylı iznini iptal etti"
+    Task SendLeaveCancelledToApproversAsync(LeaveEmail email, CancellationToken cancellationToken = default);
+    // (YENİ) Çalışana: "İzniniz İK tarafından iptal edildi"
+    Task SendLeaveCancelledByHumanResourcesAsync(LeaveEmail email, CancellationToken cancellationToken = default);
+    // (YENİ) Çalışana: "İzniniz kısaltıldı" ve yeni tarihler
+    Task SendLeaveShortenedAsync(LeaveEmail email, CancellationToken cancellationToken = default);
+
 }
 
 // "Atria hesabınız hazır" e-postasının verileri ("Yeni şirket kur" tasarımındaki e-posta).

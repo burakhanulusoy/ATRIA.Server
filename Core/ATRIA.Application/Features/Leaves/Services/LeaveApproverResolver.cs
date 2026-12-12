@@ -17,28 +17,47 @@ public class LeaveApproverResolver(
     IRepository<Department> departmentRepository,
     IUserReadService userReadService)
 {
+
     // Talebin şu anki adımında karar verebilecek kişiler. Talep onay beklemiyorsa boş liste.
     public async Task<IReadOnlyList<UserContactRow>> GetCurrentApproversAsync(LeaveRequest leave, AppUser owner)
     {
-        if (leave.Status == LeaveStatus.PendingManager)
+        return await GetApproversAsync(leave, owner, leave.Status);
+    }
+
+    // (YENİ) Verilen adımın onaylayıcıları. Ayrı metot, çünkü iptalden sonra talebin durumu "Cancelled" olur;
+    // bildirim "talep iptalden önce kimin onayındaydı?" sorusunu bu metotla sorar.
+    public async Task<IReadOnlyList<UserContactRow>> GetApproversAsync(LeaveRequest leave, AppUser owner, LeaveStatus step)
+    {
+        if (step == LeaveStatus.PendingManager)
         {
             UserContactRow? manager = await GetDepartmentManagerAsync(owner);
 
-            if (manager is null)
+            if (manager is not null)
             {
-                return [];
+                return [manager];
             }
 
-            return [manager];
+            // (YENİ) Departmanın aktif yöneticisi yok (hesabı kapandı ya da yönetici kaldırıldı): İK karar verir.
+            // İK'nın kararı iki adımın yerine geçer (DecideLeaveRequestHandler). Aktif yönetici varken İK bu adımda karar VEREMEZ.
+            return await GetHumanResourcesApproversAsync(leave.CompanyId, owner.Id);
         }
 
-        if (leave.Status == LeaveStatus.PendingHumanResources)
+        if (step == LeaveStatus.PendingHumanResources)
         {
             return await GetHumanResourcesApproversAsync(leave.CompanyId, owner.Id);
         }
 
         return [];
     }
+
+    // (YENİ) Bu kişi, bu talep için İK yetkisi kullanabilir mi? (başlamış izni iptal etme ve kısaltma)
+    // İK onaylayıcılarıyla aynı kural: talep sahibi dışındaki aktif İK, İK yoksa müdür.
+    public async Task<bool> IsHumanResourcesApproverAsync(Guid companyId, Guid ownerId, Guid userId)
+    {
+        IReadOnlyList<UserContactRow> approvers = await GetHumanResourcesApproversAsync(companyId, ownerId);
+        return approvers.Any(a => a.Id == userId);
+    }
+
 
     // Talep sahibinin departman yöneticisi. Yoksa, kişinin kendisiyse ya da hesabı aktif değilse null.
     // Bildirimlerde de kullanılır (İK onaylayınca yöneticiye "ekibinizden biri izinli" e-postası).

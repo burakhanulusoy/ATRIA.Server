@@ -86,6 +86,33 @@ public static class LeaveEndpoints
         });
 
         // =====================================================================
+        // İPTAL VE KISALTMA (YENİ)
+        // =====================================================================
+
+        // POST /api/leaves/{id}/cancel
+        // NE YAPAR: Talebi iptal eder. Bakiye kendiliğinden düzelir (iptal edilen talep sayılmaz).
+        // KİM: Talep sahibi: bekleyen talebi (geri çekme) ve onaylı ama başlamamış izni; açıklama isteğe bağlı.
+        //      İK: onaylı ve başlamış izni; gerekçe zorunlu. (İK yoksa müdür; kimse kendi talebinde İK yetkisi kullanamaz.)
+        // ANGULAR: "İzinlerim" > talep kartı > "Geri çek" / "İptal et"; İK ekranında başlamış iznin kartı > "İptal et".
+        // GÖVDE: { "reason": "Planım değişti." }  (talep sahibi için gövde boş da olabilir)
+        leaves.MapPost("/{id:guid}/cancel", async (Guid id, CancelLeaveBody? body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new CancelLeaveRequestCommand(id, body?.Reason), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/leaves/{id}/shorten
+        // NE YAPAR: Başlamış bir iznin bitiş tarihini öne çeker, gün sayısını yeniden hesaplar. Çalışana e-posta gider.
+        // KİM: İK (talep sahibi dışındaki; İK yoksa müdür).
+        // ANGULAR: İK "İzin onayları" takvimi > başlamış iznin kartı > "Kısalt" > yeni bitiş tarihi + gerekçe.
+        // GÖVDE: { "endDate": "2027-03-17", "reason": "Çalışan iki gün erken döndü." }
+        leaves.MapPost("/{id:guid}/shorten", async (Guid id, ShortenLeaveBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new ShortenLeaveRequestCommand(id, body.EndDate, body.Reason), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // =====================================================================
         // TALEP BELGESİ (rapor, mazeret belgesi)
         // =====================================================================
 
@@ -195,4 +222,7 @@ public static class LeaveEndpoints
 
     public record ApproveLeaveBody(string? Note);       // (YENİ) Onay notu, isteğe bağlı
     public record RejectLeaveBody(string? Reason);      // (YENİ) Ret gerekçesi; zorunluluğu validator kontrol eder (Türkçe mesaj için)
+
+    public record CancelLeaveBody(string? Reason);      // İptal açıklaması (İK için zorunlu, handler kontrol eder)
+    public record ShortenLeaveBody(DateOnly EndDate, string? Reason);
 }

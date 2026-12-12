@@ -123,4 +123,22 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         var (subject, htmlBody, textBody) = EmailTemplates.LeaveRejected(email, emailOptions.Value.AppUrl);
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
+
+    public async Task SendLeaveCancelledToApproversAsync(LeaveEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.LeaveCancelledToApprovers(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendLeaveCancelledByHumanResourcesAsync(LeaveEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.LeaveCancelledByHumanResources(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendLeaveShortenedAsync(LeaveEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.LeaveShortened(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
 }

@@ -147,6 +147,57 @@ public static class EmailTemplates
         return (subject, html, text);
     }
 
+    // Onaylayanlara: çalışan onaylı (başlamamış) iznini iptal etti
+    public static (string Subject, string HtmlBody, string TextBody) LeaveCancelledToApprovers(LeaveEmail email, string appUrl)
+    {
+        var notes = new List<(string Label, string Value)>();
+        AddNote(notes, "Çalışanın açıklaması", email.Note);
+
+        return LeaveEmailBody(email, appUrl, new LeaveEmailContent(
+            Subject: $"{email.EmployeeName} onaylı iznini iptal etti",
+            Heading: "Onaylanan bir izin iptal edildi",
+            Intro: $"{email.EmployeeName}, daha önce onaylanan izin talebini iptal etti. İzin takvimden kaldırıldı.",
+            Preheader: $"{email.EmployeeName} · {email.DateRange}",
+            Rows: LeaveRows(email, includeEmployee: true, actorLabel: null),
+            Notes: notes,
+            ButtonText: "İzin takvimini aç",
+            ButtonPath: "/approvals"));
+    }
+
+    // Çalışana: İK başlamış iznini iptal etti
+    public static (string Subject, string HtmlBody, string TextBody) LeaveCancelledByHumanResources(LeaveEmail email, string appUrl)
+    {
+        var notes = new List<(string Label, string Value)>();
+        AddNote(notes, "İptal gerekçesi", email.Note);
+
+        return LeaveEmailBody(email, appUrl, new LeaveEmailContent(
+            Subject: "İzniniz iptal edildi",
+            Heading: "İzniniz iptal edildi",
+            Intro: "Aşağıdaki izniniz iptal edilmiştir ve takvimden kaldırılmıştır.",
+            Preheader: "İptal gerekçesi bu e-postada.",
+            Rows: LeaveRows(email, includeEmployee: false, actorLabel: "İptal eden"),
+            Notes: notes,
+            ButtonText: "Taleplerimi görüntüle",
+            ButtonPath: "/leaves"));
+    }
+
+    // Çalışana: İK iznini kısalttı (tablodaki tarihler ve süre YENİ halidir)
+    public static (string Subject, string HtmlBody, string TextBody) LeaveShortened(LeaveEmail email, string appUrl)
+    {
+        var notes = new List<(string Label, string Value)>();
+        AddNote(notes, "Açıklama", email.Note);
+
+        return LeaveEmailBody(email, appUrl, new LeaveEmailContent(
+            Subject: "İzniniz kısaltıldı",
+            Heading: "İzniniz kısaltıldı",
+            Intro: "İzniniz kısaltılmıştır. Güncel tarihler ve süre aşağıdadır.",
+            Preheader: $"Yeni tarihler: {email.DateRange}",
+            Rows: LeaveRows(email, includeEmployee: false, actorLabel: "Kısaltan"),
+            Notes: notes,
+            ButtonText: "Taleplerimi görüntüle",
+            ButtonPath: "/leaves"));
+    }
+
     // ================== İZİN E-POSTALARI (YENİ) ==================
     // Beş e-posta da aynı gövdeyi (LeaveEmailBody) kullanır. Her biri sadece konusunu, başlığını, giriş cümlesini,
     // bilgi satırlarını, notlarını ve düğmesini belirler. Görünüm tek yerde: tasarım değişirse beşi birlikte değişir.
