@@ -52,7 +52,70 @@ public static class LeaveEndpoints
             return response.ToHttpResult();
         });
 
+        // =====================================================================
+        // LİSTELER VE TAKVİM (YENİ)
+        // =====================================================================
 
+        // GET /api/leaves/mine?year=2027&type=Annual&status=Approved&page=1
+        // NE YAPAR: Giriş yapan kişinin talepleri, 10'arlı sayfa, en yeni üstte. Filtreler isteğe bağlı.
+        // KİM: Her çalışan (sadece kendi talepleri).
+        // ANGULAR: "Tüm taleplerim" tablosu (tarih, tür, gün, durum) ve yıl/tür/durum filtreleri.
+        leaves.MapGet("/mine", async (int? year, LeaveType? type, LeaveStatus? status, int? page, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMyLeavesQuery(year, type, status, page), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/leaves/mine/summary
+        // NE YAPAR: Bekleyenler, önümüzdeki onaylı izinler ve son 30 günde reddedilenler; her grupta en fazla 3 kart + toplam.
+        // KİM: Her çalışan.
+        // ANGULAR: "İzinlerim" sağ paneli ("+N talep daha" = totalCount - items.length).
+        leaves.MapGet("/mine/summary", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMyLeaveSummaryQuery(), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/leaves/mine/calendar?year=2027&month=3
+        // NE YAPAR: O ayın kendi izinleri + departmandan onaylı izinliler (KVKK: iş arkadaşı için sadece ad ve tarih).
+        // KİM: Her çalışan.
+        // ANGULAR: "İzinlerim" takvimi (onaylı yeşil, bekleyen sarı çizgili, departmandan izinliler pembe ve isimli).
+        leaves.MapGet("/mine/calendar", async (int year, int month, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMyLeaveCalendarQuery(year, month), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/leaves/approvals?departmentId=...
+        // NE YAPAR: Giriş yapan kişinin ONAYINI bekleyen talepler, en eski üstte. departmentId ile süzülebilir (İK).
+        // KİM: Onaylayıcılar (departman yöneticisi, İK, İK yoksa müdür). Diğerleri boş liste alır.
+        // ANGULAR: "İzin onayları" > Liste görünümü, soldaki bekleyen talepler; menüdeki bekleyen sayısı.
+        leaves.MapGet("/approvals", async (Guid? departmentId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetPendingApprovalsQuery(departmentId), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/leaves/calendar?year=2027&month=3&departmentId=...
+        // NE YAPAR: Ayın ekip tablosu: kişiler, izin çubukları (waitingForMe ile) ve her gün izinli/bekleyen sayısı.
+        // KİM: İK ve müdür (bütün şirket, departman filtresi); departman yöneticisi (sadece kendi departmanı). Diğerleri 403.
+        // ANGULAR: "İzin onayları" > Takvim görünümü.
+        leaves.MapGet("/calendar", async (int year, int month, Guid? departmentId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetLeaveCalendarQuery(year, month, departmentId), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/leaves/{id}
+        // NE YAPAR: Talep detayı: çalışan, adımlar (kim, hangi rolle, ne zaman, notu), bakiye ve düğme izinleri
+        //           (canDecide, canCancel, canShorten).
+        // KİM: Talep sahibi, departman yöneticisi, şu anki onaylayıcı, İK ve müdür. Diğerleri 404.
+        // ANGULAR: Talep kartı / sağdaki detay paneli / takvimde çubuğa tıklayınca açılan kart.
+        leaves.MapGet("/{id:guid}", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetLeaveDetailQuery(id), cancellationToken);
+            return response.ToHttpResult();
+        });
         // =====================================================================
         // ONAY VE RET (YENİ)
         // Kimin karar verebileceğini handler belirler (LeaveApproverResolver); buradaki policy sadece CompanyUser.

@@ -5,6 +5,9 @@ using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+
+
+
 namespace ATRIA.Application.Extensions;
 
 // Application katmanının servislerini DI'a kaydeder. Program.cs'ten tek satırla çağrılır.
@@ -52,6 +55,9 @@ public static class ServiceRegistration
         services.AddScoped<LeaveApproverResolver>();      // "Talep kimin onayında?" kuralı (yetki + bildirim)
         services.AddScoped<LeaveHistoryFactory>();        // Geçmiş satırı (işlemi yapanın o anki adı ve rolüyle)
         services.AddScoped<LeaveNotificationService>();   // Kime hangi e-posta, kime canlı sinyal
+
+
+
 
         return services;
     }

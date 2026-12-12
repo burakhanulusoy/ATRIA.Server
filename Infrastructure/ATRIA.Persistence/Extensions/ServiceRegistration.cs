@@ -69,6 +69,9 @@ public static class ServiceRegistration
 
         services.AddScoped<IUserReadService, UserReadService>();   // Kullanıcı okuma sorguları (şirket açıkça verilir)
         services.AddScoped<IMessagingReadService, MessagingReadService>();
+
+        services.AddScoped<ILeaveReadService, LeaveReadService>();          // (YENİ) İzin listeleri ve takvim
+
         return services;
     }
 }
