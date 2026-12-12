@@ -67,6 +67,8 @@ public class Company : BaseEntity
 
     /// <summary>Bir kişinin aynı anda en fazla kaç bekleyen izin talebi olabilir.</summary>
     public int MaxPendingLeaveRequests { get; set; } = 3;
+    // Mazeret izni yıllık üst sınırı (gün). İK değiştirebilir.
+    public int ExcuseLeaveDaysPerYear { get; set; } = 5;
 
     // ---------- TOPLANTI ----------
 

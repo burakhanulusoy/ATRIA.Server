@@ -58,7 +58,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
 
     }
 
-
+    public DbSet<LeaveRequest> LeaveRequests { get { return Set<LeaveRequest>(); } }
+    public DbSet<LeaveRequestHistory> LeaveRequestHistories { get { return Set<LeaveRequestHistory>(); } }
+    public DbSet<CompanyHoliday> CompanyHolidays { get { return Set<CompanyHoliday>(); } }
+    public DbSet<LeaveBalanceAdjustment> LeaveBalanceAdjustments { get { return Set<LeaveBalanceAdjustment>(); } }
     public DbSet<Conversation> Conversations { get { return Set<Conversation>(); } }
     public DbSet<ConversationMember> ConversationMembers { get { return Set<ConversationMember>(); } }
     public DbSet<Message> Messages { get { return Set<Message>(); } }

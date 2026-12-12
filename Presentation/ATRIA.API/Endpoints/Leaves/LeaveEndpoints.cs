@@ -1,0 +1,151 @@
+﻿using ATRIA.API.Extensions;
+using ATRIA.Application.Features.Leaves.Commands;
+using ATRIA.Application.Features.Leaves.Queries;
+using ATRIA.Domain.Enums;
+using MediatR;
+
+namespace ATRIA.API.Endpoints.Leaves;
+
+// İZİNLER: /api/leaves
+// Grubun tamamı giriş yapmış ve bir şirkete bağlı kullanıcılar için (CompanyUser).
+// Sadece müdür ve İK'ya açık olanlar ayrıca ManagerOrHumanResources ile işaretli.
+public static class LeaveEndpoints
+{
+    public static void MapLeaveEndpoints(this IEndpointRouteBuilder app)
+    {
+        RouteGroupBuilder leaves = app.MapGroup("/api/leaves")
+            .RequireAuthorization("CompanyUser");
+
+        // =====================================================================
+        // İZİN TALEPLERİ
+        // =====================================================================
+
+        // POST /api/leaves
+        // NE YAPAR: Giriş yapan çalışan için yeni izin talebi açar. Gün sayısını hesaplar, çakışmayı ve bakiyeyi
+        //           kontrol eder, talebi ilk onay adımına (departman yöneticisi ya da doğrudan İK) gönderir.
+        // KİM: Her çalışan (sadece kendisi için).
+        // ANGULAR: "İzinlerim" > "Yeni talep" penceresinin Gönder düğmesi.
+        // GÖVDE: { "type": "Annual", "startDate": "2027-03-15", "endDate": "2027-03-19", "halfDay": null, "reason": "..." }
+        leaves.MapPost("", async (CreateLeaveRequestBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new CreateLeaveRequestCommand(body.Type, body.StartDate, body.EndDate, body.HalfDay, body.Reason), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/leaves/balance?year=2027
+        // NE YAPAR: Giriş yapan kişinin o yılki yıllık izin hakkı, kullanılan, bekleyen, kalan ve mazeret durumu.
+        // KİM: Her çalışan (sadece kendi bakiyesi).
+        // ANGULAR: "İzinlerim" sayfasındaki hak çubuğu; "Yeni talep" penceresinde kalan günü göstermek.
+        leaves.MapGet("/balance", async (int? year, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMyLeaveBalanceQuery(year ?? DateTime.UtcNow.Year), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/leaves/days?startDate=2027-10-25&endDate=2027-10-29&halfDay=Morning
+        // NE YAPAR: Talep göndermeden ÖN HESAP: aralıktaki iş günü sayısı ve aradaki tatiller. Hiçbir şey kaydetmez.
+        // KİM: Her çalışan.
+        // ANGULAR: "Yeni talep" penceresinde tarih seçilince "4,5 iş günü · 28 Ekim arife" bilgisi.
+        leaves.MapGet("/days", async (DateOnly startDate, DateOnly endDate, HalfDayPart? halfDay, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetLeaveDaysQuery(startDate, endDate, halfDay), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // =====================================================================
+        // TALEP BELGESİ (rapor, mazeret belgesi)
+        // =====================================================================
+
+        // POST /api/leaves/{id}/document   (form-data, alan adı: "file")
+        // NE YAPAR: Talebe belge ekler (PDF/JPG/PNG, en fazla 10 MB). Varsa eski belgenin yerine geçer.
+        //           Reddedilen ya da iptal edilen talebe eklenemez.
+        // KİM: Sadece talep sahibi.
+        // ANGULAR: "Yeni talep" penceresi (talep oluştuktan hemen sonra) ve talep kartındaki "Belge ekle".
+        leaves.MapPost("/{id:guid}/document", async (Guid id, IFormFile file, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            await using Stream stream = file.OpenReadStream();
+            var response = await mediator.Send(new UploadLeaveDocumentCommand(id, stream, file.FileName, file.ContentType, file.Length), cancellationToken);
+            return response.ToHttpResult();
+        }).DisableAntiforgery();   // JWT ile çalışan API; form koruma jetonu (antiforgery) gerekmiyor
+
+        // GET /api/leaves/{id}/document
+        // NE YAPAR: Belgenin 5 dakikalık açma bağlantısını verir.
+        // KİM: Talep sahibi ve İK her türde; müdür ve kişinin departman yöneticisi hastalık DIŞINDAKİ türlerde.
+        // ANGULAR: Talep kartındaki belge adına tıklanınca yeni sekmede açar.
+        leaves.MapGet("/{id:guid}/document", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetLeaveDocumentQuery(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // DELETE /api/leaves/{id}/document
+        // NE YAPAR: Belgeyi kaldırır (S3'ten de silinir). Sadece talep onay beklerken.
+        // KİM: Sadece talep sahibi.
+        // ANGULAR: Talep kartındaki belgenin yanındaki "Kaldır".
+        leaves.MapDelete("/{id:guid}/document", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new RemoveLeaveDocumentCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // =====================================================================
+        // ŞİRKET TATİLLERİ
+        // =====================================================================
+
+        // GET /api/leaves/holidays?year=2027
+        // NE YAPAR: Şirketin o yılki tatil günlerini tarih sırasıyla listeler.
+        // KİM: Her çalışan (takvimde tatiller herkese görünür).
+        // ANGULAR: İzin takvimleri (tatil günleri gri); şirket ayarlarındaki "Tatiller" listesi.
+        leaves.MapGet("/holidays", async (int? year, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetHolidaysQuery(year ?? DateTime.UtcNow.Year), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/leaves/holidays
+        // NE YAPAR: Tek bir tatil günü ekler (dinî bayramlar, şirkete özel tatiller). Aynı gün ikinci kez eklenemez.
+        // KİM: Müdür ve İK.
+        // ANGULAR: Şirket ayarları > Tatiller > "Tatil ekle".
+        // GÖVDE: { "date": "2027-03-20", "name": "Ramazan Bayramı 1. gün", "isHalfDay": false }
+        leaves.MapPost("/holidays", async (HolidayBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new CreateHolidayCommand(body.Date, body.Name, body.IsHalfDay), cancellationToken);
+            return response.ToHttpResult();
+        }).RequireAuthorization("ManagerOrHumanResources");
+
+        // PUT /api/leaves/holidays/{id}
+        // NE YAPAR: Tatilin tarihini, adını ya da yarım gün bilgisini değiştirir. Geçmiş taleplerin gün sayısı değişmez.
+        // KİM: Müdür ve İK.
+        // ANGULAR: Şirket ayarları > Tatiller > satırdaki "Düzenle".
+        leaves.MapPut("/holidays/{id:guid}", async (Guid id, HolidayBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new UpdateHolidayCommand(id, body.Date, body.Name, body.IsHalfDay), cancellationToken);
+            return response.ToHttpResult();
+        }).RequireAuthorization("ManagerOrHumanResources");
+
+        // DELETE /api/leaves/holidays/{id}
+        // NE YAPAR: Tatili siler (soft delete). Geçmiş taleplerin gün sayısı değişmez.
+        // KİM: Müdür ve İK.
+        // ANGULAR: Şirket ayarları > Tatiller > satırdaki "Sil".
+        leaves.MapDelete("/holidays/{id:guid}", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new DeleteHolidayCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        }).RequireAuthorization("ManagerOrHumanResources");
+
+        // POST /api/leaves/holidays/turkey?year=2027
+        // NE YAPAR: Türkiye'nin tarihi sabit resmî tatillerini (ve 28 Ekim arifesini) o yıla ekler.
+        //           O tarihte zaten kayıt varsa atlar; iki kez basmak sorun olmaz.
+        // KİM: Müdür ve İK.
+        // ANGULAR: Şirket ayarları > Tatiller > "Türkiye'nin resmî tatillerini ekle".
+        leaves.MapPost("/holidays/turkey", async (int year, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new AddTurkeyHolidaysCommand(year), cancellationToken);
+            return response.ToHttpResult();
+        }).RequireAuthorization("ManagerOrHumanResources");
+    }
+
+    // ---------- İSTEK GÖVDELERİ ----------
+    public record CreateLeaveRequestBody(LeaveType Type, DateOnly StartDate, DateOnly EndDate, HalfDayPart? HalfDay, string? Reason);
+    public record HolidayBody(DateOnly Date, string Name, bool IsHalfDay);
+}

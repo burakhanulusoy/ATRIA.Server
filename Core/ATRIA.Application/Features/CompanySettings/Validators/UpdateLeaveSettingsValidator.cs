@@ -9,5 +9,9 @@ public class UpdateLeaveSettingsValidator : AbstractValidator<UpdateLeaveSetting
     {
         RuleFor(x => x.DefaultAnnualLeaveDays)
             .InclusiveBetween(14, 60).WithMessage("Varsayılan yıllık izin 14 ile 60 iş günü arasında olmalıdır.");
+
+        // 0 = mazeret izni kapalı
+        RuleFor(x => x.ExcuseLeaveDaysPerYear)
+            .InclusiveBetween(0, 30).WithMessage("Mazeret izni sınırı 0 ile 30 gün arasında olmalıdır.");
     }
 }

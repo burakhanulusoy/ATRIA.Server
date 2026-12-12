@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212123803_mig_message_attachments";
+    public override string LastMigrationId => "20261212142233_mig_leaves";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -225,6 +225,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(256)
                     .HasColumnType("character varying(256)");
 
+                b.Property<int>("ExcuseLeaveDaysPerYear")
+                    .HasColumnType("integer");
+
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean");
 
@@ -297,6 +300,47 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Companies");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.CompanyHoliday", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("IsHalfDay")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "Date")
+                    .IsUnique()
+                    .HasFilter("\"IsDeleted\" = false");
+
+                b.ToTable("CompanyHolidays");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Conversation", b =>
@@ -649,6 +693,176 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("EmployeeProfiles");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.LeaveBalanceAdjustment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AdjustedById")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<decimal>("Days")
+                    .HasPrecision(5, 1)
+                    .HasColumnType("numeric(5,1)");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Year")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AdjustedById");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("UserId", "Year");
+
+                b.ToTable("LeaveBalanceAdjustments");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.LeaveRequest", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<decimal>("Days")
+                    .HasPrecision(5, 1)
+                    .HasColumnType("numeric(5,1)");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("DocumentContentType")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("DocumentFileName")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<string>("DocumentStorageKey")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<DateOnly>("EndDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("HalfDay")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateOnly>("StartDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "Status");
+
+                b.HasIndex("UserId", "StartDate");
+
+                b.ToTable("LeaveRequests");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.LeaveRequestHistory", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<Guid>("ActorId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<Guid>("LeaveRequestId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ActorId");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("LeaveRequestId");
+
+                b.ToTable("LeaveRequestHistories");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.Message", b =>
             {
                 b.Property<Guid>("Id")
@@ -993,6 +1207,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("DeskGroup");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.CompanyHoliday", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.Conversation", b =>
             {
                 b.HasOne("ATRIA.Domain.Entities.Company", "Company")
@@ -1119,6 +1344,79 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Company");
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.LeaveBalanceAdjustment", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "AdjustedBy")
+                    .WithMany()
+                    .HasForeignKey("AdjustedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("AdjustedBy");
+
+                b.Navigation("Company");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.LeaveRequest", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.LeaveRequestHistory", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "Actor")
+                    .WithMany()
+                    .HasForeignKey("ActorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.LeaveRequest", "LeaveRequest")
+                    .WithMany("History")
+                    .HasForeignKey("LeaveRequestId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Actor");
+
+                b.Navigation("Company");
+
+                b.Navigation("LeaveRequest");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Message", b =>
@@ -1293,6 +1591,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("ATRIA.Domain.Entities.DeskGroup", b =>
             {
                 b.Navigation("Users");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.LeaveRequest", b =>
+            {
+                b.Navigation("History");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Message", b =>

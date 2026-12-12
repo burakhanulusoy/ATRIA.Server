@@ -8,6 +8,7 @@ using ATRIA.Infrastructure.Extensions;
 using ATRIA.Persistence.Extensions;
 using ATRIA.Persistence.Seeds;
 using Scalar.AspNetCore;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,6 +20,13 @@ builder.Services.AddPersistenceServices(builder.Configuration);
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 builder.Services.AddSignalR();   // SignalR servisleri (hub'lar, bağlantı yönetimi)
+
+// JSON'da enum'lar metin olarak okunur ve yazılır: "Annual", "PendingManager".
+// Sayı göndermek de çalışmaya devam eder ("type": 1).
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
 
 // Yetki kuralları (policy'ler + "her şey varsayılan olarak korumalı" kuralı).
 builder.Services.AddAuthorizationPolicies();

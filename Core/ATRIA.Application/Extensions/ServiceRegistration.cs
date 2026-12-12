@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Behaviors;
+using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
@@ -42,6 +43,13 @@ public static class ServiceRegistration
         services.AddValidatorsFromAssembly(assembly);
         // Mesaj sonucu üreticisi (şifre çözme + tepkiler + dosyalar). Birden fazla handler kullanıyor.
         services.AddScoped<MessageResultBuilder>();
+
+
+        // İzin bakiyesi hesabı. Talep oluşturma, bakiye ekranı ve İK ekranı kullanıyor.
+        services.AddScoped<LeaveBalanceService>();
+
+
+
         return services;
     }
 }

@@ -10,11 +10,17 @@ namespace ATRIA.Infrastructure.Services.Storage;
 // IDocumentStorage'ın AWS S3 ile yazılmış hali.
 public class S3DocumentStorage(IAmazonS3 s3Client, IOptions<AwsS3Options> s3Options) : IDocumentStorage
 {
+    // Özlük belgeleri: eskisiyle aynı klasör yapısı (şirket/kullanıcı/...)
     public async Task<string> UploadAsync(Guid companyId, Guid userId, Stream content, string contentType, CancellationToken cancellationToken = default)
     {
-        // Anahtar: şirket/kullanıcı/yeni-id.uzantı. Kullanıcının dosya adı anahtarda YOK:
-        // içinde Türkçe karakter, boşluk ya da kişisel bilgi olabilir. Gerçek ad veritabanında (FileName) saklanır.
-        string key = $"{companyId}/{userId}/{Guid.CreateVersion7()}{GetExtension(contentType)}";
+        return await UploadToFolderAsync($"{companyId}/{userId}", content, contentType, cancellationToken);
+    }
+
+    public async Task<string> UploadToFolderAsync(string folder, Stream content, string contentType, CancellationToken cancellationToken = default)
+    {
+        // Anahtar: klasör/yeni-id.uzantı. Kullanıcının dosya adı anahtarda YOK:
+        // içinde Türkçe karakter, boşluk ya da kişisel bilgi olabilir. Gerçek ad veritabanında saklanır.
+        string key = $"{folder}/{Guid.CreateVersion7()}{GetExtension(contentType)}";
 
         var request = new PutObjectRequest
         {

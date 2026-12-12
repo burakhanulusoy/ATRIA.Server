@@ -23,6 +23,7 @@ public class UpdateLeaveSettingsHandler(
             return BaseResult<bool>.NotFound("Şirket bulunamadı.");
         }
 
+        // Komuttaki üç alan (yıllık izin, otomatik tatil, mazeret sınırı) şirkete AYNI isimle kopyalanır
         mapper.Map(request, company);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
