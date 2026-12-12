@@ -61,74 +61,155 @@
         <button data-status="6">Sahada</button>
         <button id="activity">Hareket et</button>
     </p>
+    <p>
+        <input id="conversationId" placeholder="Sohbet Id" style="width: 320px">
+        <input type="file" id="file">
+        <button id="sendFile">Dosya gönder</button>
+    </p>
     <div id="log"></div>
 
     <script>
-            // Ekrandaki durum adları (enum sırası: 1 Müsait ... 7 Çevrimdışı)
-            const statusNames = { 1: 'Müsait', 2: 'Meşgul', 3: 'Toplantıda', 4: 'Uzakta', 5: 'İzinli', 6: 'Sahada', 7: 'Çevrimdışı' };
-            let connection = null;
+                // Ekrandaki durum adları (enum sırası: 1 Müsait ... 7 Çevrimdışı)
+                const statusNames = { 1: 'Müsait', 2: 'Meşgul', 3: 'Toplantıda', 4: 'Uzakta', 5: 'İzinli', 6: 'Sahada', 7: 'Çevrimdışı' };
+                let connection = null;
 
-            function log(text) {
-              const line = document.createElement('div');
-              line.textContent = new Date().toLocaleTimeString('tr-TR') + '  ' + text;
-              document.getElementById('log').prepend(line);
-            }
+                // Logun en üstüne saatli satır ekler
+                function log(text) {
+                    const line = document.createElement('div');
+                    line.textContent = new Date().toLocaleTimeString('tr-TR') + '  ' + text;
+                    document.getElementById('log').prepend(line);
+                }
 
-            document.getElementById('connect').onclick = async () => {
-              const token = document.getElementById('token').value.trim();
+                // ---------- BAĞLAN ----------
+                document.getElementById('connect').onclick = async () => {
+                    const token = document.getElementById('token').value.trim();
 
-              connection = new signalR.HubConnectionBuilder()
-                .withUrl('/hubs/office', { accessTokenFactory: () => token })   // Token'ı adrese kendisi ekler
-                .withAutomaticReconnect()                                         // Koparsa kendiliğinden yeniden bağlanır
-                .build();
+                    connection = new signalR.HubConnectionBuilder()
+                        .withUrl('/hubs/app', { accessTokenFactory: () => token })   // Token'ı adrese kendisi ekler
+                        .withAutomaticReconnect()                                     // Koparsa kendiliğinden yeniden bağlanır
+                        .build();
 
-              // Sunucunun çağırdığı metot (IOfficeClient.PresenceChanged)
-              connection.on('PresenceChanged', message => {
-                log('Durum değişti → kişi ' + message.userId + ' : ' + statusNames[message.status]);
-              });
+                    // Sunucunun çağırdığı metotlar (IAppClient)
+                    connection.on('PresenceChanged', message => {
+                        log('Durum değişti → kişi ' + message.userId + ' : ' + statusNames[message.status]);
+                    });
 
                     connection.on('LayoutChanged', message => {
-                log('Kat düzeni değişti → departman ' + message.departmentId + ' (ofis verisi yeniden alınmalı)');
-              });
+                        log('Kat düzeni değişti → departman ' + message.departmentId + ' (ofis verisi yeniden alınmalı)');
+                    });
 
-              connection.onreconnecting(() => log('Bağlantı koptu, yeniden bağlanılıyor...'));
-              connection.onreconnected(() => log('Yeniden bağlandı.'));
+                    connection.on('MessageCreated', message => {
+                        const sender = message.sender ? message.sender.fullName : 'Asistan';
+                        const files = message.attachments && message.attachments.length > 0 ? ' [📎 ' + message.attachments.length + ' dosya]' : '';
+                        log('Yeni mesaj [#' + message.sequence + '] ' + sender + ': ' + message.content + files);
+                    });
 
-              try {
-                await connection.start();
-                log('Bağlandı.');
-              } catch (error) {
-                log('Bağlanamadı: ' + error);
-              }
-            };
+                    connection.on('ConversationRead', message => {
+                        log('Okundu → kişi ' + message.userId + ', sohbet ' + message.conversationId + ', #' + message.lastReadSequence + "'e kadar");
+                    });
 
-            document.getElementById('disconnect').onclick = async () => {
-              if (connection) {
-                await connection.stop();
-                log('Bağlantı kesildi.');
-              }
-};
-// Durum seç: normal API isteği (PUT /api/office/status)
-document.querySelectorAll('[data-status]').forEach(button => {
-    button.onclick = async () => {
-        const token = document.getElementById('token').value.trim();
-        const response = await fetch('/api/office/status', {
-            method: 'PUT',
-            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: Number(button.dataset.status) })
-        });
-        log('Durum isteği: ' + response.status);
-    };
-});
+                    connection.on('UserTyping', message => {
+                        log(message.firstName + ' yazıyor... (sohbet ' + message.conversationId + ')');
+                    });
 
-// "Buradayım": hub metodu (Angular bunu fare/klavye hareketinde dakikada en fazla bir kez otomatik yapacak)
-document.getElementById('activity').onclick = async () => {
-    await connection.invoke('ReportActivity');
-    log('Hareket bildirildi.');
-};
+                    connection.on('MessageUpdated', message => {
+                        const text = message.isRemoved ? '(Bu mesaj silindi)' : message.content + (message.editedAt ? ' (düzenlendi)' : '');
+                        log('Mesaj güncellendi [#' + message.sequence + ']: ' + text);
+                    });
+                    connection.on('PinsChanged', message => {
+                        log((message.isPinned ? '📌 Sabitlendi' : 'Sabitleme kaldırıldı') + ' → mesaj ' + message.messageId);
+                    });
+                    connection.on('ReactionsChanged', message => {
+                        const summary = message.reactions.map(r => r.emoji + ' ' + r.count).join('  ') || '(tepki yok)';
+                        log('Tepkiler [' + message.messageId + ']: ' + summary);
+                    });
 
+                    connection.onreconnecting(() => log('Bağlantı koptu, yeniden bağlanılıyor...'));
+                    connection.onreconnected(() => log('Yeniden bağlandı.'));
 
+                    try {
+                        await connection.start();
+                        log('Bağlandı.');
+                    } catch (error) {
+                        log('Bağlanamadı: ' + error);
+                    }
+                };
 
+                // ---------- BAĞLANTIYI KES ----------
+                document.getElementById('disconnect').onclick = async () => {
+                    if (connection) {
+                        await connection.stop();
+                        log('Bağlantı kesildi.');
+                    }
+                };
+
+                // ---------- DURUM SEÇ: normal API isteği (PUT /api/office/status) ----------
+                document.querySelectorAll('[data-status]').forEach(button => {
+                    button.onclick = async () => {
+                        const token = document.getElementById('token').value.trim();
+                        const response = await fetch('/api/office/status', {
+                            method: 'PUT',
+                            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: Number(button.dataset.status) })
+                        });
+                        log('Durum isteği: ' + response.status);
+                    };
+                });
+
+                // ---------- "BURADAYIM": hub metodu ----------
+                // Angular bunu fare/klavye hareketinde dakikada en fazla bir kez otomatik yapacak
+                document.getElementById('activity').onclick = async () => {
+                    await connection.invoke('ReportActivity');
+                    log('Hareket bildirildi.');
+                };   // <-- Eksik olan kapanış buydu
+
+                // ---------- DOSYA GÖNDER ----------
+                // 1) yükleme adresi al  2) S3'e DOĞRUDAN yükle  3) mesajı uploadId ile gönder
+                document.getElementById('sendFile').onclick = async () => {
+                    const token = document.getElementById('token').value.trim();
+                    const conversationId = document.getElementById('conversationId').value.trim();
+                    const file = document.getElementById('file').files[0];
+
+                    if (!conversationId || !file) {
+                        log('Önce Sohbet Id yaz ve bir dosya seç.');
+                        return;
+                    }
+
+                    const headers = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
+
+                    // 1) Yükleme adresi
+                    const urlResponse = await fetch('/api/conversations/' + conversationId + '/attachments/upload-url', {
+                        method: 'POST', headers,
+                        body: JSON.stringify({ fileName: file.name, contentType: file.type, sizeInBytes: file.size })
+                    });
+                    const urlResult = await urlResponse.json();
+                    if (!urlResponse.ok) {
+                        log('Adres alınamadı: ' + urlResponse.status + ' ' + JSON.stringify(urlResult.errors));
+                        return;
+                    }
+                    log('Yükleme adresi alındı. uploadId: ' + urlResult.data.uploadId);
+
+                    // 2) S3'e doğrudan (API'den geçmez). Content-Type imzadakiyle aynı olmalı.
+                    const putResponse = await fetch(urlResult.data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+                    log('S3 yükleme: ' + putResponse.status);
+                    if (!putResponse.ok) {
+                        return;
+                    }
+
+                    // 3) Mesaj
+                    const messageResponse = await fetch('/api/conversations/' + conversationId + '/messages', {
+                        method: 'POST', headers,
+                        body: JSON.stringify({ content: 'Dosya: ' + file.name, attachments: [{ uploadId: urlResult.data.uploadId, fileName: file.name, contentType: file.type }] })
+                    });
+                    const messageResult = await messageResponse.json();
+
+                    if (messageResponse.ok) {
+                        log('Mesaj: 200 → Id: ' + messageResult.data.id);
+                        log('Dosya bağlantısı: ' + messageResult.data.attachments[0].url.substring(0, 80) + '...');
+                    } else {
+                        log('Mesaj: ' + messageResponse.status + ' ' + JSON.stringify(messageResult.errors));
+                    }
+                };
     </script>
 </body>
 </html>

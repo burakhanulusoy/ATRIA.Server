@@ -1,57 +1,70 @@
 ﻿namespace ATRIA.Application.Helpers;
 
-// Dosyanın İÇERİĞİNE bakarak türünü doğrular ("magic number" / dosya imzası).
-// Tarayıcının gönderdiği tür (Content-Type) sadece bir beyandır, değiştirilebilir.
-// Her dosya biçimi belirli baytlarla başlar; biz o baytlara bakıyoruz.
-// Belge adımında PDF için de kullanılacak.
+// Dosyanın İÇERİĞİNE bakarak türünü doğrular (dosya imzası / "magic number").
+// Tarayıcının gönderdiği tür (Content-Type) sadece bir beyandır; ilk baytlar gerçeği söyler.
 public static class FileSignatures
 {
+    private const int HeaderSize = 16;
+
     private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // ‰PNG....
     private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF];
     private static readonly byte[] Pdf = [0x25, 0x50, 0x44, 0x46, 0x2D];                       // %PDF-
+    private static readonly byte[] Gif = [0x47, 0x49, 0x46, 0x38];                             // GIF8
+    private static readonly byte[] Zip = [0x50, 0x4B, 0x03, 0x04];                             // PK.. (Office dosyaları da ZIP'tir)
+    private static readonly byte[] Riff = [0x52, 0x49, 0x46, 0x46];                            // RIFF
+    private static readonly byte[] Webp = [0x57, 0x45, 0x42, 0x50];                            // WEBP (8. bayttan itibaren)
 
-    // Dosyanın ilk baytları beyan edilen türle uyuşuyor mu?
-    // Okuduktan sonra akışı (stream) başa sarar; yükleme en baştan yapılabilsin.
+    // Akıştan okuyup kontrol eder; okuduktan sonra akışı başa sarar (yükleme baştan yapılabilsin).
     public static async Task<bool> MatchesContentTypeAsync(Stream stream, string contentType, CancellationToken cancellationToken)
     {
-        // Başa sarılamayan akış kontrol edilemez (yüklenen form dosyaları başa sarılabilir)
         if (!stream.CanSeek)
         {
             return false;
         }
 
-        byte[] header = new byte[8];
+        byte[] header = new byte[HeaderSize];
         stream.Position = 0;
         int readCount = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, cancellationToken);
         stream.Position = 0;
 
-        byte[]? expected = GetSignature(contentType);
-        if (expected is null || readCount < expected.Length)
-        {
-            return false;
-        }
-
-        // Okunan ilk baytlar beklenen imzayla birebir aynı mı?
-        return header.AsSpan(0, expected.Length).SequenceEqual(expected);
+        return Matches(header.AsSpan(0, readCount), contentType);
     }
 
-    private static byte[]? GetSignature(string contentType)
+    // İlk baytlar (en az 16 önerilir) beyan edilen türle uyuşuyor mu?
+    // ReadOnlySpan: dizinin bir bölümüne kopyalamadan bakmak.
+    public static bool Matches(ReadOnlySpan<byte> header, string contentType)
     {
         if (contentType == "image/png")
         {
-            return Png;
+            return header.StartsWith(Png);
         }
 
         if (contentType == "image/jpeg")
         {
-            return Jpeg;
+            return header.StartsWith(Jpeg);
         }
 
         if (contentType == "application/pdf")
         {
-            return Pdf;
+            return header.StartsWith(Pdf);
         }
 
-        return null;
+        if (contentType == "image/gif")
+        {
+            return header.StartsWith(Gif);
+        }
+
+        if (contentType == "image/webp")
+        {
+            // WEBP: "RIFF" + 4 bayt boyut + "WEBP"
+            return header.Length >= 12 && header.StartsWith(Riff) && header.Slice(8, 4).SequenceEqual(Webp);
+        }
+
+        if (contentType == "application/zip" || contentType.StartsWith("application/vnd.openxmlformats-officedocument."))
+        {
+            return header.StartsWith(Zip);
+        }
+
+        return false;
     }
 }

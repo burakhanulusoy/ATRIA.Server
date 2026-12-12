@@ -34,7 +34,7 @@ builder.Services.AddScoped<IOfficeNotifier, OfficeNotifier>();   // Handler'lar�
 // Singleton: içinde sadece IHubContext var (o da singleton). Arka plan servisi de kullanabilsin diye.
 builder.Services.AddSingleton<IOfficeNotifier, OfficeNotifier>();
 builder.Services.AddHostedService<AwayDetectionService>();   // Hareketsizleri "Uzakta" yapan arka plan görevi
-
+builder.Services.AddSingleton<IMessagingNotifier, MessagingNotifier>();
 
 
 
@@ -73,6 +73,5 @@ app.UseAuthorization();
 // 6) Endpoint'ler
 app.MapAllEndpoints();
 
-app.MapHub<OfficeHub>("/hubs/office");   // Ofis santrali
-
+app.MapHub<AppHub>("/hubs/app");   // Atria'nın canlı santrali
 app.Run();

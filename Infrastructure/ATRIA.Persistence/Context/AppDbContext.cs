@@ -59,6 +59,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     }
 
 
+    public DbSet<Conversation> Conversations { get { return Set<Conversation>(); } }
+    public DbSet<ConversationMember> ConversationMembers { get { return Set<ConversationMember>(); } }
+    public DbSet<Message> Messages { get { return Set<Message>(); } }
+    public DbSet<MessageAttachment> MessageAttachments { get { return Set<MessageAttachment>(); } }
+    public DbSet<MessageReaction> MessageReactions { get { return Set<MessageReaction>(); } }
     // ---------- GİRİŞ YAPANIN ŞİRKETİ ----------
     // Şirket filtresi bu değeri kullanır. Ahmet ABC'den giriş yaptıysa ABC'nin Id'si, Oğuz Nova'dan girdiyse Nova'nınki.
     // Giriş yapılmadıysa ya da uygulama sahibiyse null.

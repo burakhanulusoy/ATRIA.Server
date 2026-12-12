@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Departments.Commands;
+using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using AutoMapper;
@@ -11,7 +12,8 @@ namespace ATRIA.Application.Features.Departments.Handlers;
 public class UpdateDepartmentCommandHandler(
     IRepository<Department> repository,
     IUnitOfWork unitOfWork,
-    IMapper mapper)
+    IMapper mapper,
+    IRepository<Conversation> conversationRepository)
     : IRequestHandler<UpdateDepartmentCommand, BaseResult<object>>
 {
     public async Task<BaseResult<object>> Handle(UpdateDepartmentCommand request, CancellationToken cancellationToken)
@@ -39,7 +41,17 @@ public class UpdateDepartmentCommandHandler(
         // 3) İstekteki Name ve Capacity'yi mevcut departmanın üzerine yaz (Id hariç, profilde Ignore ettik).
         mapper.Map(request, department);
 
-        repository.Update(department);                         // not al: Modified
+        repository.Update(department);
+        // Departmanın adı değiştiyse kanalın adı ve açıklaması da değişir ("#pazarlama-kati" -> "#pazarlama-ve-iletisim-kati")
+        Conversation? channel = await conversationRepository.GetFirstAsync(c =>
+            c.DepartmentId == department.Id && c.Type == ConversationType.DepartmentChannel);
+        if (channel is not null)
+        {
+            channel.Name = ChannelNames.ForDepartment(department.Name);
+            channel.Description = ChannelNames.DescriptionForDepartment(department.Name);
+        }
+
+        // not al: Modified
         await unitOfWork.SaveChangesAsync(cancellationToken);  // yaz (interceptor UpdatedAt'i doldurur)
 
         return BaseResult<object>.Success();

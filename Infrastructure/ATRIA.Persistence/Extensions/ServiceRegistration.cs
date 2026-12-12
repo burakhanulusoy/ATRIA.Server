@@ -68,7 +68,7 @@ public static class ServiceRegistration
         .AddEntityFrameworkStores<AppDbContext>();    // Kullanıcı ve rolleri bizim AppDbContext'e (PostgreSQL) kaydet
 
         services.AddScoped<IUserReadService, UserReadService>();   // Kullanıcı okuma sorguları (şirket açıkça verilir)
-
+        services.AddScoped<IMessagingReadService, MessagingReadService>();
         return services;
     }
 }

@@ -1,17 +1,29 @@
-﻿using ATRIA.Domain.Enums;
+﻿using ATRIA.Application.Features.Messaging.Results;
+using ATRIA.Domain.Enums;
 
 namespace ATRIA.Application.Contracts.Realtime;
 
 // Sunucunun TARAYICIDA çağırdığı metotlar (SignalR "client" metotları).
-// Hub<IOfficeClient> böylece metot adlarını bu arayüzden alır; yanlış yazım derleme hatası olur.
+// Sunucunun TARAYICIDA çağırdığı metotlar (ofis + mesajlaşma; her modül kendi metotlarını ekler).
 // Application katmanında duruyor: ileride handler'lar da (durum değiştirme gibi) aynı arayüzle yayın yapacak.
-public interface IOfficeClient
+public interface IAppClient
 {
     // "Şu kişinin durumu şu oldu". Angular ofis görünümünde ilgili masayı günceller.
     Task PresenceChanged(PresenceChangedMessage message);
 
     // "Bu katın düzeni değişti". Angular ofis verisini yeniden ister.
     Task LayoutChanged(LayoutChangedMessage message);
+    // Yeni mesaj. Angular açık sohbete ekler, değilse listede rozeti artırır.
+    Task MessageCreated(MessageResult message);
+
+    Task ConversationRead(ConversationReadMessage message);
+    Task UserTyping(TypingMessage message);
+
+    // Mesaj düzenlendi ya da silindi: Angular ekrandaki mesajı bu yeni hâliyle değiştirir
+    Task MessageUpdated(MessageResult message);
+    Task ReactionsChanged(ReactionsChangedMessage message);
+
+    Task PinsChanged(PinsChangedMessage message);
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }

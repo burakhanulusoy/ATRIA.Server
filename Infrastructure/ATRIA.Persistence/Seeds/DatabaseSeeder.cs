@@ -1,4 +1,5 @@
-﻿using ATRIA.Domain.Constants;
+﻿using ATRIA.Application.Features.Messaging.Helpers;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using ATRIA.Persistence.Context;
@@ -10,12 +11,12 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ATRIA.Persistence.Seeds;
 
 // Uygulama açılırken veritabanına başlangıç verilerini ekler.
-//   - Roller: HER ortamda (canlıda da gerekli).
+//   - Roller ve eksik kanallar: HER ortamda (canlıda da gerekli).
 //   - Test verisi (ABC Yazılım + kullanıcılar): SADECE geliştirmede.
 // "Yoksa ekle, varsa dokunma" mantığıyla yazıldı; uygulama her açıldığında güvenle çalışır.
 public static class DatabaseSeeder
 {
-    // Filmdeki örnek şirketin sabit Id'si (Secrets.json'daki DevTestUser:CompanyId ile aynı).
+    // Filmdeki örnek şirketin sabit Id'si.
     private static readonly Guid TestCompanyId = Guid.Parse("0193a1b2-0000-7000-8000-000000000001");
     private const string TestCompanyCode = "ABC-4821";
 
@@ -26,11 +27,17 @@ public static class DatabaseSeeder
         using var scope = serviceProvider.CreateScope();
         var services = scope.ServiceProvider;
 
+        // DEĞİŞTİ: context artık en başta alınıyor; kanallar her ortamda tamamlanıyor ve ona ihtiyaç duyuyor.
+        var context = services.GetRequiredService<AppDbContext>();
+
         // 1) ROLLER (her ortamda)
         var roleManager = services.GetRequiredService<RoleManager<AppRole>>();
         await SeedRolesAsync(roleManager);
 
-        // 2) TEST VERİSİ (sadece geliştirmede)
+        // 2) KANALLAR (her ortamda): her şirketin genel kanalı ve her departmanın kanalı var mı? Eksikse tamamla.
+        await EnsureChannelsAsync(context);
+
+        // 3) TEST VERİSİ (sadece geliştirmede)
         if (!includeDevelopmentData)
         {
             return;
@@ -42,10 +49,13 @@ public static class DatabaseSeeder
             throw new InvalidOperationException("Secrets.json'da 'DevSeed:Password' bulunamadı.");
         }
 
-        var context = services.GetRequiredService<AppDbContext>();
         var userManager = services.GetRequiredService<UserManager<AppUser>>();
 
         await SeedDevelopmentDataAsync(context, userManager, password);
+
+        // YENİ: Test verisi yeni departman oluşturduysa (boş veritabanında ilk açılış) onların kanallarını da tamamla.
+        // Var olan kanallara dokunmaz; ikinci kez çalışması güvenli.
+        await EnsureChannelsAsync(context);
     }
 
     // ---------- ROLLER ----------
@@ -125,12 +135,11 @@ public static class DatabaseSeeder
         await CreateUserIfMissingAsync(userManager, password, RoleNames.Employee, company, software,
             "ayse.koc", "Ayşe", "Koç", "Backend Geliştirici");
 
-        // YENİ: İlk girişini henüz yapmamış kullanıcı (ilk giriş akışını denemek için). Şifresi = DevSeed şifresi (geçici).
+        // İlk girişini henüz yapmamış kullanıcı (ilk giriş akışını denemek için). Şifresi = DevSeed şifresi (geçici).
         await CreateUserIfMissingAsync(userManager, password, RoleNames.Employee, company, finance,
             "emre.kilic", "Emre", "Kılıç", "Muhasebe Uzmanı", isFirstLoginPending: true);
 
         // Uygulama sahibi: şirketi YOK. UserName'inde ":" yok, yani hiçbir şirket kullanıcısıyla karışamaz.
-        // (Uygulama sahibinin nasıl giriş yapacağını giriş adımında netleştireceğiz.)
         await CreateUserIfMissingAsync(userManager, password, RoleNames.AppOwner, null, null,
             "burak.ulusoy", "Burak", "Ulusoy", "Uygulama sahibi");
 
@@ -147,8 +156,7 @@ public static class DatabaseSeeder
     {
         // DİKKAT: Burada HTTP isteği ve token YOK, yani CurrentCompanyId null. Şirket filtresi açık kalsaydı
         // hiçbir departman bulunamazdı. Bu yüzden SADECE şirket filtresini bilerek kapatıyoruz ve şirketi
-        // sorguya kendimiz yazıyoruz. (DbContext adımında "arka plan işlerinde filtreyi bilerek kapatırız" demiştik;
-        // ilk gerçek örneği bu.) Soft delete filtresi açık kalıyor: silinmiş departmanlar sayılmıyor.
+        // sorguya kendimiz yazıyoruz. Soft delete filtresi açık kalıyor: silinmiş departmanlar sayılmıyor.
         var department = await context.Departments
             .IgnoreQueryFilters(new[] { QueryFilterNames.Company })
             .FirstOrDefaultAsync(d => d.CompanyId == companyId && d.Floor == floor);
@@ -176,7 +184,7 @@ public static class DatabaseSeeder
         UserManager<AppUser> userManager, string password, string role,
         Company? company, Department? department,
         string loginName, string firstName, string lastName, string title,
-           bool isFirstLoginPending = false)
+        bool isFirstLoginPending = false)
     {
         // Şirketi varsa "KOD:kullanıcıadı", yoksa (uygulama sahibi) sadece kullanıcı adı.
         string userName = company == null ? loginName : $"{company.Code}:{loginName}";
@@ -201,7 +209,7 @@ public static class DatabaseSeeder
             Title = title,
             CompanyId = company?.Id,
             DepartmentId = department?.Id,
-            // DEĞİŞTİ: İlk giriş bekleyen test kullanıcısı (Emre) geçici şifreyle başlar, KVKK'yı henüz onaylamamıştır.
+            // İlk giriş bekleyen test kullanıcısı (Emre) geçici şifreyle başlar, KVKK'yı henüz onaylamamıştır.
             Status = isFirstLoginPending ? AccountStatus.PendingFirstLogin : AccountStatus.Active,
             KvkkAcceptedAt = isFirstLoginPending ? null : DateTime.UtcNow
         };
@@ -216,5 +224,55 @@ public static class DatabaseSeeder
 
         await userManager.AddToRoleAsync(user, role);
         return user;
+    }
+
+    // Eksik kanalları tamamlar. Birden fazla kez çalışması güvenli: var olanı tekrar oluşturmaz.
+    // Şirket filtresi kapalı: uygulama açılırken giriş yapmış kullanıcı yok (CurrentCompanyId boş).
+    private static async Task EnsureChannelsAsync(AppDbContext context)
+    {
+        string[] companyFilter = [QueryFilterNames.Company];
+
+        // 1) Her şirketin #genel-duyurular kanalı
+        List<Company> companies = await context.Companies.ToListAsync();
+        foreach (Company company in companies)
+        {
+            bool hasGeneral = await context.Conversations
+                .IgnoreQueryFilters(companyFilter)
+                .AnyAsync(c => c.CompanyId == company.Id && c.Type == ConversationType.CompanyChannel);
+
+            if (!hasGeneral)
+            {
+                context.Conversations.Add(new Conversation
+                {
+                    CompanyId = company.Id,
+                    Type = ConversationType.CompanyChannel,
+                    Name = ChannelNames.General,
+                    Description = ChannelNames.GeneralDescription
+                });
+            }
+        }
+
+        // 2) Her departmanın kanalı
+        List<Department> departments = await context.Departments.IgnoreQueryFilters(companyFilter).ToListAsync();
+        foreach (Department department in departments)
+        {
+            bool hasChannel = await context.Conversations
+                .IgnoreQueryFilters(companyFilter)
+                .AnyAsync(c => c.DepartmentId == department.Id && c.Type == ConversationType.DepartmentChannel);
+
+            if (!hasChannel)
+            {
+                context.Conversations.Add(new Conversation
+                {
+                    CompanyId = department.CompanyId,
+                    Type = ConversationType.DepartmentChannel,
+                    DepartmentId = department.Id,
+                    Name = ChannelNames.ForDepartment(department.Name),
+                    Description = ChannelNames.DescriptionForDepartment(department.Name)
+                });
+            }
+        }
+
+        await context.SaveChangesAsync();
     }
 }

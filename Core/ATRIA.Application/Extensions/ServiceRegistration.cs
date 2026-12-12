@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Behaviors;
+using ATRIA.Application.Features.Messaging.Helpers;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,7 +40,8 @@ public static class ServiceRegistration
         // ---------- FLUENTVALIDATION ----------
         // Application içindeki bütün validator'ları bulur ve kaydeder.
         services.AddValidatorsFromAssembly(assembly);
-
+        // Mesaj sonucu üreticisi (şifre çözme + tepkiler + dosyalar). Birden fazla handler kullanıyor.
+        services.AddScoped<MessageResultBuilder>();
         return services;
     }
 }

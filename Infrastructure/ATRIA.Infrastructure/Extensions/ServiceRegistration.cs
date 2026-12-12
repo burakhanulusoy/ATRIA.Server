@@ -6,6 +6,7 @@ using ATRIA.Application.Options;
 using ATRIA.Infrastructure.Options;
 using ATRIA.Infrastructure.Services.CurrentUser;
 using ATRIA.Infrastructure.Services.Email;
+using ATRIA.Infrastructure.Services.Encryption;
 using ATRIA.Infrastructure.Services.Export;
 using ATRIA.Infrastructure.Services.Jwt;
 using ATRIA.Infrastructure.Services.Presence;
@@ -143,6 +144,11 @@ public static class ServiceRegistration
         services.AddSingleton<IPresenceStore, InMemoryPresenceStore>();
         services.Configure<PresenceOptions>(configuration.GetSection(PresenceOptions.SectionName));
 
+        // ---------- MESAJ ŞİFRELEME (YENİ) ----------
+        services.Configure<MessageEncryptionOptions>(configuration.GetSection(MessageEncryptionOptions.SectionName));
+        services.AddSingleton<IMessageEncryptor, AesGcmMessageEncryptor>();   // Anahtarlar bir kez okunur
+
+        services.AddScoped<IChatAttachmentStorage, S3ChatAttachmentStorage>();
 
 
 

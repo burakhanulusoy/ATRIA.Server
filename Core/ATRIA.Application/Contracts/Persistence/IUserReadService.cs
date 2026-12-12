@@ -21,4 +21,16 @@ public interface IUserReadService
     // Excel'e aktarma: filtreye uyan HERKES (sayfasız)
     Task<IReadOnlyList<PersonExportRow>> GetPeopleForExportAsync(
         Guid companyId, PeopleListFilter filter, CancellationToken cancellationToken = default);
+
+    // Departman kanalının canlı mesaj alıcıları: departmandaki açık hesaplar + şirketin müdürü ve İK'sı
+    Task<IReadOnlyList<Guid>> GetDepartmentChannelAudienceAsync(Guid companyId, Guid departmentId, CancellationToken cancellationToken = default);
+
+    // Verilen kişilerin kısa kartları (şirket içinde)
+    Task<IReadOnlyList<UserCardRow>> GetUserCardsAsync(Guid companyId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
+
+
+    // Sohbet üyeleri. userIds verilirse sadece o kişiler (özel sohbet, kapalı hesap dahil);
+    // verilmezse şirketin (departmanId varsa o departmanın) AKTİF çalışanları.
+    Task<IReadOnlyList<ConversationMemberRow>> GetConversationMembersAsync(Guid companyId, Guid? departmentId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default);
+
 }

@@ -162,4 +162,64 @@ public class UserReadService(AppDbContext context) : IUserReadService
 
         return query;
     }
+
+
+    public async Task<IReadOnlyList<Guid>> GetDepartmentChannelAudienceAsync(Guid companyId, Guid departmentId, CancellationToken cancellationToken = default)
+    {
+        string[] adminRoles = [RoleNames.Manager, RoleNames.HumanResources];
+
+        List<Guid> userIds = await context.Users
+            .Where(u => u.CompanyId == companyId                                   // Şirket ELLE
+                        && (u.Status == AccountStatus.Active || u.Status == AccountStatus.PendingFirstLogin)
+                        && (u.DepartmentId == departmentId
+                            || context.UserRoles.Any(ur => ur.UserId == u.Id
+                                && context.Roles.Any(r => r.Id == ur.RoleId && adminRoles.Contains(r.Name!)))))
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken);
+
+        return userIds;
+    }
+    public async Task<IReadOnlyList<UserCardRow>> GetUserCardsAsync(Guid companyId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
+    {
+        List<UserCardRow> cards = await context.Users
+            .Where(u => u.CompanyId == companyId && userIds.Contains(u.Id))   // Şirket ELLE
+            .Select(u => new UserCardRow(u.Id, u.FirstName, u.LastName, u.Title, u.ProfilePhotoPath, u.ChosenStatus, u.Status))
+            .ToListAsync(cancellationToken);
+
+        return cards;
+    }
+
+
+
+
+
+    public async Task<IReadOnlyList<ConversationMemberRow>> GetConversationMembersAsync(Guid companyId, Guid? departmentId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default)
+    {
+        // AppUser'da şirket filtresi yok: CompanyId AÇIKÇA kontrol edilir
+        IQueryable<AppUser> query = context.Users.Where(u => u.CompanyId == companyId);
+
+        if (userIds is not null)
+        {
+            query = query.Where(u => userIds.Contains(u.Id));
+        }
+        else
+        {
+            query = query.Where(u => u.Status == AccountStatus.Active);
+
+            if (departmentId.HasValue)
+            {
+                query = query.Where(u => u.DepartmentId == departmentId.Value);
+            }
+        }
+
+        return await query
+            .Select(u => new ConversationMemberRow(u.Id, u.FirstName, u.LastName, u.ProfilePhotoPath, u.ChosenStatus, u.Status))
+            .ToListAsync(cancellationToken);
+    }
+
+
+
+
+
+
 }

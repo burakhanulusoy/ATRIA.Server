@@ -16,4 +16,9 @@ public static class FileLimits
     // İmzalı linklerin geçerlilik süreleri
     public static readonly TimeSpan DocumentLinkLifetime = TimeSpan.FromMinutes(5);   // Özlük belgesi: kısa
     public static readonly TimeSpan PhotoLinkLifetime = TimeSpan.FromHours(2);        // Profil fotoğrafı: ekranda uzun süre görünür
+                                                                                      // ---------- SOHBET DOSYALARI ----------
+    public const long MaxChatAttachmentSizeBytes = 100L * 1024 * 1024;     // 100 MB
+    public const int MaxAttachmentsPerMessage = 10;
+    public static readonly TimeSpan ChatUploadUrlLifetime = TimeSpan.FromMinutes(10);   // Yükleme adresi
+    public static readonly TimeSpan ChatLinkLifetime = TimeSpan.FromHours(1);           // Görüntüleme/indirme bağlantısı
 }

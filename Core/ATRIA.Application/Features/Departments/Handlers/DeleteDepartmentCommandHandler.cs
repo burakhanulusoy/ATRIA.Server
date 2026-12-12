@@ -9,7 +9,8 @@ namespace ATRIA.Application.Features.Departments.Handlers;
 
 public class DeleteDepartmentCommandHandler(
     IRepository<Department> departmentRepository,
-    IUnitOfWork unitOfWork) : IRequestHandler<DeleteDepartmentCommand, BaseResult<object>>
+    IUnitOfWork unitOfWork,
+    IRepository<Conversation> conversationRepository) : IRequestHandler<DeleteDepartmentCommand, BaseResult<object>>
 {
     public async Task<BaseResult<object>> Handle(DeleteDepartmentCommand request, CancellationToken cancellationToken)
     {
@@ -43,6 +44,15 @@ public class DeleteDepartmentCommandHandler(
 
         // Soft delete (AuditInterceptor). Taslak değişiklikleri de aynı SaveChanges'te kaydedilir.
         departmentRepository.Delete(department);
+
+        // Kanal arşive alınır (soft delete): mesajlar silinmez, sadece kanal listelerden kalkar
+        Conversation? channel = await conversationRepository.GetFirstAsync(c =>
+            c.DepartmentId == department.Id && c.Type == ConversationType.DepartmentChannel);
+        if (channel is not null)
+        {
+            conversationRepository.Delete(channel);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return BaseResult<object>.Success();

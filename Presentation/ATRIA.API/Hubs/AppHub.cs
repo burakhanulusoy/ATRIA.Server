@@ -11,12 +11,12 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace ATRIA.API.Hubs;
 
-// Ofisin canlı santrali. Adres: /hubs/office
-// Hub nesnesi her olay için yeniden oluşturulur; durum hub'da değil IPresenceStore'da (singleton) tutulur.
+// Atria'nın TEK canlı santrali (ofis, mesajlar, ileride bildirimler). Adres: /hubs/app
+// Tek hub = tarayıcıda tek WebSocket bağlantısı. Her özellik ayrı hub olsaydı her biri ayrı bağlantı açardı.
 [Authorize(Policy = Policies.CompanyUser)]
-public class OfficeHub(
+public class AppHub(
     IPresenceStore presenceStore,
-    UserManager<AppUser> userManager) : Hub<IOfficeClient>
+    UserManager<AppUser> userManager) : Hub<IAppClient>
 {
     public override async Task OnConnectedAsync()
     {
