@@ -1,4 +1,5 @@
 ﻿using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -31,5 +32,26 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
                .WithMany(c => c.Users)
                .HasForeignKey(u => u.CompanyId)
                .OnDelete(DeleteBehavior.Restrict);
+
+
+        // Metin olarak saklanır ("Busy"). HasDefaultValue: migration mevcut kullanıcılara "Available" yazar.
+        // (Olmasaydı mevcut satırlara boş metin yazılırdı ve okunurken enum'a çevrilemezdi.)
+        builder.Property(u => u.ChosenStatus)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(PresenceStatus.Available);
+
+
+        // Masa: bir grubun bir masasında en fazla bir kişi oturur.
+        // Filtre: masası olmayanlar (NULL) kurala dahil değil.
+        builder.HasOne(u => u.DeskGroup)
+            .WithMany(g => g.Users)
+            .HasForeignKey(u => u.DeskGroupId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(u => new { u.DeskGroupId, u.DeskIndex })
+            .IsUnique()
+            .HasFilter("\"DeskGroupId\" IS NOT NULL");
+
     }
 }

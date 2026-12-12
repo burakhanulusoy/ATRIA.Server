@@ -44,6 +44,9 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
 
     // İlk girişte KVKK aydınlatma metnine "Okudum, onaylıyorum" dediği an (UTC). Kanıt olarak saklanır.
     public DateTime? KvkkAcceptedAt { get; set; }
+    // Kişinin KENDİ seçtiği durum (Müsait / Meşgul / Sahada). Veritabanında durur: sunucu yeniden başlasa da kaybolmaz.
+    // Ekranda görünen durum bundan ve canlı bilgilerden hesaplanır (bağlı değilse Çevrimdışı, toplantıdaysa Toplantıda...).
+    public PresenceStatus ChosenStatus { get; set; } = PresenceStatus.Available;
 
     // ---------- ŞİRKET VE DEPARTMAN ----------
 
@@ -55,6 +58,11 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     // Kişinin departmanı (ofis haritasındaki katı). Uygulama sahibinde ve taslakta boş olabilir.
     public Guid? DepartmentId { get; set; }
     public Department? Department { get; set; }
+
+    // Ofisteki masası. İkisi de boşsa masası yok: ofiste katın "Diğer" bölümünde görünür.
+    public Guid? DeskGroupId { get; set; }
+    public DeskGroup? DeskGroup { get; set; }
+    public int? DeskIndex { get; set; }          // Grubun kaçıncı masası (0'dan başlar)
 
     // ---------- ÖZLÜK (YENİ) ----------
 

@@ -78,6 +78,10 @@ public class ChangeDepartmentHandler(
 
             user.DepartmentId = newDepartment.Id;
 
+            // Masası boşalır (yeni katta / kapalı hesapta eski masa geçersiz)
+            user.DeskGroupId = null;
+            user.DeskIndex = null;
+
             // Kullanıcıyı kaydeder; takip edilen eski departmandaki ManagerId değişikliği de aynı SaveChanges'te kaydedilir
             (await userManager.UpdateAsync(user)).EnsureSucceeded();
         }, cancellationToken);

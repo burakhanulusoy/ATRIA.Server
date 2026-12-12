@@ -84,6 +84,10 @@ public class CloseAccountHandler(
 
         // Kapalı: giriş yapamaz (Login 403), koltuk saymaz (kapasite ve şirket sınırı boşalır)
         user.Status = AccountStatus.Closed;
+        // Masası boşalır (yeni katta / kapalı hesapta eski masa geçersiz)
+        user.DeskGroupId = null;
+        user.DeskIndex = null;
+
 
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {

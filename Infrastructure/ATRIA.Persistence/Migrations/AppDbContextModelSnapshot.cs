@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211134008_mig_profile_photo_path";
+    public override string LastMigrationId => "20261212071711_mig_desk_groups";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -68,6 +68,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("AccessFailedCount")
                     .HasColumnType("integer");
 
+                b.Property<string>("ChosenStatus")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasDefaultValue("Available");
+
                 b.Property<Guid?>("CompanyId")
                     .HasColumnType("uuid");
 
@@ -80,6 +87,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid?>("DepartmentId")
                     .HasColumnType("uuid");
+
+                b.Property<Guid?>("DeskGroupId")
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("DeskIndex")
+                    .HasColumnType("integer");
 
                 b.Property<string>("Email")
                     .HasMaxLength(256)
@@ -171,6 +184,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CompanyId", "LoginName")
                     .IsUnique();
+
+                b.HasIndex("DeskGroupId", "DeskIndex")
+                    .IsUnique()
+                    .HasFilter("\"DeskGroupId\" IS NOT NULL");
 
                 b.ToTable("Users");
             });
@@ -326,6 +343,50 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("\"IsDeleted\" = false");
 
                 b.ToTable("Departments");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.DeskGroup", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("DepartmentId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("DeskCount")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("DepartmentId", "SortOrder");
+
+                b.ToTable("DeskGroups");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.EmployeeDocument", b =>
@@ -631,9 +692,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("DepartmentId")
                     .OnDelete(DeleteBehavior.Restrict);
 
+                b.HasOne("ATRIA.Domain.Entities.DeskGroup", "DeskGroup")
+                    .WithMany("Users")
+                    .HasForeignKey("DeskGroupId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.Navigation("Company");
 
                 b.Navigation("Department");
+
+                b.Navigation("DeskGroup");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Department", b =>
@@ -652,6 +720,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Company");
 
                 b.Navigation("Manager");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.DeskGroup", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.Department", "Department")
+                    .WithMany("DeskGroups")
+                    .HasForeignKey("DepartmentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+
+                b.Navigation("Department");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.EmployeeDocument", b =>
@@ -777,6 +864,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Department", b =>
+            {
+                b.Navigation("DeskGroups");
+
+                b.Navigation("Users");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.DeskGroup", b =>
             {
                 b.Navigation("Users");
             });

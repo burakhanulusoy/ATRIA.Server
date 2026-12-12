@@ -30,5 +30,6 @@ public class Department : CompanyEntity
 
     // Departmandaki kişiler. Kapasite kontrolü ve "içinde kimse varken silinmez" kuralı bu listeye bakar.
     public ICollection<AppUser> Users { get; set; } = new List<AppUser>();
+    public ICollection<DeskGroup> DeskGroups { get; set; } = [];   // Kat düzeni
 
 }

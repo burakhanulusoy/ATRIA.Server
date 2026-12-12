@@ -8,9 +8,11 @@ using ATRIA.Infrastructure.Services.CurrentUser;
 using ATRIA.Infrastructure.Services.Email;
 using ATRIA.Infrastructure.Services.Export;
 using ATRIA.Infrastructure.Services.Jwt;
+using ATRIA.Infrastructure.Services.Presence;
 using ATRIA.Infrastructure.Services.Storage;
 using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
@@ -76,6 +78,30 @@ public static class ServiceRegistration
                     NameClaimType = ClaimTypes.Name,
                     RoleClaimType = ClaimTypes.Role
                 };
+
+
+                // SignalR: tarayıcı WebSocket açarken Authorization başlığı gönderemez; token adreste gelir:
+                //   /hubs/office?access_token=eyJ...
+                // Sadece /hubs ile başlayan adreslerde token'ı adresten oku. Normal API istekleri yine başlıktan okunur.
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        string? accessToken = context.Request.Query["access_token"];
+                        PathString path = context.HttpContext.Request.Path;
+
+                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                        {
+                            context.Token = accessToken;
+                        }
+
+                        return Task.CompletedTask;
+                    }
+                };
+
+
+
+
             });
 
 
@@ -110,6 +136,15 @@ public static class ServiceRegistration
         // ---------- DIŞA AKTARMA (YENİ) ----------
         // Singleton: durum tutmuyor, her çağrıda yeni dosya üretiyor; tek nesne yeterli
         services.AddSingleton<IPeopleExcelExporter, PeopleExcelExporter>();
+
+
+        // ---------- CANLI DURUM (YENİ) ----------
+        // Singleton: bağlantı bilgisi uygulama çalıştığı sürece tek yerde tutulmalı
+        services.AddSingleton<IPresenceStore, InMemoryPresenceStore>();
+        services.Configure<PresenceOptions>(configuration.GetSection(PresenceOptions.SectionName));
+
+
+
 
         return services;
     }

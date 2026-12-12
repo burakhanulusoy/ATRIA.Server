@@ -1,0 +1,134 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <title>Atria · SignalR testi (geçici)</title>
+    <!-- SignalR'ın JavaScript istemcisi. Angular'da npm paketi olarak kullanılacak. -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            max-width: 760px;
+            margin: 32px auto;
+            color: #101828;
+        }
+
+        textarea {
+            width: 100%;
+            height: 70px;
+            font-family: Consolas, monospace;
+            font-size: 12px;
+        }
+
+        button {
+            height: 36px;
+            padding: 0 16px;
+            margin-right: 8px;
+            border-radius: 8px;
+            border: 1px solid #D0D5DD;
+            background: #fff;
+            cursor: pointer;
+        }
+
+            button.primary {
+                background: #3443C9;
+                color: #fff;
+                border: none;
+            }
+
+        #log {
+            margin-top: 16px;
+            padding: 12px;
+            background: #F6F7F9;
+            border-radius: 10px;
+            font-family: Consolas, monospace;
+            font-size: 13px;
+            min-height: 200px;
+        }
+    </style>
+</head>
+<body>
+    <h2>Ofis santrali testi</h2>
+    <p>Postman'deki giriş yanıtından <b>accessToken</b> değerini yapıştır ve bağlan. Başka bir sekmede başka bir kişinin token'ıyla bağlanınca yayınlar burada görünür.</p>
+    <textarea id="token" placeholder="accessToken"></textarea>
+    <p>
+        <button class="primary" id="connect">Bağlan</button>
+        <button id="disconnect">Bağlantıyı kes</button>
+    </p>
+    <p>
+        <button data-status="1">Müsait</button>
+        <button data-status="2">Meşgul</button>
+        <button data-status="6">Sahada</button>
+        <button id="activity">Hareket et</button>
+    </p>
+    <div id="log"></div>
+
+    <script>
+            // Ekrandaki durum adları (enum sırası: 1 Müsait ... 7 Çevrimdışı)
+            const statusNames = { 1: 'Müsait', 2: 'Meşgul', 3: 'Toplantıda', 4: 'Uzakta', 5: 'İzinli', 6: 'Sahada', 7: 'Çevrimdışı' };
+            let connection = null;
+
+            function log(text) {
+              const line = document.createElement('div');
+              line.textContent = new Date().toLocaleTimeString('tr-TR') + '  ' + text;
+              document.getElementById('log').prepend(line);
+            }
+
+            document.getElementById('connect').onclick = async () => {
+              const token = document.getElementById('token').value.trim();
+
+              connection = new signalR.HubConnectionBuilder()
+                .withUrl('/hubs/office', { accessTokenFactory: () => token })   // Token'ı adrese kendisi ekler
+                .withAutomaticReconnect()                                         // Koparsa kendiliğinden yeniden bağlanır
+                .build();
+
+              // Sunucunun çağırdığı metot (IOfficeClient.PresenceChanged)
+              connection.on('PresenceChanged', message => {
+                log('Durum değişti → kişi ' + message.userId + ' : ' + statusNames[message.status]);
+              });
+
+                    connection.on('LayoutChanged', message => {
+                log('Kat düzeni değişti → departman ' + message.departmentId + ' (ofis verisi yeniden alınmalı)');
+              });
+
+              connection.onreconnecting(() => log('Bağlantı koptu, yeniden bağlanılıyor...'));
+              connection.onreconnected(() => log('Yeniden bağlandı.'));
+
+              try {
+                await connection.start();
+                log('Bağlandı.');
+              } catch (error) {
+                log('Bağlanamadı: ' + error);
+              }
+            };
+
+            document.getElementById('disconnect').onclick = async () => {
+              if (connection) {
+                await connection.stop();
+                log('Bağlantı kesildi.');
+              }
+};
+// Durum seç: normal API isteği (PUT /api/office/status)
+document.querySelectorAll('[data-status]').forEach(button => {
+    button.onclick = async () => {
+        const token = document.getElementById('token').value.trim();
+        const response = await fetch('/api/office/status', {
+            method: 'PUT',
+            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: Number(button.dataset.status) })
+        });
+        log('Durum isteği: ' + response.status);
+    };
+});
+
+// "Buradayım": hub metodu (Angular bunu fare/klavye hareketinde dakikada en fazla bir kez otomatik yapacak)
+document.getElementById('activity').onclick = async () => {
+    await connection.invoke('ReportActivity');
+    log('Hareket bildirildi.');
+};
+
+
+
+    </script>
+</body>
+</html>

@@ -1,5 +1,8 @@
+using ATRIA.API.BackgroundServices;
 using ATRIA.API.ExceptionHandlers;
+using ATRIA.API.Hubs;
 using ATRIA.API.Registrations;
+using ATRIA.Application.Contracts.Realtime;
 using ATRIA.Application.Extensions;
 using ATRIA.Infrastructure.Extensions;
 using ATRIA.Persistence.Extensions;
@@ -15,6 +18,8 @@ builder.Services.AddApplicationServices(builder.Configuration);
 builder.Services.AddPersistenceServices(builder.Configuration);
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
+builder.Services.AddSignalR();   // SignalR servisleri (hub'lar, bağlantı yönetimi)
+
 // Yetki kuralları (policy'ler + "her şey varsayılan olarak korumalı" kuralı).
 builder.Services.AddAuthorizationPolicies();
 
@@ -24,6 +29,16 @@ builder.Services.AddProblemDetails();
 
 // API tarifi (OpenAPI). Scalar endpoint listesini buradan gösterir.
 builder.Services.AddOpenApi();
+
+builder.Services.AddScoped<IOfficeNotifier, OfficeNotifier>();   // Handler'ların canlı yayın yapması için
+// Singleton: içinde sadece IHubContext var (o da singleton). Arka plan servisi de kullanabilsin diye.
+builder.Services.AddSingleton<IOfficeNotifier, OfficeNotifier>();
+builder.Services.AddHostedService<AwayDetectionService>();   // Hareketsizleri "Uzakta" yapan arka plan görevi
+
+
+
+
+
 
 var app = builder.Build();
 
@@ -38,6 +53,7 @@ app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
+    app.UseStaticFiles();
     // 2) API tarifi ve Scalar sadece geliştirmede. AllowAnonymous: varsayılan kural her şeyi kapattığı için
     //    bu sayfaları açabilmek adına bilerek açıyoruz.
     app.MapOpenApi().AllowAnonymous();
@@ -56,5 +72,7 @@ app.UseAuthorization();
 
 // 6) Endpoint'ler
 app.MapAllEndpoints();
+
+app.MapHub<OfficeHub>("/hubs/office");   // Ofis santrali
 
 app.Run();

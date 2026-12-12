@@ -51,6 +51,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
         get { return Set<EmployeeDocument>(); }
     }
 
+    public DbSet<DeskGroup> DeskGroups
+    {
+
+        get { return Set<DeskGroup>(); }
+
+    }
+
 
     // ---------- GİRİŞ YAPANIN ŞİRKETİ ----------
     // Şirket filtresi bu değeri kullanır. Ahmet ABC'den giriş yaptıysa ABC'nin Id'si, Oğuz Nova'dan girdiyse Nova'nınki.
