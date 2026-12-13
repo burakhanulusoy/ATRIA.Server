@@ -291,6 +291,49 @@ public static class EmailTemplates
             ButtonPath: "/leaves"));
     }
 
+    // ================== BAKİYE E-POSTALARI (YENİ) ==================
+
+    // Çalışana: İK bakiyesinde tek seferlik düzeltme yaptı
+    public static (string Subject, string HtmlBody, string TextBody) LeaveBalanceAdjusted(LeaveBalanceEmail email, string appUrl)
+    {
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: "İzin bakiyeniz güncellendi",
+            Heading: "İzin bakiyeniz güncellendi",
+            Intro: $"{email.ActorName} ({email.ActorRole}), {email.YearText} yılı izin bakiyenizde bir düzeltme yaptı.",
+            Preheader: $"Düzeltme: {email.ChangeText} · Güncel kalan: {email.ResultText}",
+            Rows:
+            [
+                ("Yıl", email.YearText),
+                ("Düzeltme", email.ChangeText),
+                ("Güncel kalan", email.ResultText),
+                ("Düzelten", $"{email.ActorName} · {email.ActorRole}")
+            ],
+            Notes: [("Gerekçe", email.Reason)],
+            ButtonText: "İzin bakiyemi görüntüle",
+            ButtonPath: "/leaves"));
+    }
+
+    // Çalışana: yıllık izin hakkı değişti (her yıl tekrar eden hak)
+    public static (string Subject, string HtmlBody, string TextBody) LeaveEntitlementChanged(LeaveBalanceEmail email, string appUrl)
+    {
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: "Yıllık izin hakkınız güncellendi",
+            Heading: "Yıllık izin hakkınız güncellendi",
+            Intro: $"{email.ActorName} ({email.ActorRole}) yıllık izin hakkınızı güncelledi.",
+            Preheader: $"Yeni yıllık hakkınız: {email.ResultText}",
+            Rows:
+            [
+                ("Değişiklik", email.ChangeText),
+                ("Yeni yıllık hak", email.ResultText),
+                ("Geçerli olduğu yıl", email.YearText),
+                ("Değiştiren", $"{email.ActorName} · {email.ActorRole}")
+            ],
+            Notes: [("Gerekçe", email.Reason)],
+            ButtonText: "İzin bakiyemi görüntüle",
+            ButtonPath: "/leaves"));
+    }
+
+
     // ================== İZİN: ORTAK PARÇALAR (YENİ) ==================
 
     // Bir izin e-postasının değişen kısımları. Sadece bu dosyanın içinde kullanılır (private).
@@ -338,13 +381,19 @@ public static class EmailTemplates
     // Bütün izin e-postalarının ortak gövdesi: selamlama, giriş, bilgi tablosu, notlar, düğme, imza.
     private static (string Subject, string HtmlBody, string TextBody) LeaveEmailBody(LeaveEmail email, string appUrl, LeaveEmailContent content)
     {
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, content);
+    }
+
+    // (DEĞİŞTİ) Ortak gövde artık sadece alıcının adını ve şirket adını ister: izin e-postaları da bakiye e-postaları da kullanır.
+    private static (string Subject, string HtmlBody, string TextBody) NotificationEmailBody(string recipientName, string recipientCompanyName, string appUrl, LeaveEmailContent content)
+    {
         string url = appUrl.TrimEnd('/') + content.ButtonPath;
 
         // Kullanıcıdan gelen her değer HTML'e girmeden önce kodlanır (ad, açıklama, gerekçe...)
         string heading = WebUtility.HtmlEncode(content.Heading);
         string intro = WebUtility.HtmlEncode(content.Intro);
-        string toName = WebUtility.HtmlEncode(email.ToName);
-        string companyName = WebUtility.HtmlEncode(email.CompanyName);
+        string toName = WebUtility.HtmlEncode(recipientName);                  // eskisi: email.ToName
+        string companyName = WebUtility.HtmlEncode(recipientCompanyName);      // eskisi: email.CompanyName
         string buttonText = WebUtility.HtmlEncode(content.ButtonText);
         string encodedUrl = WebUtility.HtmlEncode(url);
 
@@ -414,7 +463,7 @@ public static class EmailTemplates
 
         // Düz metin sürümü (HTML'siz)
         var text = new StringBuilder();
-        text.Append($"Merhaba {email.ToName},\n\n");
+        text.Append($"Merhaba {recipientName},\n\n");                          // eskisi: email.ToName
         text.Append($"{content.Intro}\n\n");
 
         foreach (var row in content.Rows)

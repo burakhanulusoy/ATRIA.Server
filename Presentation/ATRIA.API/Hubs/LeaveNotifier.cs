@@ -13,4 +13,11 @@ public class LeaveNotifier(IHubContext<AppHub, IAppClient> hubContext) : ILeaveN
         List<string> ids = userIds.Select(id => id.ToString()).ToList();
         await hubContext.Clients.Users(ids).LeaveRequestChanged(message);
     }
+
+
+    // (YENİ) Bakiye değişti: sadece o kişiye (bütün açık sekmeleri)
+    public async Task LeaveBalanceChangedAsync(Guid userId, LeaveBalanceChangedMessage message)
+    {
+        await hubContext.Clients.User(userId.ToString()).LeaveBalanceChanged(message);
+    }
 }

@@ -57,7 +57,7 @@ public static class ServiceRegistration
         services.AddScoped<LeaveNotificationService>();   // Kime hangi e-posta, kime canlı sinyal
 
 
-
+        services.AddScoped<LeaveEntitlementService>();    // (YENİ) Yıllık hak değişikliği (gerekçe, kayıt)
 
         return services;
     }

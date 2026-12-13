@@ -141,4 +141,18 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         var (subject, htmlBody, textBody) = EmailTemplates.LeaveShortened(email, emailOptions.Value.AppUrl);
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
+
+    // (YENİ) Bakiye e-postaları
+    public async Task SendLeaveBalanceAdjustedAsync(LeaveBalanceEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.LeaveBalanceAdjusted(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendLeaveEntitlementChangedAsync(LeaveBalanceEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.LeaveEntitlementChanged(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
 }

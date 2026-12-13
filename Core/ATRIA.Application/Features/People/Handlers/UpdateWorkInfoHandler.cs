@@ -2,6 +2,7 @@
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Extensions;
+using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
@@ -18,7 +19,9 @@ public class UpdateWorkInfoHandler(
     IRepository<EmployeeProfile> profileRepository,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser,
-    IMapper mapper) : IRequestHandler<UpdateWorkInfoCommand, BaseResult<bool>>
+    IMapper mapper,
+    LeaveEntitlementService entitlementService,
+    LeaveNotificationService leaveNotifications) : IRequestHandler<UpdateWorkInfoCommand, BaseResult<bool>>
 {
     public async Task<BaseResult<bool>> Handle(UpdateWorkInfoCommand request, CancellationToken cancellationToken)
     {
@@ -84,6 +87,25 @@ public class UpdateWorkInfoHandler(
             return BaseResult<bool>.NotFound("Kişinin özlük bilgileri bulunamadı.");
         }
 
+        // (YENİ) YILLIK İZİN HAKKI DEĞİŞİYOR MU? Hesabı açık kişide değişiklik gerekçeyle kaydedilir.
+        // Taslakta hak ilk kez giriliyor sayılır, kayıt gerekmez. Kayıt aşağıdaki kayıtla AYNI işlemde yazılır.
+        LeaveEntitlementChange? entitlementChange = null;
+
+        if (!isDraft && request.AnnualLeaveDays != profile.AnnualLeaveDays)
+        {
+            Guid actorId = currentUser.UserId!.Value;
+
+            BaseResult<bool> check = await entitlementService.ValidateChangeAsync(user, request.AnnualLeaveEffectiveYear, request.AnnualLeaveChangeReason, actorId);
+            if (!check.IsSuccessful)
+            {
+                return check;
+            }
+
+            entitlementChange = await entitlementService.AddChangeAsync(
+                user, profile.AnnualLeaveDays, request.AnnualLeaveDays, request.AnnualLeaveEffectiveYear, request.AnnualLeaveChangeReason!, actorId);
+        }
+
+
         // 6) Yeni değerleri yaz: departman ve ünvan -> AppUser; tarih, sözleşme, izin -> EmployeeProfile
         mapper.Map(request, user);
         mapper.Map(request, profile);
@@ -106,6 +128,13 @@ public class UpdateWorkInfoHandler(
             // Kullanıcıyı kaydeder; aynı DbContext'te takip edilen profil de aynı SaveChanges ile kaydedilir
             (await userManager.UpdateAsync(user)).EnsureSucceeded();
         }, cancellationToken);
+
+
+        // (YENİ) Hak değiştiyse çalışana e-posta ve canlı sinyal (kayıttan SONRA)
+        if (entitlementChange is not null)
+        {
+            await leaveNotifications.NotifyEntitlementChangedAsync(user, entitlementChange);
+        }
 
         return BaseResult<bool>.Success(true);
     }

@@ -149,6 +149,46 @@ public static class DatabaseSeeder
             software.ManagerId = zeynep.Id;
             await context.SaveChangesAsync();
         }
+
+
+        // Test kullanıcılarının özlük kaydı (EmployeeProfile): iş bilgileri ekranı ve yıllık izin hakkı buradan okunur.
+        // Kişiler modülünden eklenen herkesin kaydı zaten var; test kullanıcıları seed ile açıldığı için burada eklenir.
+        await EnsureEmployeeProfilesAsync(context, company);
+    }
+
+    // Şirkette özlük kaydı olmayan kullanıcılara varsayılan bir kayıt ekler. Her açılışta çalışır;
+    // kaydı olanlara dokunmaz (İK'nın girdiği değerler korunur).
+    private static async Task EnsureEmployeeProfilesAsync(AppDbContext context, Company company)
+    {
+        // Seed sırasında giriş yapan kullanıcı yok: şirket filtresi kapatılıp şirket elle verilir
+        List<Guid> usersWithProfile = await context.EmployeeProfiles
+            .IgnoreQueryFilters(new[] { QueryFilterNames.Company })
+            .Where(p => p.CompanyId == company.Id)
+            .Select(p => p.UserId)
+            .ToListAsync();
+
+        List<AppUser> usersWithoutProfile = await context.Users
+            .Where(u => u.CompanyId == company.Id && !usersWithProfile.Contains(u.Id))
+            .ToListAsync();
+
+        if (usersWithoutProfile.Count == 0)
+        {
+            return;
+        }
+
+        foreach (AppUser user in usersWithoutProfile)
+        {
+            context.EmployeeProfiles.Add(new EmployeeProfile
+            {
+                CompanyId = company.Id,
+                UserId = user.Id,
+                WorkType = WorkType.FullTime,
+                ContractType = ContractType.Indefinite,
+                AnnualLeaveDays = company.DefaultAnnualLeaveDays
+            });
+        }
+
+        await context.SaveChangesAsync();
     }
 
     // Şirketin verilen katındaki departmanı getirir; yoksa oluşturur.

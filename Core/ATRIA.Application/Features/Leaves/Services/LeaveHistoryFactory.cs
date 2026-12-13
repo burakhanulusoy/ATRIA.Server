@@ -12,6 +12,23 @@ public class LeaveHistoryFactory(UserManager<AppUser> userManager)
     // Kişinin rolü yarın değişse bile bu satır "işlemi kim, hangi sıfatla yaptı" sorusuna doğru cevap verir.
     public async Task<LeaveRequestHistory> CreateAsync(LeaveRequest leave, LeaveAction action, Guid actorId, string? note)
     {
+        LeaveActor actor = await GetActorAsync(actorId);
+
+        return new LeaveRequestHistory
+        {
+            CompanyId = leave.CompanyId,
+            LeaveRequestId = leave.Id,
+            Action = action,
+            ActorId = actorId,
+            ActorName = actor.Name,
+            ActorRole = actor.Role,
+            Note = note
+        };
+    }
+
+    // (YENİ) İşlemi yapanın o anki adı ve rolü. Bakiye düzeltmesi ve hak değişikliği kayıtları da bunu kullanır.
+    public async Task<LeaveActor> GetActorAsync(Guid actorId)
+    {
         // FindByIdAsync önce EF'in elindeki (aynı istekte zaten yüklenmiş) kullanıcıya bakar;
         // handler kullanıcıyı daha önce yüklediyse veritabanına ikinci kez gitmez.
         AppUser actor = await userManager.FindByIdAsync(actorId.ToString())
@@ -20,15 +37,9 @@ public class LeaveHistoryFactory(UserManager<AppUser> userManager)
         // Atria'da her kişinin tek rolü var
         IList<string> roles = await userManager.GetRolesAsync(actor);
 
-        return new LeaveRequestHistory
-        {
-            CompanyId = leave.CompanyId,
-            LeaveRequestId = leave.Id,
-            Action = action,
-            ActorId = actor.Id,
-            ActorName = actor.FullName,
-            ActorRole = roles.FirstOrDefault() ?? string.Empty,
-            Note = note
-        };
+        return new LeaveActor(actor.FullName, roles.FirstOrDefault() ?? string.Empty);
     }
 }
+
+// (YENİ) İşlemi yapan: ad ve rol anahtarı ("HumanResources")
+public record LeaveActor(string Name, string Role);

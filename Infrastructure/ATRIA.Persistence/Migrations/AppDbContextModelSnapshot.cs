@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212200342_mig_leave_decisions";
+    public override string LastMigrationId => "20261213114604_mig_leave_balance_history";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -702,6 +702,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("AdjustedById")
                     .HasColumnType("uuid");
 
+                b.Property<string>("AdjustedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("AdjustedByRole")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
                 b.Property<Guid>("CompanyId")
                     .HasColumnType("uuid");
 
@@ -741,6 +751,68 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId", "Year");
 
                 b.ToTable("LeaveBalanceAdjustments");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.LeaveEntitlementChange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("ChangedById")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ChangedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("ChangedByRole")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("EffectiveYear")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("NewDays")
+                    .HasColumnType("integer");
+
+                b.Property<int>("OldDays")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChangedById");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("UserId", "EffectiveYear");
+
+                b.ToTable("LeaveEntitlementChanges");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.LeaveRequest", b =>
@@ -1383,6 +1455,33 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("AdjustedBy");
+
+                b.Navigation("Company");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.LeaveEntitlementChange", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "ChangedBy")
+                    .WithMany()
+                    .HasForeignKey("ChangedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("ChangedBy");
 
                 b.Navigation("Company");
 

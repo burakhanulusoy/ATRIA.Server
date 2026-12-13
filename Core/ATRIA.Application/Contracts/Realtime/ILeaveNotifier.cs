@@ -5,4 +5,7 @@
 public interface ILeaveNotifier
 {
     Task LeaveRequestChangedAsync(IReadOnlyCollection<Guid> userIds, LeaveRequestChangedMessage message);
+
+    // (YENİ) Sadece bakiyesi değişen kişiye
+    Task LeaveBalanceChangedAsync(Guid userId, LeaveBalanceChangedMessage message);
 }

@@ -4,6 +4,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Contracts.Realtime;
 using ATRIA.Application.Features.Leaves.Helpers;
+using ATRIA.Application.Features.Leaves.Results;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
@@ -153,6 +154,61 @@ public class LeaveNotificationService(
         }
     }
 
+    // ================= BAKİYE DÜZELTMESİ (YENİ) =================
+    // balance: düzeltmeden SONRAKİ bakiye (e-postada "Güncel kalan")
+    public async Task NotifyBalanceAdjustedAsync(AppUser employee, LeaveBalanceAdjustment adjustment, LeaveBalanceResult balance)
+    {
+        try
+        {
+            string companyName = await GetCompanyNameAsync(adjustment.CompanyId);
+            string sign = adjustment.Days > 0 ? "+" : string.Empty;   // Eksi işaret sayının kendisinde zaten var
+
+            var email = new LeaveBalanceEmail(
+                ToEmail: employee.Email ?? string.Empty,
+                ToName: employee.FullName,
+                CompanyName: companyName,
+                YearText: adjustment.Year.ToString(),
+                ChangeText: sign + LeaveFormatter.FormatDays(adjustment.Days),
+                ResultText: LeaveFormatter.FormatDays(balance.Remaining),
+                ActorName: adjustment.AdjustedByName,
+                ActorRole: DisplayNames.ForRole(adjustment.AdjustedByRole),
+                Reason: adjustment.Reason);
+
+            emailQueue.Enqueue(service => service.SendLeaveBalanceAdjustedAsync(email, CancellationToken.None));
+            await leaveNotifier.LeaveBalanceChangedAsync(employee.Id, new LeaveBalanceChangedMessage(employee.Id, adjustment.Year));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Bakiye düzeltmesi bildirimi gönderilemedi. Kişi: {UserId}", employee.Id);
+        }
+    }
+
+    // ================= YILLIK HAK DEĞİŞİKLİĞİ (YENİ) =================
+    public async Task NotifyEntitlementChangedAsync(AppUser employee, LeaveEntitlementChange change)
+    {
+        try
+        {
+            string companyName = await GetCompanyNameAsync(change.CompanyId);
+
+            var email = new LeaveBalanceEmail(
+                ToEmail: employee.Email ?? string.Empty,
+                ToName: employee.FullName,
+                CompanyName: companyName,
+                YearText: $"{change.EffectiveYear} yılından itibaren",
+                ChangeText: $"{change.OldDays} → {change.NewDays} iş günü",
+                ResultText: $"{change.NewDays} iş günü",
+                ActorName: change.ChangedByName,
+                ActorRole: DisplayNames.ForRole(change.ChangedByRole),
+                Reason: change.Reason);
+
+            emailQueue.Enqueue(service => service.SendLeaveEntitlementChangedAsync(email, CancellationToken.None));
+            await leaveNotifier.LeaveBalanceChangedAsync(employee.Id, new LeaveBalanceChangedMessage(employee.Id, change.EffectiveYear));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Yıllık hak değişikliği bildirimi gönderilemedi. Kişi: {UserId}", employee.Id);
+        }
+    }
 
     // ---------- Yönetici onayladı: talep İK'ya geçti ----------
     private async Task OnManagerApprovedAsync(LeaveRequest leave, AppUser owner, LeaveRequestHistory decision, string companyName, HashSet<Guid> signalUserIds)

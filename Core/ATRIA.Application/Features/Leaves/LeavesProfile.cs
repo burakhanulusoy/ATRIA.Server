@@ -35,5 +35,15 @@ public class LeavesProfile : Profile
         // (YENİ) Geçmiş satırı → adım (rol anahtarı → Türkçe ad)
         CreateMap<LeaveRequestHistory, LeaveStepResult>()
             .ForMember(d => d.ActorRoleName, o => o.MapFrom(s => DisplayNames.ForRole(s.ActorRole)));
+
+
+
+        // (YENİ) Bakiye ayrıntısı: düzeltmeler ve hak değişiklikleri (rol anahtarı → Türkçe ad)
+        CreateMap<LeaveBalanceAdjustment, LeaveBalanceAdjustmentResult>()
+            .ForMember(d => d.AdjustedByRoleName, o => o.MapFrom(s => DisplayNames.ForRole(s.AdjustedByRole)));
+
+        CreateMap<LeaveEntitlementChange, LeaveEntitlementChangeResult>()
+            .ForMember(d => d.ChangedByRoleName, o => o.MapFrom(s => DisplayNames.ForRole(s.ChangedByRole)));
+
     }
 }

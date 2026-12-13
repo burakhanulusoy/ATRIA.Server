@@ -268,7 +268,31 @@ public static class LeaveEndpoints
         }).RequireAuthorization("ManagerOrHumanResources");
 
 
+        // =====================================================================
+        // BAKİYE DÜZELTMESİ VE AYRINTISI (YENİ)
+        // =====================================================================
 
+        // POST /api/leaves/balance-adjustments
+        // NE YAPAR: Bir çalışanın yıllık izin bakiyesine tek seferlik, gerekçeli düzeltme (+/-) yazar. Silinmez;
+        //           yanlışlık ters bir düzeltmeyle kapatılır. Bakiye eksiye düşemez. Çalışana e-posta ve canlı sinyal gider.
+        // KİM: İK (talep sahibi dışındaki; İK yoksa müdür). Kimse kendi bakiyesini düzeltemez.
+        // ANGULAR: İK > kişinin izin bakiyesi kartı > "Bakiye düzelt" penceresi (yıl, gün, gerekçe).
+        // GÖVDE: { "userId": "...", "year": 2026, "days": 12, "reason": "Eski sistemden açılış bakiyesi" }
+        leaves.MapPost("/balance-adjustments", async (AdjustLeaveBalanceCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/leaves/balance/{userId}?year=2027
+        // NE YAPAR: Bakiye (hak, devir, düzeltmeler, kullanılan, kalan) + o yılın düzeltmeleri + yıllık hak değişiklikleri.
+        // KİM: İK ve müdür (herkesinkini), çalışan (kendisininkini). Diğerleri 404.
+        // ANGULAR: İK > kişinin izin bakiyesi kartı ve "Bakiye geçmişi"; "İzinlerim" > bakiye kartının ayrıntısı.
+        leaves.MapGet("/balance/{userId:guid}", async (Guid userId, int? year, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetLeaveBalanceDetailQuery(userId, year ?? DateTime.UtcNow.Year), cancellationToken);
+            return response.ToHttpResult();
+        });
 
 
 

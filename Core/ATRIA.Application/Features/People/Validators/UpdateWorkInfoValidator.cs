@@ -1,4 +1,5 @@
-﻿using ATRIA.Application.Features.People.Commands;
+﻿using ATRIA.Application.Features.Leaves.Helpers;
+using ATRIA.Application.Features.People.Commands;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Enums;
 using FluentValidation;
@@ -55,6 +56,17 @@ public class UpdateWorkInfoValidator : AbstractValidator<UpdateWorkInfoCommand>
         RuleFor(x => x.AnnualLeaveDays)
             .InclusiveBetween(MinAnnualLeaveDays, MaxAnnualLeaveDays)
             .WithMessage($"Yıllık izin {MinAnnualLeaveDays} ile {MaxAnnualLeaveDays} iş günü arasında olmalıdır.");
+
+
+        // (YENİ) Hak değişikliğinin gerekçesi (zorunluluğu handler'da: sadece hesabı açık kişide ve hak değişince)
+        RuleFor(x => x.AnnualLeaveChangeReason)
+            .MaximumLength(500).WithMessage("Gerekçe en fazla 500 karakter olabilir.");
+
+        // (YENİ) Yeni hak bu yıldan ya da gelecek yıldan itibaren geçerli olabilir (geçmiş yıllar değişmez)
+        RuleFor(x => x.AnnualLeaveEffectiveYear)
+            .Must(year => year == LeaveRules.TodayInTurkey().Year || year == LeaveRules.TodayInTurkey().Year + 1)
+            .When(x => x.AnnualLeaveEffectiveYear.HasValue)
+            .WithMessage("Yeni yıllık hak bu yıldan ya da gelecek yıldan itibaren geçerli olabilir.");
     }
 
     private static bool BeWithinOneYear(DateOnly? startDate)

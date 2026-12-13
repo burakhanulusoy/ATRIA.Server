@@ -29,6 +29,11 @@ public interface IEmailService
     // (YENİ) Çalışana: "İzniniz kısaltıldı" ve yeni tarihler
     Task SendLeaveShortenedAsync(LeaveEmail email, CancellationToken cancellationToken = default);
 
+    // (YENİ) Çalışana: "İzin bakiyeniz güncellendi" (İK düzeltmesi)
+    Task SendLeaveBalanceAdjustedAsync(LeaveBalanceEmail email, CancellationToken cancellationToken = default);
+    // (YENİ) Çalışana: "Yıllık izin hakkınız güncellendi"
+    Task SendLeaveEntitlementChangedAsync(LeaveBalanceEmail email, CancellationToken cancellationToken = default);
+
 }
 
 // "Atria hesabınız hazır" e-postasının verileri ("Yeni şirket kur" tasarımındaki e-posta).
@@ -55,3 +60,16 @@ public record LeaveEmail(
     string? ActorName,         // Kararı veren (onay ve ret e-postalarında): "Zeynep Arslan"
     string? ActorRole,         // Kararı verenin o anki rolü, Türkçe: "Departman yöneticisi"
     string? Note);             // Onay notu ya da ret gerekçesi
+
+
+// (YENİ) Bakiye düzeltmesi ve yıllık hak değişikliği e-postalarının verileri (hepsi ekrana hazır metin).
+public record LeaveBalanceEmail(
+    string ToEmail,
+    string ToName,
+    string CompanyName,
+    string YearText,       // "2027" ya da "2027 yılından itibaren"
+    string ChangeText,     // "+3 iş günü" ya da "14 → 20 iş günü"
+    string ResultText,     // "11 iş günü" (güncel kalan) ya da "20 iş günü" (yeni yıllık hak)
+    string ActorName,      // Değişikliği yapan: "Gül Kara"
+    string ActorRole,      // Türkçe: "İnsan Kaynakları"
+    string Reason);

@@ -57,7 +57,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
         get { return Set<DeskGroup>(); }
 
     }
-
+    public DbSet<LeaveEntitlementChange> LeaveEntitlementChanges { get { return Set<LeaveEntitlementChange>(); } }   // (YENİ)
     public DbSet<LeaveRequest> LeaveRequests { get { return Set<LeaveRequest>(); } }
     public DbSet<LeaveRequestHistory> LeaveRequestHistories { get { return Set<LeaveRequestHistory>(); } }
     public DbSet<CompanyHoliday> CompanyHolidays { get { return Set<CompanyHoliday>(); } }

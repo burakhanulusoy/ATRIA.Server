@@ -29,6 +29,14 @@ public interface IAppClient
     // Angular: "İzinlerim" listesini, "İzin onayları" listesini/takvimini ve menüdeki bekleyen sayısını yeniler.
     // Mesajda kişisel ayrıntı yok; ekran güncel veriyi API'den kendisi ister (yetki kontrolü de orada yapılır).
     Task LeaveRequestChanged(LeaveRequestChangedMessage message);
+
+
+
+    // (YENİ) Kişinin izin bakiyesi değişti (İK düzeltmesi ya da yıllık hak değişikliği).
+    // Angular: "İzinlerim" ekranındaki bakiye kartını yeniden ister.
+    Task LeaveBalanceChanged(LeaveBalanceChangedMessage message);
+
+
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }
@@ -38,3 +46,11 @@ public record LayoutChangedMessage(Guid DepartmentId);
 
 // (YENİ) LeaveRequestId: değişen talep. UserId: talep sahibi. Status: yeni durum. Action: ne oldu.
 public record LeaveRequestChangedMessage(Guid LeaveRequestId, Guid UserId, LeaveStatus Status, LeaveAction Action);
+
+
+
+
+// (YENİ) UserId: bakiyesi değişen kişi. Year: değişikliğin ilgili olduğu yıl.
+public record LeaveBalanceChangedMessage(Guid UserId, int Year);
+
+

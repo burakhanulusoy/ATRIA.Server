@@ -14,4 +14,9 @@ public class LeaveBalanceAdjustment : CompanyEntity
 
     public Guid AdjustedById { get; set; }
     public AppUser AdjustedBy { get; set; } = null!;
+
+    // (YENİ) Düzeltmeyi yapanın o anki adı ve rolü (geçmiş değişmez kuralı; rol anahtarı: "HumanResources")
+    public string AdjustedByName { get; set; } = string.Empty;
+    public string AdjustedByRole { get; set; } = string.Empty;
+
 }
