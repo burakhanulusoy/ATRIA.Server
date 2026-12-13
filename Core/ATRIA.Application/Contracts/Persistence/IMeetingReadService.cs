@@ -1,0 +1,21 @@
+﻿using ATRIA.Application.Contracts.Persistence.Models;
+
+namespace ATRIA.Application.Contracts.Persistence;
+
+// Toplantıların OKUMA sorguları (kişi bilgisiyle birleştirme, sayım, görünürlük filtresi).
+// Neden repository değil? Projeksiyon ve alt sorgular EF Core işi; Application EF'i tanımaz (ILeaveReadService ile aynı sebep).
+public interface IMeetingReadService
+{
+    // Toplantının şirketi. Şirket filtresi KAPALI: LiveKit webhook'u token'sız gelir, şirketi buradan öğreniriz.
+    // Sadece imzası doğrulanmış webhook işlenirken kullanılır.
+    Task<Guid?> GetMeetingCompanyIdAsync(Guid meetingId, CancellationToken cancellationToken = default);
+
+    // Kişinin GÖREBİLDİĞİ süren toplantılar, en yeni üstte. Kural MeetingPolicy.CanSee ile aynı:
+    //   şirket geneli herkese; departman toplantısı o departmana ve müdüre; davetli/içerideki/istek gönderen her zaman;
+    //   gizli toplantı sadece davetli ve içeridekilere.
+    Task<IReadOnlyList<LiveMeetingRow>> GetVisibleLiveMeetingsAsync(
+        Guid userId, Guid? departmentId, bool isManager, CancellationToken cancellationToken = default);
+
+    // Toplantının bütün katılımcı satırları (içeridekiler, davetliler, bekleyenler, reddedilenler), ada göre
+    Task<IReadOnlyList<MeetingParticipantRow>> GetParticipantsAsync(Guid meetingId, CancellationToken cancellationToken = default);
+}

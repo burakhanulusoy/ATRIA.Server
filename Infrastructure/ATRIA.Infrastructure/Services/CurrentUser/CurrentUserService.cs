@@ -12,7 +12,8 @@ namespace ATRIA.Infrastructure.Services.CurrentUser;
 // Ayrı bir alan (_httpContextAccessor) ve constructor gövdesi yazmaya gerek kalmıyor;
 // httpContextAccessor parametresi sınıfın her yerinden doğrudan kullanılabiliyor. DI yine aynı şekilde verir.
 
-// HTTP isteği yoksa (arka plan işi) şirket, işin açtığı kapsamdan okunur: BackgroundCompanyScope.
+// Token YOKSA (arka plan işi ya da LiveKit webhook'u gibi token'sız istek) şirket, kodun açtığı kapsamdan okunur:
+// BackgroundCompanyScope. Kapsamı sadece bizim kodumuz açar (Hangfire işi, imzası doğrulanmış webhook).
 public class CurrentUserService(IHttpContextAccessor httpContextAccessor, BackgroundCompanyScope backgroundCompanyScope) : ICurrentUserService
 {
     // Giriş yapmış mı?
@@ -46,9 +47,10 @@ public class CurrentUserService(IHttpContextAccessor httpContextAccessor, Backgr
     {
         get
         {
-            // Arka plan işi: HTTP isteği yok, token yok. İş hangi şirket için çalışıyorsa o (yoksa null).
-            // Gerçek bir istekte bu dal hiç çalışmaz; şirket her zaman token'dan okunur.
-            if (httpContextAccessor.HttpContext is null)
+            // Token yok (arka plan işi ya da token'sız istek): kod hangi şirket için kapsam açtıysa o, açmadıysa null.
+            // Giriş yapmış kullanıcının isteğinde bu dal hiç çalışmaz; şirket her zaman token'dan okunur.
+            // Token'sız sıradan bir istek (örneğin giriş sayfası) kapsam açmadığı için hiçbir şirkete ulaşamaz.
+            if (!IsAuthenticated)
             {
                 return backgroundCompanyScope.CompanyId;
             }

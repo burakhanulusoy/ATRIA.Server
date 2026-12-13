@@ -35,7 +35,7 @@ builder.Services.AddAuthorizationPolicies();
 // Hata yakalayıcımız + .NET'in hata altyapısı.
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
-
+builder.Services.AddSingleton<IMeetingNotifier, MeetingNotifier>();   // Toplantı listesi, davet, bekleme odası sinyalleri
 // API tarifi (OpenAPI). Scalar endpoint listesini buradan gösterir.
 builder.Services.AddOpenApi();
 

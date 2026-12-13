@@ -6,15 +6,17 @@
     <!--
         GEÇİCİ TEST SAYFASI: Angular'a geçince SİLİNECEK (office-test.html gibi).
         Adres: http://localhost:5125/dev/meeting-test.html  (sadece geliştirmede açılır)
-        LiveKit'in tarayıcı kütüphanesi CDN'den gelir; Angular'da aynı kütüphane npm'den kullanılacak.
+        SignalR ve LiveKit kütüphaneleri CDN'den gelir; Angular'da aynı kütüphaneler npm'den kullanılacak.
     -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
     <style>
         body {
             font-family: Segoe UI, Arial, sans-serif;
             background: #10132E;
             color: #E5E7EB;
-            margin: 24px;
+            margin: 20px;
+            font-size: 13px;
         }
 
         h1 {
@@ -22,32 +24,38 @@
             margin: 0 0 4px;
         }
 
-        p {
-            color: #9CA3AF;
-            margin: 4px 0 12px;
-            font-size: 13px;
+        h2 {
+            font-size: 14px;
+            margin: 16px 0 6px;
+            color: #A5B4FC;
         }
 
-        textarea, input {
-            width: 100%;
+        p {
+            color: #9CA3AF;
+            margin: 4px 0 10px;
+        }
+
+        textarea, input, select {
             box-sizing: border-box;
             background: #181C3A;
             color: #E5E7EB;
             border: 1px solid #2E3466;
             border-radius: 6px;
-            padding: 8px;
+            padding: 7px;
             font-size: 12px;
         }
 
         textarea {
-            height: 60px;
+            width: 100%;
+            height: 54px;
         }
 
         .row {
             display: flex;
             gap: 8px;
-            margin: 10px 0;
+            margin: 8px 0;
             flex-wrap: wrap;
+            align-items: center;
         }
 
         button {
@@ -55,13 +63,21 @@
             color: white;
             border: 0;
             border-radius: 6px;
-            padding: 8px 14px;
+            padding: 7px 12px;
             cursor: pointer;
-            font-size: 13px;
+            font-size: 12px;
         }
 
             button.secondary {
                 background: #2E3466;
+            }
+
+            button.green {
+                background: #15803D;
+            }
+
+            button.red {
+                background: #B91C1C;
             }
 
             button:disabled {
@@ -69,11 +85,41 @@
                 cursor: default;
             }
 
+        .columns {
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            gap: 16px;
+        }
+
+        .card {
+            background: #181C3A;
+            border: 1px solid #2E3466;
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-bottom: 6px;
+        }
+
+            .card .title {
+                font-weight: 600;
+            }
+
+            .card .meta {
+                color: #9CA3AF;
+                font-size: 12px;
+                margin: 2px 0 6px;
+            }
+
+        .notice {
+            background: #3443C9;
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-bottom: 6px;
+        }
+
         #grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
             gap: 10px;
-            margin-top: 12px;
         }
 
         .tile {
@@ -105,22 +151,11 @@
                 font-size: 12px;
             }
 
-            .tile .quality {
-                position: absolute;
-                right: 8px;
-                top: 8px;
-                background: rgba(0,0,0,.55);
-                padding: 2px 8px;
-                border-radius: 4px;
-                font-size: 11px;
-            }
-
         #log {
-            margin-top: 12px;
             background: #0B0E24;
             border-radius: 6px;
             padding: 8px;
-            height: 160px;
+            height: 150px;
             overflow: auto;
             font-family: Consolas, monospace;
             font-size: 12px;
@@ -128,194 +163,367 @@
     </style>
 </head>
 <body>
-    <h1>Toplantı testi (LiveKit)</h1>
+    <h1>Toplantı testi</h1>
     <p>
-        Postman'deki giriş yanıtından <b>accessToken</b> değerini yapıştır, bir oda adı yaz ve bağlan.
-        Gizli pencerede başka bir kişinin token'ıyla aynı odaya girince birbirinizi görürsünüz.
+        Postman'deki giriş yanıtından <b>accessToken</b>'ı yapıştır ve <b>Bağlan</b>'a bas. Her pencerede farklı bir kişi (biri gizli pencere).
         Aynı bilgisayarda yankı olmaması için birinde mikrofonu kapat ya da kulaklık kullan.
     </p>
 
     <textarea id="token" placeholder="accessToken"></textarea>
     <div class="row">
-        <input id="room" value="deneme" style="max-width: 200px" />
-        <button id="connect">Bağlan</button>
-        <button id="leave" class="secondary" disabled>Ayrıl</button>
-        <button id="mic" class="secondary" disabled>Mikrofon</button>
-        <button id="camera" class="secondary" disabled>Kamera</button>
-        <button id="screen" class="secondary" disabled>Ekranı paylaş</button>
-        <button id="audio" class="secondary" style="display: none">Sesi aç</button>
+        <button id="connect">Bağlan (canlı bildirimler)</button>
+        <span id="me"></span>
     </div>
 
-    <div id="grid"></div>
+    <div class="columns">
+        <div>
+            <h2>Toplantı başlat</h2>
+            <div class="row">
+                <input id="title" placeholder="Başlık (boş: otomatik)" style="width: 100%" />
+            </div>
+            <div class="row">
+                <select id="type">
+                    <option value="Department">Departman</option>
+                    <option value="Company">Şirket geneli</option>
+                    <option value="Secret">Gizli</option>
+                </select>
+                <input id="invitees" placeholder="Davetli Id'leri (virgülle)" style="flex: 1" />
+            </div>
+            <div class="row"><button id="start">Başlat</button></div>
+
+            <h2>Bildirimler</h2>
+            <div id="notices"></div>
+
+            <h2>Süren toplantılar <button class="secondary" id="refresh">Yenile</button></h2>
+            <div id="meetings"></div>
+        </div>
+
+        <div>
+            <h2>İçinde olduğun toplantı <span id="current-title"></span></h2>
+            <div class="row">
+                <button id="leave" class="secondary" disabled>Ayrıl</button>
+                <button id="mic" class="secondary" disabled>Mikrofon</button>
+                <button id="camera" class="secondary" disabled>Kamera</button>
+                <button id="screen" class="secondary" disabled>Ekranı paylaş</button>
+                <button id="audio" class="secondary" style="display: none">Sesi aç</button>
+            </div>
+            <div class="row">
+                <input id="invite-ids" placeholder="Davet edilecek Id'ler (virgülle)" style="flex: 1" />
+                <button id="invite" class="secondary" disabled>Davet et</button>
+            </div>
+            <div id="people"></div>
+            <div id="grid"></div>
+        </div>
+    </div>
+
+    <h2>Kayıt</h2>
     <div id="log"></div>
 
     <script>
-        const { Room, RoomEvent, Track, VideoPresets } = LivekitClient;
-        let room = null;
+                const { Room, RoomEvent, Track, VideoPresets } = LivekitClient;
+                let token = '';
+                let room = null;
+                let currentMeetingId = null;
 
-        function log(text) {
-            const line = document.createElement('div');
-            line.textContent = new Date().toLocaleTimeString('tr-TR') + '  ' + text;
-            const box = document.getElementById('log');
-            box.prepend(line);
-        }
-
-        // ---------- KALİTE AYARLARI (Angular'da da aynısı kullanılacak) ----------
-        // adaptiveStream: kutu küçükse düşük çözünürlük ister (25 kişide bilgisayar ve ağ rahat eder)
-        // dynacast: kimse izlemiyorsa o kaliteyi göndermeyi durdurur (yükleme bant genişliği boşa gitmez)
-        // simulcast: kamera aynı anda birkaç kalitede yayın yapar; zayıf ağdaki kişi düşük kaliteyi alır, diğerleri bozulmaz
-        // red + dtx: ses paketi kaybolursa yedekten tamamlanır; sessizken boşuna veri gönderilmez
-        function createRoom() {
-            return new Room({
-                adaptiveStream: true,
-                dynacast: true,
-                videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
-                audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-                publishDefaults: {
-                    simulcast: true,
-                    videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
-                    red: true,
-                    dtx: true
+                // ---------- yardımcılar ----------
+                function log(text) {
+                    const line = document.createElement('div');
+                    line.textContent = new Date().toLocaleTimeString('tr-TR') + '  ' + text;
+                    document.getElementById('log').prepend(line);
                 }
-            });
-        }
 
-        // Her katılımcı için bir kutu (kimlik = kullanıcı Id'si, ad = token'daki ad). Ekran paylaşımı ayrı kutuda.
-        function getTile(participant, isScreen) {
-            const id = 'tile-' + participant.identity + (isScreen ? '-screen' : '');
-            let tile = document.getElementById(id);
-            if (!tile) {
-                tile = document.createElement('div');
-                tile.id = id;
-                tile.className = 'tile';
-                tile.innerHTML = '<div class="name"></div><div class="quality"></div>';
-                document.getElementById('grid').appendChild(tile);
-            }
-            tile.querySelector('.name').textContent = participant.name
-                + (participant === room.localParticipant ? ' (sen)' : '')
-                + (isScreen ? ' · ekran' : '');
-            return tile;
-        }
-
-        function attachVideo(track, participant) {
-            const isScreen = track.source === Track.Source.ScreenShare;
-            const tile = getTile(participant, isScreen);
-            tile.querySelectorAll('video').forEach(v => v.remove());
-            const element = track.attach();
-            tile.prepend(element);
-        }
-
-        function removeTile(participant) {
-            document.querySelectorAll('[id^="tile-' + participant.identity + '"]').forEach(tile => tile.remove());
-        }
-
-        function setButtons(connected) {
-            document.getElementById('connect').disabled = connected;
-            for (const id of ['leave', 'mic', 'camera', 'screen']) {
-                document.getElementById(id).disabled = !connected;
-            }
-        }
-
-        document.getElementById('connect').onclick = async () => {
-            const token = document.getElementById('token').value.trim();
-            const roomInput = document.getElementById('room').value.trim();
-
-            // 1) Bizim API'den bilet al (JWT'mizle). API odayı LiveKit'te açar ve sadece o odaya giriş bileti verir.
-            const response = await fetch('/api/meetings/dev/token?room=' + encodeURIComponent(roomInput), {
-                headers: { 'Authorization': 'Bearer ' + token }
-            });
-            if (!response.ok) {
-                log('Bilet alınamadı: ' + response.status + ' ' + await response.text());
-                return;
-            }
-            const join = await response.json();
-            log('Bilet alındı: oda ' + join.roomName);
-
-            // 2) LiveKit'e bağlan
-            room = createRoom();
-
-            room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
-                if (track.kind === Track.Kind.Video) {
-                    attachVideo(track, participant);
-                } else {
-                    track.attach();   // Ses: görünmez <audio> elemanı
+                async function api(method, url, body) {
+                    const response = await fetch(url, {
+                        method,
+                        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+                        body: body ? JSON.stringify(body) : undefined
+                    });
+                    const text = await response.text();
+                    const json = text ? JSON.parse(text) : null;
+                    if (!response.ok) {
+                        const message = json && json.errors ? json.errors.map(e => e.errorMessage || e).join(' ') : text;
+                        log('HATA ' + response.status + ' ' + url + ': ' + message);
+                        return null;
+                    }
+                    return json ? json.data : null;
                 }
-            });
-            room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
-                track.detach().forEach(element => element.remove());
-                if (track.source === Track.Source.ScreenShare) {
-                    const screenTile = document.getElementById('tile-' + participant.identity + '-screen');
-                    if (screenTile) { screenTile.remove(); }
+
+                function ids(text) {
+                    return text.split(',').map(s => s.trim()).filter(s => s.length > 0);
                 }
-            });
-            room.on(RoomEvent.LocalTrackUnpublished, (publication) => {
-                if (publication.source === Track.Source.ScreenShare) {
-                    const screenTile = document.getElementById('tile-' + room.localParticipant.identity + '-screen');
-                    if (screenTile) { screenTile.remove(); }
+
+                function notice(html, buttons) {
+                    const box = document.createElement('div');
+                    box.className = 'notice';
+                    box.innerHTML = html + '<div class="row"></div>';
+                    for (const b of buttons) {
+                        const button = document.createElement('button');
+                        button.textContent = b.text;
+                        button.className = b.className || '';
+                        button.onclick = async () => { box.remove(); await b.action(); };
+                        box.querySelector('.row').appendChild(button);
+                    }
+                    document.getElementById('notices').prepend(box);
                 }
-            });
-            room.on(RoomEvent.ParticipantConnected, (participant) => {
-                getTile(participant);
-                log(participant.name + ' katıldı');
-            });
-            room.on(RoomEvent.ParticipantDisconnected, (participant) => {
-                removeTile(participant);
-                log(participant.name + ' ayrıldı');
-            });
-            room.on(RoomEvent.LocalTrackPublished, (publication) => {
-                if (publication.track && publication.track.kind === Track.Kind.Video) {
-                    attachVideo(publication.track, room.localParticipant);
+
+                // ---------- süren toplantılar ----------
+                async function loadMeetings() {
+                    const list = await api('GET', '/api/meetings/live');
+                    const box = document.getElementById('meetings');
+                    box.innerHTML = '';
+                    if (!list || list.length === 0) {
+                        box.innerHTML = '<p>Görebildiğin süren toplantı yok.</p>';
+                        return;
+                    }
+                    for (const m of list) {
+                        const card = document.createElement('div');
+                        card.className = 'card';
+                        card.innerHTML = '<div class="title"></div><div class="meta"></div><div class="row"></div>';
+                        card.querySelector('.title').textContent = m.title;
+                        card.querySelector('.meta').textContent = m.type + (m.departmentName ? ' · ' + m.departmentName : '')
+                            + ' · Yönetici: ' + m.ownerName + ' · ' + m.connectedCount + '/' + m.capacity + ' kişi'
+                            + (m.myStatus ? ' · Durumun: ' + m.myStatus : '');
+                        const actions = card.querySelector('.row');
+                        if (m.canJoinDirectly) {
+                            const join = document.createElement('button');
+                            join.textContent = 'Katıl';
+                            join.onclick = () => joinMeeting(m.id);
+                            actions.appendChild(join);
+                        }
+                        if (m.canRequest) {
+                            const request = document.createElement('button');
+                            request.textContent = 'Katılma isteği gönder';
+                            request.className = 'secondary';
+                            request.onclick = () => joinMeeting(m.id);
+                            actions.appendChild(request);
+                        }
+                        if (m.myStatus === 'Requested') {
+                            actions.innerHTML = '<span>Bekleme odasındasın...</span>';
+                        }
+                        box.appendChild(card);
+                    }
                 }
-            });
-            room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
-                document.querySelectorAll('.tile').forEach(tile => tile.classList.remove('speaking'));
-                speakers.forEach(speaker => getTile(speaker).classList.add('speaking'));
-            });
-            room.on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
-                getTile(participant).querySelector('.quality').textContent = 'Bağlantı: ' + quality;
-            });
-            room.on(RoomEvent.Reconnecting, () => log('Bağlantı koptu, yeniden bağlanılıyor...'));
-            room.on(RoomEvent.Reconnected, () => log('Yeniden bağlandı'));
-            room.on(RoomEvent.Disconnected, () => {
-                log('Bağlantı kapandı');
-                document.getElementById('grid').innerHTML = '';
-                setButtons(false);
-            });
-            // Tarayıcılar kullanıcı tıklamadan sesi çalmayabilir: o zaman "Sesi aç" düğmesi görünür
-            room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
-                document.getElementById('audio').style.display = room.canPlaybackAudio ? 'none' : 'inline-block';
-            });
 
-            await room.connect(join.serverUrl, join.token);
-            log('LiveKit\'e bağlandı. Odada ' + (room.remoteParticipants.size + 1) + ' kişi var.');
-            getTile(room.localParticipant);
-            room.remoteParticipants.forEach(participant => getTile(participant));
+                // ---------- toplantı sayfası (katılımcılar, davetliler, bekleme odası) ----------
+                async function loadPeople() {
+                    const box = document.getElementById('people');
+                    box.innerHTML = '';
+                    if (!currentMeetingId) { return; }
+                    const m = await api('GET', '/api/meetings/' + currentMeetingId);
+                    if (!m) { return; }
+                    document.getElementById('current-title').textContent = '· ' + m.title + (m.isOwner ? ' (yöneticisin)' : '');
+                    document.getElementById('invite').disabled = !m.canInvite;
 
-            await room.localParticipant.enableCameraAndMicrophone();
-            setButtons(true);
-        };
+                    const section = (title, people, withButtons) => {
+                        const card = document.createElement('div');
+                        card.className = 'card';
+                        card.innerHTML = '<div class="title">' + title + ' (' + people.length + ')</div>';
+                        for (const p of people) {
+                            const line = document.createElement('div');
+                            line.className = 'row';
+                            line.innerHTML = '<span></span>';
+                            line.querySelector('span').textContent = p.fullName + (p.isConnected ? ' · bağlı' : '');
+                            if (withButtons) {
+                                const admit = document.createElement('button');
+                                admit.textContent = 'Kabul et';
+                                admit.className = 'green';
+                                admit.onclick = async () => { await api('POST', '/api/meetings/' + currentMeetingId + '/requests/' + p.userId + '/admit'); loadPeople(); };
+                                const reject = document.createElement('button');
+                                reject.textContent = 'Reddet';
+                                reject.className = 'red';
+                                reject.onclick = async () => { await api('POST', '/api/meetings/' + currentMeetingId + '/requests/' + p.userId + '/reject'); loadPeople(); };
+                                line.append(admit, reject);
+                            }
+                            card.appendChild(line);
+                        }
+                        box.appendChild(card);
+                    };
 
-        document.getElementById('leave').onclick = async () => { await room.disconnect(); };
+                    section('Katılımcılar', m.participants, false);
+                    section('Davetliler', m.invited, false);
+                    if (m.canAdmit) {
+                        section('Bekleme odası', m.requests, true);
+                    }
+                }
 
-        document.getElementById('mic').onclick = async () => {
-            const enabled = room.localParticipant.isMicrophoneEnabled;
-            await room.localParticipant.setMicrophoneEnabled(!enabled);
-            log('Mikrofon ' + (enabled ? 'kapandı' : 'açıldı'));
-        };
+                // ---------- katılma: API bileti verirse LiveKit'e bağlan ----------
+                async function joinMeeting(meetingId) {
+                    const result = await api('POST', '/api/meetings/' + meetingId + '/join');
+                    if (!result) { return; }
+                    if (result.isWaiting) {
+                        log('Bekleme odasındasın; yönetici kabul edince otomatik katılacaksın.');
+                        loadMeetings();
+                        return;
+                    }
+                    await connectToRoom(meetingId, result.serverUrl, result.token);
+                }
 
-        document.getElementById('camera').onclick = async () => {
-            const enabled = room.localParticipant.isCameraEnabled;
-            await room.localParticipant.setCameraEnabled(!enabled);
-            log('Kamera ' + (enabled ? 'kapandı' : 'açıldı'));
-        };
+                async function connectToRoom(meetingId, serverUrl, livekitToken) {
+                    if (room) { await room.disconnect(); }
+                    currentMeetingId = meetingId;
 
-        document.getElementById('screen').onclick = async () => {
-            const enabled = room.localParticipant.isScreenShareEnabled;
-            await room.localParticipant.setScreenShareEnabled(!enabled);
-            log('Ekran paylaşımı ' + (enabled ? 'bitti' : 'başladı'));
-        };
+                    // KALİTE AYARLARI (Angular'da da aynısı): adaptive stream, dynacast, simulcast, ses için RED + DTX
+                    room = new Room({
+                        adaptiveStream: true,
+                        dynacast: true,
+                        videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
+                        audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                        publishDefaults: { simulcast: true, videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360], red: true, dtx: true }
+                    });
 
-        document.getElementById('audio').onclick = async () => { await room.startAudio(); };
+                    room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+                        if (track.kind === Track.Kind.Video) { attachVideo(track, participant); } else { track.attach(); }
+                    });
+                    room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+                        track.detach().forEach(e => e.remove());
+                        if (track.source === Track.Source.ScreenShare) { removeTile(participant.identity + '-screen'); }
+                    });
+                    room.on(RoomEvent.LocalTrackPublished, (publication) => {
+                        if (publication.track && publication.track.kind === Track.Kind.Video) { attachVideo(publication.track, room.localParticipant); }
+                    });
+                    room.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+                        if (publication.source === Track.Source.ScreenShare) { removeTile(room.localParticipant.identity + '-screen'); }
+                    });
+                    room.on(RoomEvent.ParticipantConnected, p => { getTile(p, false); log(p.name + ' odaya girdi'); loadPeople(); });
+                    room.on(RoomEvent.ParticipantDisconnected, p => { removeTile(p.identity); removeTile(p.identity + '-screen'); log(p.name + ' ayrıldı'); loadPeople(); });
+                    room.on(RoomEvent.ActiveSpeakersChanged, speakers => {
+                        document.querySelectorAll('.tile').forEach(t => t.classList.remove('speaking'));
+                        speakers.forEach(s => getTile(s, false).classList.add('speaking'));
+                    });
+                    room.on(RoomEvent.Reconnecting, () => log('Bağlantı koptu, yeniden bağlanılıyor...'));
+                    room.on(RoomEvent.Reconnected, () => log('Yeniden bağlandı'));
+                    room.on(RoomEvent.Disconnected, () => {
+                        log('Odadan çıkıldı');
+                        document.getElementById('grid').innerHTML = '';
+                        document.getElementById('people').innerHTML = '';
+                        document.getElementById('current-title').textContent = '';
+                        currentMeetingId = null;
+                        setRoomButtons(false);
+                        loadMeetings();
+                    });
+                    room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+                        document.getElementById('audio').style.display = room.canPlaybackAudio ? 'none' : 'inline-block';
+                    });
+
+                    await room.connect(serverUrl, livekitToken);
+                    log('Odaya bağlandın. Odada ' + (room.remoteParticipants.size + 1) + ' kişi var.');
+                    getTile(room.localParticipant, false);
+                    room.remoteParticipants.forEach(p => getTile(p, false));
+                    await room.localParticipant.enableCameraAndMicrophone();
+                    setRoomButtons(true);
+                    loadPeople();
+                    loadMeetings();
+                }
+
+                // ---------- video kutuları ----------
+                function getTile(participant, isScreen) {
+                    const key = participant.identity + (isScreen ? '-screen' : '');
+                    let tile = document.getElementById('tile-' + key);
+                    if (!tile) {
+                        tile = document.createElement('div');
+                        tile.id = 'tile-' + key;
+                        tile.className = 'tile';
+                        tile.innerHTML = '<div class="name"></div>';
+                        document.getElementById('grid').appendChild(tile);
+                    }
+                    tile.querySelector('.name').textContent = participant.name
+                        + (participant === room.localParticipant ? ' (sen)' : '') + (isScreen ? ' · ekran' : '');
+                    return tile;
+                }
+
+                function attachVideo(track, participant) {
+                    const tile = getTile(participant, track.source === Track.Source.ScreenShare);
+                    tile.querySelectorAll('video').forEach(v => v.remove());
+                    tile.prepend(track.attach());
+                }
+
+                function removeTile(key) {
+                    const tile = document.getElementById('tile-' + key);
+                    if (tile) { tile.remove(); }
+                }
+
+                function setRoomButtons(inRoom) {
+                    for (const id of ['leave', 'mic', 'camera', 'screen']) { document.getElementById(id).disabled = !inRoom; }
+                    if (!inRoom) { document.getElementById('invite').disabled = true; }
+                }
+
+                // ---------- düğmeler ----------
+                document.getElementById('connect').onclick = async () => {
+                    token = document.getElementById('token').value.trim();
+
+                    // SignalR: davet, bekleme odası ve liste değişikliği bildirimleri
+                    const connection = new signalR.HubConnectionBuilder()
+                        .withUrl('/hubs/app', { accessTokenFactory: () => token })
+                        .withAutomaticReconnect()
+                        .build();
+
+                    connection.on('MeetingsChanged', () => { loadMeetings(); if (currentMeetingId) { loadPeople(); } });
+
+                    connection.on('MeetingInvitation', m => {
+                        log('Davet: ' + m.invitedByName + ' -> ' + m.title);
+                        notice('<b>' + m.invitedByName + '</b> seni <b>' + m.title + '</b> toplantısına davet ediyor', [
+                            { text: 'Katıl', className: 'green', action: () => joinMeeting(m.meetingId) },
+                            { text: 'Reddet', className: 'red', action: async () => { await api('POST', '/api/meetings/' + m.meetingId + '/decline'); loadMeetings(); } }
+                        ]);
+                        loadMeetings();
+                    });
+
+                    connection.on('MeetingJoinRequested', m => {
+                        log('Katılma isteği: ' + m.fullName);
+                        notice('<b>' + m.fullName + '</b> katılmak istiyor', [
+                            { text: 'Kabul et', className: 'green', action: async () => { await api('POST', '/api/meetings/' + m.meetingId + '/requests/' + m.userId + '/admit'); loadPeople(); } },
+                            { text: 'Reddet', className: 'red', action: async () => { await api('POST', '/api/meetings/' + m.meetingId + '/requests/' + m.userId + '/reject'); loadPeople(); } }
+                        ]);
+                        loadPeople();
+                    });
+
+                    connection.on('MeetingJoinRequestDecided', async m => {
+                        const myId = connection.myId;
+                        // Karar bana aitse: kabul edildiysem otomatik katıl
+                        if (m.userId === myId) {
+                            log(m.admitted ? 'İsteğin kabul edildi, odaya giriliyor...' : 'İsteğin reddedildi.');
+                            if (m.admitted) { await joinMeeting(m.meetingId); } else { loadMeetings(); }
+                        } else {
+                            loadPeople();
+                        }
+                    });
+
+                    connection.on('MeetingInvitationDeclined', m => {
+                        log(m.fullName + ' davetini reddetti');
+                        loadPeople();
+                    });
+
+                    await connection.start();
+
+                    // Kendi Id'm: token'ın içinde (nameidentifier). Sadece bu test sayfasında, kararın bana ait olduğunu anlamak için.
+                    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+                    connection.myId = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'];
+                    document.getElementById('me').textContent = 'Bağlandın · Id: ' + connection.myId;
+                    log('Canlı bildirimlere bağlandın');
+                    loadMeetings();
+                };
+
+                document.getElementById('refresh').onclick = () => loadMeetings();
+
+                document.getElementById('start').onclick = async () => {
+                    const result = await api('POST', '/api/meetings', {
+                        title: document.getElementById('title').value.trim() || null,
+                        type: document.getElementById('type').value,
+                        inviteeIds: ids(document.getElementById('invitees').value)
+                    });
+                    if (result) { await connectToRoom(result.meetingId, result.serverUrl, result.token); }
+                };
+
+                document.getElementById('invite').onclick = async () => {
+                    const count = await api('POST', '/api/meetings/' + currentMeetingId + '/invite', { userIds: ids(document.getElementById('invite-ids').value) });
+                    if (count !== null) { log(count + ' kişi davet edildi'); loadPeople(); }
+                };
+
+                document.getElementById('leave').onclick = async () => { await room.disconnect(); };
+                document.getElementById('mic').onclick = async () => { await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled); };
+                document.getElementById('camera').onclick = async () => { await room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled); };
+                document.getElementById('screen').onclick = async () => { await room.localParticipant.setScreenShareEnabled(!room.localParticipant.isScreenShareEnabled); };
+                document.getElementById('audio').onclick = async () => { await room.startAudio(); };
     </script>
 </body>
 </html>

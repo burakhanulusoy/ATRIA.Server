@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Behaviors;
 using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.Leaves.Services;
+using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Office.Services;
@@ -64,6 +65,8 @@ public static class ServiceRegistration
 
 
 
+        // Toplantı bildirimlerinde "kime gidecek?" kararı (gizli toplantı sadece davetlilere)
+        services.AddScoped<MeetingNotificationService>();
         // Ekrandaki durumun hesabı ve yayını (İzinli dahil). Hub, Uzakta görevi, izin işlemleri ve gece işi kullanır.
         services.AddScoped<PresenceService>();
 

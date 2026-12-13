@@ -37,6 +37,23 @@ public interface IAppClient
     Task LeaveBalanceChanged(LeaveBalanceChangedMessage message);
 
 
+    // ---------- TOPLANTILAR ----------
+    // Süren toplantılar değişti (başladı, bitti, biri girdi/çıktı). Angular listeyi API'den yeniden ister
+    // (kim neyi görür kuralı API'de; mesajda ayrıntı yok, gizli toplantının bilgisi sadece davetlilere gider).
+    Task MeetingsChanged(MeetingsChangedMessage message);
+
+    // Davet edildin: "Zeynep sizi 'Sprint Planlama'ya davet ediyor" penceresi (Katıl / Reddet)
+    Task MeetingInvitation(MeetingInvitationMessage message);
+
+    // (Yöneticiye ve kabul edebilenlere) "Ahmet katılmak istiyor": bekleme odası listesi ve bildirim
+    Task MeetingJoinRequested(MeetingJoinRequestedMessage message);
+
+    // İstek kabul ya da reddedildi. İstek sahibi kabulde tekrar "katıl" der ve biletini alır;
+    // kabul edebilen diğer kişiler bekleme odası listesini günceller.
+    Task MeetingJoinRequestDecided(MeetingJoinRequestDecidedMessage message);
+
+    // (Yöneticiye) davetli kişi daveti reddetti
+    Task MeetingInvitationDeclined(MeetingInvitationDeclinedMessage message);
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }
@@ -54,3 +71,10 @@ public record LeaveRequestChangedMessage(Guid LeaveRequestId, Guid UserId, Leave
 public record LeaveBalanceChangedMessage(Guid UserId, int Year);
 
 
+
+// ---------- TOPLANTILAR ----------
+public record MeetingsChangedMessage(Guid MeetingId);
+public record MeetingInvitationMessage(Guid MeetingId, string Title, string InvitedByName);
+public record MeetingJoinRequestedMessage(Guid MeetingId, Guid UserId, string FullName);
+public record MeetingJoinRequestDecidedMessage(Guid MeetingId, Guid UserId, bool Admitted);
+public record MeetingInvitationDeclinedMessage(Guid MeetingId, Guid UserId, string FullName);
