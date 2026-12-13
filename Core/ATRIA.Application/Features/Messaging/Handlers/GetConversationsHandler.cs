@@ -6,6 +6,7 @@ using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.Messaging.Queries;
 using ATRIA.Application.Features.Messaging.Results;
 using ATRIA.Application.Features.Office.Helpers;
+using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using AutoMapper;
@@ -21,6 +22,7 @@ public class GetConversationsHandler(
     IMessagingReadService messagingReadService,
     IUserReadService userReadService,
     IPresenceStore presenceStore,
+    PresenceService presenceService,
     IMessageEncryptor messageEncryptor,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser,
@@ -91,13 +93,14 @@ public class GetConversationsHandler(
 
         IReadOnlyList<UserCardRow> cards = await userReadService.GetUserCardsAsync(viewer.CompanyId, partnerIdByConversation.Values.ToList(), cancellationToken);
         IReadOnlyDictionary<Guid, bool> online = await presenceStore.GetOnlineUsersAsync(viewer.CompanyId);
+        IReadOnlySet<Guid> onLeave = await presenceService.GetUsersOnLeaveTodayAsync(viewer.CompanyId, partnerIdByConversation.Values.ToList(), cancellationToken);
 
         var partnerById = new Dictionary<Guid, DirectPartnerResult>();
         foreach (UserCardRow card in cards)
         {
             DirectPartnerResult partner = mapper.Map<DirectPartnerResult>(card);
             bool isOnline = online.TryGetValue(card.Id, out bool isAway);
-            partner.Status = PresenceRules.GetEffectiveStatus(isOnline, isAway, card.ChosenStatus);
+            partner.Status = PresenceRules.GetEffectiveStatus(onLeave.Contains(card.Id), isOnline, isAway, card.ChosenStatus);
             partnerById[card.Id] = partner;
         }
 

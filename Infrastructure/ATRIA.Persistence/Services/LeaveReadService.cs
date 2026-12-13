@@ -119,4 +119,27 @@ public class LeaveReadService(AppDbContext context) : ILeaveReadService
             l.DocumentStorageKey != null,
             l.CreatedAt));
     }
+
+    public async Task<IReadOnlySet<Guid>> GetUsersOnLeaveAsync(
+    Guid companyId, DateOnly date, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default)
+    {
+        // Şirket filtresi kapatılır, şirket ELLE verilir (soft delete filtresi çalışmaya devam eder)
+        IQueryable<LeaveRequest> query = context.LeaveRequests
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(l => l.CompanyId == companyId
+                        && l.Status == LeaveStatus.Approved
+                        && l.HalfDay == null
+                        && l.StartDate <= date
+                        && l.EndDate >= date);
+
+        if (userIds is not null)
+        {
+            query = query.Where(l => userIds.Contains(l.UserId));
+        }
+
+        // Sadece Id'ler gelir; HashSet: "bu kişi izinli mi?" sorusu tek adımda cevaplanır
+        List<Guid> ids = await query.Select(l => l.UserId).Distinct().ToListAsync(cancellationToken);
+        return ids.ToHashSet();
+    }
+
 }

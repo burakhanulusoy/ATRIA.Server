@@ -176,6 +176,13 @@ public static class ServiceRegistration
         // Handler'ların kullandığı kuyruk. Scoped: IBackgroundJobClient'ı kullanır, durum tutmaz.
         services.AddScoped<IEmailQueue, HangfireEmailQueue>();
 
+
+        // Arka plan işlerinin şirket kapsamı. Aynı kapsamda TEK nesne: işin Enter(...) ile yazdığını
+        // CurrentUserService okur. Bu yüzden ikinci kayıt yeni nesne üretmez, ilkini verir.
+        services.AddScoped<BackgroundCompanyScope>();
+        services.AddScoped<IBackgroundCompanyScope>(provider => provider.GetRequiredService<BackgroundCompanyScope>());
+
+
         return services;
     }
 }

@@ -11,7 +11,9 @@ namespace ATRIA.Infrastructure.Services.CurrentUser;
 // Primary constructor: "(IHttpContextAccessor httpContextAccessor)" sınıf adının yanında yazılıyor.
 // Ayrı bir alan (_httpContextAccessor) ve constructor gövdesi yazmaya gerek kalmıyor;
 // httpContextAccessor parametresi sınıfın her yerinden doğrudan kullanılabiliyor. DI yine aynı şekilde verir.
-public class CurrentUserService(IHttpContextAccessor httpContextAccessor) : ICurrentUserService
+
+// HTTP isteği yoksa (arka plan işi) şirket, işin açtığı kapsamdan okunur: BackgroundCompanyScope.
+public class CurrentUserService(IHttpContextAccessor httpContextAccessor, BackgroundCompanyScope backgroundCompanyScope) : ICurrentUserService
 {
     // Giriş yapmış mı?
     public bool IsAuthenticated
@@ -44,6 +46,13 @@ public class CurrentUserService(IHttpContextAccessor httpContextAccessor) : ICur
     {
         get
         {
+            // Arka plan işi: HTTP isteği yok, token yok. İş hangi şirket için çalışıyorsa o (yoksa null).
+            // Gerçek bir istekte bu dal hiç çalışmaz; şirket her zaman token'dan okunur.
+            if (httpContextAccessor.HttpContext is null)
+            {
+                return backgroundCompanyScope.CompanyId;
+            }
+
             return GetGuidClaim(ClaimNames.CompanyId);
         }
     }

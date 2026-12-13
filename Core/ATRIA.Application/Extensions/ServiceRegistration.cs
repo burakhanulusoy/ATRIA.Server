@@ -1,6 +1,9 @@
 ﻿using ATRIA.Application.Behaviors;
+using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
+using ATRIA.Application.Features.Office.Jobs;
+using ATRIA.Application.Features.Office.Services;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,6 +61,15 @@ public static class ServiceRegistration
 
 
         services.AddScoped<LeaveEntitlementService>();    // (YENİ) Yıllık hak değişikliği (gerekçe, kayıt)
+
+
+
+        // Ekrandaki durumun hesabı ve yayını (İzinli dahil). Hub, Uzakta görevi, izin işlemleri ve gece işi kullanır.
+        services.AddScoped<PresenceService>();
+
+        // Hangfire'ın zamanlanmış işleri. Hangfire her çalıştırmada yeni bir kapsam açıp işi buradan alır.
+        services.AddScoped<LeavePresenceJob>();   // Her gece 00:00: İzinli durumu değişenleri yayınla
+        services.AddScoped<PublicHolidayJob>();   // Her yıl 1 Aralık: ertesi yılın sabit tatilleri
 
         return services;
     }

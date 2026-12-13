@@ -5,6 +5,7 @@ using ATRIA.Application.Features.Leaves.Commands;
 using ATRIA.Application.Features.Leaves.Helpers;
 using ATRIA.Application.Features.Leaves.Results;
 using ATRIA.Application.Features.Leaves.Services;
+using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using AutoMapper;
@@ -20,6 +21,7 @@ public class ShortenLeaveRequestHandler(
     IRepository<LeaveRequest> leaveRepository,
     IRepository<LeaveRequestHistory> historyRepository,
     IRepository<CompanyHoliday> holidayRepository,
+    PresenceService presenceService,
     LeaveApproverResolver approverResolver,
     LeaveHistoryFactory historyFactory,
     LeaveNotificationService notifications,
@@ -75,6 +77,8 @@ public class ShortenLeaveRequestHandler(
 
         LeaveRequestHistory shortening = await historyFactory.CreateAsync(leave, LeaveAction.Shortened, userId, note);
 
+        DateOnly previousEndDate = leave.EndDate;   // Durum yayını için: izin bugünü kapsıyor muydu?
+
         leave.EndDate = request.NewEndDate;
         leave.Days = newDays;
         historyRepository.Add(shortening);
@@ -83,6 +87,10 @@ public class ShortenLeaveRequestHandler(
 
         // ---------- 4) BİLDİRİM ----------
         await notifications.NotifyShortenedAsync(leave, owner, shortening);
+
+
+        // Bugün izinliydi ve izin artık bugünden önce bitiyorsa kişi ofiste hemen İzinli'den çıksın
+        await presenceService.BroadcastLeaveOwnerAsync(leave, previousEndDate, cancellationToken);
 
         return BaseResult<LeaveRequestResult>.Success(mapper.Map<LeaveRequestResult>(leave));
     }

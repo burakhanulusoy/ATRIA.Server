@@ -7,6 +7,7 @@ using ATRIA.Application.Features.Leaves.Commands;
 using ATRIA.Application.Features.Leaves.Helpers;
 using ATRIA.Application.Features.Leaves.Results;
 using ATRIA.Application.Features.Leaves.Services;
+using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -27,6 +28,7 @@ public class DecideLeaveRequestHandler(
     IRepository<LeaveRequest> leaveRepository,
     IRepository<LeaveRequestHistory> historyRepository,
     LeaveApproverResolver approverResolver,
+    PresenceService presenceService,
     LeaveHistoryFactory historyFactory,
     LeaveNotificationService notifications,
     IUnitOfWork unitOfWork,
@@ -90,6 +92,13 @@ public class DecideLeaveRequestHandler(
 
         // ---------- 4) BİLDİRİM ----------
         await notifications.NotifyDecisionAsync(leave, owner, decision);
+
+
+        // İzin kesinleşti ve bugünü kapsıyorsa (örneğin geçmişe dönük hastalık izni) kişi ofiste hemen İzinli görünsün
+        if (leave.Status == LeaveStatus.Approved)
+        {
+            await presenceService.BroadcastLeaveOwnerAsync(leave, null, cancellationToken);
+        }
 
         return BaseResult<LeaveRequestResult>.Success(mapper.Map<LeaveRequestResult>(leave));
     }

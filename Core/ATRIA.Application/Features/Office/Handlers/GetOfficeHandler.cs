@@ -4,6 +4,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Office.Helpers;
 using ATRIA.Application.Features.Office.Queries;
 using ATRIA.Application.Features.Office.Results;
+using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -15,6 +16,7 @@ namespace ATRIA.Application.Features.Office.Handlers;
 public class GetOfficeHandler(
     IRepository<Department> departmentRepository,
     IPresenceStore presenceStore,
+    PresenceService presenceService,
     ICurrentUserService currentUser,
     IMapper mapper) : IRequestHandler<GetOfficeQuery, BaseResult<OfficeResult>>
 {
@@ -36,6 +38,9 @@ public class GetOfficeHandler(
         // Şu an kim bağlı ve kim uzakta (canlı bilgi, bellekte): kişi Id -> uzakta mı
         IReadOnlyDictionary<Guid, bool> onlineUsers = await presenceStore.GetOnlineUsersAsync(companyId.Value);
 
+        // Bugün izinli olanlar (veritabanı, tek sorgu)
+        IReadOnlySet<Guid> onLeave = await presenceService.GetUsersOnLeaveTodayAsync(companyId.Value, null, cancellationToken);
+
         bool isCompanyAdmin = currentUser.IsInRole(RoleNames.Manager) || currentUser.IsInRole(RoleNames.HumanResources);
         Guid? currentUserDepartmentId = null;
         var floors = new List<FloorResult>();
@@ -49,7 +54,7 @@ public class GetOfficeHandler(
                 OfficePersonResult person = mapper.Map<OfficePersonResult>(user);
                 // TryGetValue: sözlükte varsa bağlı (isAway değerini de verir), yoksa bağlı değil
                 bool isOnline = onlineUsers.TryGetValue(user.Id, out bool isAway);
-                person.Status = PresenceRules.GetEffectiveStatus(isOnline, isAway, user.ChosenStatus);
+                person.Status = PresenceRules.GetEffectiveStatus(onLeave.Contains(user.Id), isOnline, isAway, user.ChosenStatus);
                 person.IsManager = department.ManagerId == user.Id;
                 people[user.Id] = person;
 

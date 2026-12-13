@@ -1,0 +1,103 @@
+﻿using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Application.Contracts.Realtime;
+using ATRIA.Application.Features.Leaves.Helpers;
+using ATRIA.Application.Features.Office.Helpers;
+using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
+
+namespace ATRIA.Application.Features.Office.Services;
+
+// Ekrandaki durumun hesaplandığı ve ofise duyurulduğu yer.
+// Üç bilgiyi birleştirir: bugün izinli mi (veritabanı), bağlı mı / uzakta mı (bellek), kendi seçtiği durum (veritabanı).
+// Kural sırası PresenceRules'ta; burası sadece bilgileri toplar.
+//
+// Kim kullanır? Hub (bağlandı, ayrıldı, geri döndü), Uzakta görevi, izin onay/iptal/kısaltma ve gece işi.
+public class PresenceService(
+    UserManager<AppUser> userManager,
+    IUserReadService userReadService,
+    ILeaveReadService leaveReadService,
+    IPresenceStore presenceStore,
+    IOfficeNotifier officeNotifier,
+    ILogger<PresenceService> logger)
+{
+    // Bugün (Türkiye saati) onaylı tam gün izinde olanlar. userIds null ise şirketin tamamı.
+    public async Task<IReadOnlySet<Guid>> GetUsersOnLeaveTodayAsync(Guid companyId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default)
+    {
+        return await leaveReadService.GetUsersOnLeaveAsync(companyId, LeaveRules.TodayInTurkey(), userIds, cancellationToken);
+    }
+
+    // Tek kişinin ekrandaki durumu
+    public async Task<PresenceStatus> GetStatusAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        AppUser? user = await userManager.FindByIdAsync(userId.ToString());
+        PresenceStatus chosen = user?.ChosenStatus ?? PresenceStatus.Available;
+        UserPresence presence = await presenceStore.GetUserPresenceAsync(userId);
+
+        bool isOnLeave = false;
+        if (user?.CompanyId is not null)
+        {
+            IReadOnlySet<Guid> onLeave = await GetUsersOnLeaveTodayAsync(user.CompanyId.Value, [userId], cancellationToken);
+            isOnLeave = onLeave.Contains(userId);
+        }
+
+        return PresenceRules.GetEffectiveStatus(isOnLeave, presence.IsOnline, presence.IsAway, chosen);
+    }
+
+    // Verilen kişilerin GÜNCEL durumunu hesaplar ve şirkete yayınlar.
+    // Ofiste olmayanlar (taslak, kapalı hesap) atlanır.
+    public async Task BroadcastAsync(Guid companyId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
+    {
+        if (userIds.Count == 0)
+        {
+            return;
+        }
+
+        IReadOnlyList<UserCardRow> cards = await userReadService.GetUserCardsAsync(companyId, userIds, cancellationToken);
+        IReadOnlySet<Guid> onLeave = await GetUsersOnLeaveTodayAsync(companyId, userIds, cancellationToken);
+        IReadOnlyDictionary<Guid, bool> onlineUsers = await presenceStore.GetOnlineUsersAsync(companyId);
+
+        foreach (UserCardRow card in cards)
+        {
+            if (card.Status != AccountStatus.Active && card.Status != AccountStatus.PendingFirstLogin)
+            {
+                continue;
+            }
+
+            bool isOnline = onlineUsers.TryGetValue(card.Id, out bool isAway);
+            PresenceStatus status = PresenceRules.GetEffectiveStatus(onLeave.Contains(card.Id), isOnline, isAway, card.ChosenStatus);
+
+            await officeNotifier.PresenceChangedAsync(companyId, card.Id, status);
+        }
+    }
+
+    // İzin onaylandı, iptal edildi ya da kısaltıldı: BUGÜNÜ etkiliyorsa sahibinin durumunu hemen yayınla.
+    // previousEndDate: kısaltmada eski bitiş tarihi (bugünü kapsayan izin, dünde bitecek şekilde kısaltılmış olabilir).
+    // Yarım gün izin durumu değiştirmez (kişi günün diğer yarısında çalışıyor).
+    //
+    // Kayıt bu noktada veritabanına yazılmıştır. Yayında hata olursa işlem geri alınmaz, hata loga yazılır;
+    // ofis, sayfa yenilenince zaten doğru durumu gösterir.
+    public async Task BroadcastLeaveOwnerAsync(LeaveRequest leave, DateOnly? previousEndDate = null, CancellationToken cancellationToken = default)
+    {
+        DateOnly today = LeaveRules.TodayInTurkey();
+        DateOnly lastDay = previousEndDate is not null && previousEndDate > leave.EndDate ? previousEndDate.Value : leave.EndDate;
+
+        bool touchesToday = leave.HalfDay is null && leave.StartDate <= today && lastDay >= today;
+        if (!touchesToday)
+        {
+            return;
+        }
+
+        try
+        {
+            await BroadcastAsync(leave.CompanyId, [leave.UserId], cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "İzin sonrası durum yayını yapılamadı. Talep: {LeaveRequestId}", leave.Id);
+        }
+    }
+}

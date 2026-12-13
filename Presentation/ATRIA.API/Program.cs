@@ -54,6 +54,11 @@ var app = builder.Build();
 // Roller her ortamda, test verisi (ABC Yazılım + kullanıcılar) sadece geliştirmede.
 await DatabaseSeeder.SeedAsync(app.Services, app.Configuration, app.Environment.IsDevelopment());
 
+
+// ================= ZAMANLANMIŞ İŞLER (Hangfire) =================
+// Gece 00:00 durum yayını ve 1 Aralık tatil ekleme. Liste: Infrastructure/Extensions/RecurringJobRegistration.cs
+app.Services.RegisterRecurringJobs();
+
 // ================= İSTEK HATTI (yukarıdan aşağı çalışır, SIRA ÖNEMLİ) =================
 
 // 1) En başta: sonraki adımların hatalarını yakalar.

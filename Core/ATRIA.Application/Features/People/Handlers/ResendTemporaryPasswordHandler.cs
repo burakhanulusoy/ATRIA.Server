@@ -1,0 +1,69 @@
+﻿using ATRIA.Application.Base;
+using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Extensions;
+using ATRIA.Application.Features.People.Commands;
+using ATRIA.Application.Features.People.Helpers;
+using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
+using MediatR;
+using Microsoft.AspNetCore.Identity;
+
+namespace ATRIA.Application.Features.People.Handlers;
+
+// İK, ilk girişini yapmamış kişiye yeni bir geçici şifre gönderir. Eski geçici şifre geçersiz olur, kilit açılır.
+public class ResendTemporaryPasswordHandler(
+    UserManager<AppUser> userManager,
+    IRepository<Company> companyRepository,
+    IEmailService emailService,
+    IUnitOfWork unitOfWork,
+    ICurrentUserService currentUser) : IRequestHandler<ResendTemporaryPasswordCommand, BaseResult<string>>
+{
+    public async Task<BaseResult<string>> Handle(ResendTemporaryPasswordCommand request, CancellationToken cancellationToken)
+    {
+        AppUser? user = await userManager.FindByIdAsync(request.UserId.ToString());
+        if (user is null || user.CompanyId is null || user.CompanyId != currentUser.CompanyId)
+        {
+            return BaseResult<string>.NotFound("Kişi bulunamadı.");
+        }
+
+        // İlk girişini yapan kişi kendi şifresini belirlemiştir; ona geçici şifre gönderilmez
+        // (unutursa "Şifremi unuttum" akışı kullanılacak).
+        if (user.Status != AccountStatus.PendingFirstLogin)
+        {
+            return BaseResult<string>.Conflict("Geçici şifre sadece ilk girişini yapmamış kişilere yeniden gönderilir.");
+        }
+
+        Company? company = await companyRepository.GetByIdAsync(user.CompanyId.Value);
+        if (company is null)
+        {
+            return BaseResult<string>.NotFound("Şirket bulunamadı.");
+        }
+
+        string temporaryPassword = TemporaryPasswordGenerator.Create();
+
+        await unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            // Eski şifreyi kaldır, yenisini ekle: eski geçici şifre artık çalışmaz
+            (await userManager.RemovePasswordAsync(user)).EnsureSucceeded();
+            (await userManager.AddPasswordAsync(user, temporaryPassword)).EnsureSucceeded();
+
+            // Yanlış denemelerden dolayı kilitlendiyse kilidi aç, sayacı sıfırla
+            (await userManager.SetLockoutEndDateAsync(user, null)).EnsureSucceeded();
+            (await userManager.ResetAccessFailedCountAsync(user)).EnsureSucceeded();
+
+            // SON İŞ: e-posta. Gönderilemezse eski şifre geçerli kalır (transaction geri alınır).
+            var email = new LoginCredentialsEmail(
+                ToEmail: user.Email!,
+                FullName: user.FullName,
+                CompanyName: company.Name,
+                CompanyCode: company.Code,
+                LoginName: user.LoginName!,
+                TemporaryPassword: temporaryPassword);
+
+            await emailService.SendTemporaryPasswordResetAsync(email, cancellationToken);
+        }, cancellationToken);
+
+        return BaseResult<string>.Success(user.Email!);
+    }
+}

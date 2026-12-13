@@ -6,6 +6,7 @@ using ATRIA.Application.Features.Leaves.Commands;
 using ATRIA.Application.Features.Leaves.Helpers;
 using ATRIA.Application.Features.Leaves.Results;
 using ATRIA.Application.Features.Leaves.Services;
+using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using AutoMapper;
@@ -24,6 +25,7 @@ public class CancelLeaveRequestHandler(
     IRepository<LeaveRequestHistory> historyRepository,
     LeaveApproverResolver approverResolver,
     LeaveHistoryFactory historyFactory,
+    PresenceService presenceService,
     LeaveNotificationService notifications,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser,
@@ -65,6 +67,13 @@ public class CancelLeaveRequestHandler(
 
         // ---------- 3) BİLDİRİM ----------
         await notifications.NotifyCancelledAsync(leave, owner, cancellation, previousStatus);
+
+        // Başlamış onaylı izin iptal edildiyse kişi ofiste hemen İzinli'den çıksın
+        if (previousStatus == LeaveStatus.Approved)
+        {
+            await presenceService.BroadcastLeaveOwnerAsync(leave, null, cancellationToken);
+        }
+
 
         return BaseResult<LeaveRequestResult>.Success(mapper.Map<LeaveRequestResult>(leave));
     }

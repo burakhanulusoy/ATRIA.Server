@@ -20,4 +20,11 @@ public interface ILeaveReadService
     // Takvimin satırları: şirketin (departmentId varsa o departmanın) hesabı açık kişileri, departman ve ada göre sıralı
     Task<IReadOnlyList<CalendarPersonRow>> GetCalendarPeopleAsync(
         Guid companyId, Guid? departmentId, CancellationToken cancellationToken = default);
+
+    // Verilen günde ONAYLI ve TAM GÜN izinde olanların Id'leri. userIds verilirse sadece onların arasından.
+    // Yarım gün izin sayılmaz: kişi günün diğer yarısında çalışıyor. Ofisteki "İzinli" durumu bunu kullanır.
+    // Şirket ELLE verilir (filtre yerine): hub ve arka plan işleri de token'a bakmadan güvenle kullanabilsin.
+    Task<IReadOnlySet<Guid>> GetUsersOnLeaveAsync(
+        Guid companyId, DateOnly date, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default);
+
 }

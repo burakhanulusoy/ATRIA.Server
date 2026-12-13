@@ -3,6 +3,7 @@ using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Realtime;
 using ATRIA.Application.Features.Office.Commands;
 using ATRIA.Application.Features.Office.Helpers;
+using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
@@ -14,6 +15,7 @@ public class SetMyStatusHandler(
     UserManager<AppUser> userManager,
     IPresenceStore presenceStore,
     IOfficeNotifier officeNotifier,
+    PresenceService presenceService,
     ICurrentUserService currentUser) : IRequestHandler<SetMyStatusCommand, BaseResult<PresenceStatus>>
 {
     public async Task<BaseResult<PresenceStatus>> Handle(SetMyStatusCommand request, CancellationToken cancellationToken)
@@ -40,7 +42,9 @@ public class SetMyStatusHandler(
             await presenceStore.RecordActivityAsync(user.Id);
         }
 
-        PresenceStatus effective = PresenceRules.GetEffectiveStatus(presence.IsOnline, false, request.Status);
+        // İzinliyse seçim kaydedilir ama ekranda yine İzinli görünür (izin bitince seçtiği durum geri gelir)
+        IReadOnlySet<Guid> onLeave = await presenceService.GetUsersOnLeaveTodayAsync(user.CompanyId.Value, [user.Id], cancellationToken);
+        PresenceStatus effective = PresenceRules.GetEffectiveStatus(onLeave.Contains(user.Id), presence.IsOnline, false, request.Status);
 
         // 3) Bağlıysa şirkete duyur (bağlı değilse zaten Çevrimdışı görünüyor, yayına gerek yok)
         if (presence.IsOnline)

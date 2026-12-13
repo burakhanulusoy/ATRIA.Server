@@ -2,11 +2,9 @@
 using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Realtime;
-using ATRIA.Application.Features.Office.Helpers;
-using ATRIA.Domain.Entities;
+using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
 
 namespace ATRIA.API.Hubs;
@@ -16,7 +14,7 @@ namespace ATRIA.API.Hubs;
 [Authorize(Policy = Policies.CompanyUser)]
 public class AppHub(
     IPresenceStore presenceStore,
-    UserManager<AppUser> userManager) : Hub<IAppClient>
+    PresenceService presenceService) : Hub<IAppClient>
 {
     public override async Task OnConnectedAsync()
     {
@@ -41,7 +39,9 @@ public class AppHub(
         bool wentOffline = await presenceStore.RemoveConnectionAsync(userId, Context.ConnectionId);
         if (wentOffline)
         {
-            await Clients.Group(CompanyGroup(companyId)).PresenceChanged(new PresenceChangedMessage(userId, PresenceStatus.Offline));
+            // Çoğu zaman Çevrimdışı; bugün izinliyse İzinli kalır (izinli kişi çevrimdışıyken de İzinli görünür)
+            PresenceStatus status = await GetEffectiveStatusAsync(userId);
+            await Clients.Group(CompanyGroup(companyId)).PresenceChanged(new PresenceChangedMessage(userId, status));
         }
 
         await base.OnDisconnectedAsync(exception);
@@ -68,13 +68,11 @@ public class AppHub(
     }
 
     // Bağlı kişinin ekrandaki durumu: seçtiği durum (veritabanı) + canlı bilgi (bellek) -> PresenceRules
+    // Kişinin ekrandaki durumu: izin + seçtiği durum (veritabanı) + canlı bilgi (bellek). Hesap PresenceService'te.
+    // CancellationToken.None: ayrılma anında bağlantının kendi token'ı zaten iptal edilmiş olur.
     private async Task<PresenceStatus> GetEffectiveStatusAsync(Guid userId)
     {
-        AppUser? user = await userManager.FindByIdAsync(userId.ToString());
-        PresenceStatus chosen = user?.ChosenStatus ?? PresenceStatus.Available;
-        UserPresence presence = await presenceStore.GetUserPresenceAsync(userId);
-
-        return PresenceRules.GetEffectiveStatus(presence.IsOnline, presence.IsAway, chosen);
+        return await presenceService.GetStatusAsync(userId, CancellationToken.None);
     }
 
     private (Guid UserId, Guid CompanyId) GetIdentity()

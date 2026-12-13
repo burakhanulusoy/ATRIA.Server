@@ -6,6 +6,7 @@ using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.Messaging.Queries;
 using ATRIA.Application.Features.Messaging.Results;
 using ATRIA.Application.Features.Office.Helpers;
+using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using AutoMapper;
@@ -20,6 +21,7 @@ public class GetConversationMembersHandler(
     IRepository<Conversation> conversationRepository,
     IUserReadService userReadService,
     IPresenceStore presenceStore,
+    PresenceService presenceService,
     IMapper mapper,
     ICurrentUserService currentUser) : IRequestHandler<GetConversationMembersQuery, BaseResult<List<ConversationMemberResult>>>
 {
@@ -60,6 +62,7 @@ public class GetConversationMembersHandler(
 
         // Anlık durum: çevrimiçi listesi TEK seferde alınır
         IReadOnlyDictionary<Guid, bool> onlineUsers = await presenceStore.GetOnlineUsersAsync(viewer.CompanyId);
+        IReadOnlySet<Guid> onLeave = await presenceService.GetUsersOnLeaveTodayAsync(viewer.CompanyId, rows.Select(r => r.Id).ToList(), cancellationToken);
         var results = new List<ConversationMemberResult>();
         foreach (ConversationMemberRow row in rows)
         {
@@ -72,7 +75,7 @@ public class GetConversationMembersHandler(
             else
             {
                 bool isOnline = onlineUsers.TryGetValue(row.Id, out bool isAway);
-                result.Status = PresenceRules.GetEffectiveStatus(isOnline, isAway, row.ChosenStatus);
+                result.Status = PresenceRules.GetEffectiveStatus(onLeave.Contains(row.Id), isOnline, isAway, row.ChosenStatus);
             }
 
             results.Add(result);

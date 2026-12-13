@@ -1,0 +1,37 @@
+﻿using ATRIA.Application.Features.Leaves.Jobs;
+using ATRIA.Application.Features.Office.Jobs;
+using Hangfire;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ATRIA.Infrastructure.Extensions;
+
+// Zamanlanmış (tekrarlayan) Hangfire işlerinin TEK listesi. Program.cs'ten uygulama açılırken bir kez çağrılır.
+//
+// AddOrUpdate: iş yoksa ekler, varsa saatini günceller. Her açılışta çağırmak güvenli, iş çoğalmaz.
+// Saatler cron biçiminde: "dakika saat gün ay haftanın-günü". Saat dilimi Türkiye.
+// Sunucu o saatte kapalıysa Hangfire kaçırılan işi açılışta BİR KEZ çalıştırır.
+// Panel (sadece geliştirmede): /hangfire > Recurring Jobs. "Trigger now" ile beklemeden çalıştırılabilir.
+public static class RecurringJobRegistration
+{
+    private static readonly TimeZoneInfo Turkey = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+
+    public static void RegisterRecurringJobs(this IServiceProvider services)
+    {
+        IRecurringJobManager jobs = services.GetRequiredService<IRecurringJobManager>();
+        var options = new RecurringJobOptions { TimeZone = Turkey };
+
+        // Her gece 00:00: izni başlayanların ve bitenlerin durumunu ofise yayınla
+        jobs.AddOrUpdate<LeavePresenceJob>(
+            "leave-presence-midnight",
+            job => job.RunAsync(CancellationToken.None),
+            "0 0 * * *",
+            options);
+
+        // Her yıl 1 Aralık 03:00: ertesi yılın sabit resmî tatillerini ekle
+        jobs.AddOrUpdate<PublicHolidayJob>(
+            "public-holidays-yearly",
+            job => job.RunAsync(CancellationToken.None),
+            "0 3 1 12 *",
+            options);
+    }
+}
