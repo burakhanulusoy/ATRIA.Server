@@ -27,6 +27,8 @@ public class CompanySettingsResult
     public int DefaultAnnualLeaveDays { get; set; }
     public bool AutoAddPublicHolidays { get; set; }
 
+    public int ExcuseLeaveDaysPerYear { get; set; }    // Mazeret izni yıllık üst sınırı (gün)
+    public int MaxPendingLeaveRequests { get; set; }   // Aynı anda en fazla kaç bekleyen talep
     // --- Toplantılar ---
     public int MeetingCapacity { get; set; }
 
