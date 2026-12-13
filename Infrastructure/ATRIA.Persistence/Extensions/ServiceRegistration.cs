@@ -71,7 +71,7 @@ public static class ServiceRegistration
         services.AddScoped<IMessagingReadService, MessagingReadService>();
 
         services.AddScoped<ILeaveReadService, LeaveReadService>();          // (YENİ) İzin listeleri ve takvim
-
+        services.AddScoped<IWorkTaskReadService, WorkTaskReadService>();    // Görevlerim listesi, takvimi ve sayıları
         return services;
     }
 }

@@ -1,4 +1,5 @@
 ﻿using ATRIA.API.Extensions;
+using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Features.WorkTasks.Commands;
 using ATRIA.Application.Features.WorkTasks.Queries;
 using MediatR;
@@ -76,6 +77,58 @@ public static class WorkTaskEndpoints
             var response = await mediator.Send(new ReopenTaskCommand(id), cancellationToken);
             return response.ToHttpResult();
         });
+
+
+
+
+        // =====================================================================
+        // GÖREVLERİM
+        // =====================================================================
+
+        // GET /api/tasks/mine?filter=Overdue&page=1
+        // NE YAPAR: Giriş yapan kişinin görevleri, 10'arlı sayfa. filter: ToDo, AwaitingApproval, Overdue, Done (boş = hepsi).
+        //           Açık görevler önce ve en yakın bitiş üstte; Done filtresinde en yeni üstte.
+        // KİM: Her çalışan (sadece kendi görevleri).
+        // ANGULAR: Görevlerim > "Liste" görünümü ve üstteki Hepsi/Yapılacak/Onay bekliyor/Gecikti/Yapıldı filtreleri.
+        tasks.MapGet("/mine", async (WorkTaskFilter? filter, int? page, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMyTasksQuery(filter, page), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/tasks/mine/summary
+        // NE YAPAR: Filtrelerin sayıları: toDo, awaitingApproval, overdue, done ve total (Hepsi).
+        // KİM: Her çalışan.
+        // ANGULAR: Görevlerim > filtre düğmelerinin yanındaki sayılar ("Gecikti 2").
+        tasks.MapGet("/mine/summary", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMyTaskSummaryQuery(), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/tasks/mine/calendar?year=2026&month=12
+        // NE YAPAR: O ay biten bütün görevler (yapılanlar dahil), bitiş tarihine göre sıralı.
+        // KİM: Her çalışan.
+        // ANGULAR: Görevlerim > "Takvim" görünümü: her görev dueDate gününe düşer; renk status ve isOverdue'dan,
+        //          işaret (yuvarlak/kare) kind'dan. Günde ikiden fazlaysa "+N görev daha".
+        tasks.MapGet("/mine/calendar", async (int year, int month, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMyTaskCalendarQuery(year, month), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // =====================================================================
+        // TEK GÖREV
+        // =====================================================================
+
+
+
+
+
+
+
+
+
     }
 
     // İstek gövdesi (ekleme ve düzenleme aynı alanları kullanır)
