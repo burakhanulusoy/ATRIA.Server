@@ -5,6 +5,7 @@ using ATRIA.API.Endpoints.Leaves;
 using ATRIA.API.Endpoints.Messaging;
 using ATRIA.API.Endpoints.Office;
 using ATRIA.API.Endpoints.People;
+using ATRIA.API.Endpoints.WorkTasks;
 
 namespace ATRIA.API.Registrations;
 
@@ -21,7 +22,7 @@ public static class EndpointRegistrations
         app.MapOfficeEndpoints();
         app.MapMessagingEndpoints();
         app.MapLeaveEndpoints();
-
+        app.MapWorkTaskEndpoints();
     }
 
 }

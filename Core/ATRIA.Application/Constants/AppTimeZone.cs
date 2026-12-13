@@ -14,4 +14,12 @@ public static class AppTimeZone
         DateTime utc = DateTime.SpecifyKind(utcTime, DateTimeKind.Utc);
         return TimeZoneInfo.ConvertTimeFromUtc(utc, Turkey);
     }
+
+
+    // "Bugün" Türkiye saatine göre. UTC kullanılsaydı gece 00:00-03:00 arasında hâlâ dünü gösterirdi.
+    // (İzinlerdeki LeaveRules.TodayInTurkey ile aynı hesap; yeni modüller bunu kullanır.)
+    public static DateOnly TodayInTurkey()
+    {
+        return DateOnly.FromDateTime(ToTurkeyTime(DateTime.UtcNow));
+    }
 }
