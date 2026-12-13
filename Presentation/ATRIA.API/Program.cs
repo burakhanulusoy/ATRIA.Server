@@ -79,8 +79,12 @@ if (app.Environment.IsDevelopment())
     app.MapHangfireDashboard("/hangfire").AllowAnonymous();
 }
 
-// 3) http → https
-app.UseHttpsRedirection();
+// 3) http → https. Geliştirmede KAPALI: LiveKit (Docker) webhook'ları HTTP portuna (5125) gönderiyor;
+//    yönlendirme olsaydı istek https'e gidip sertifika hatasına düşerdi. Canlıda her şey https olacak.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
 // 4) KİMLİK DOĞRULAMA: "Sen kimsin?" Token'ı okur, doğrular, HttpContext.User'ı doldurur.
 app.UseAuthentication();

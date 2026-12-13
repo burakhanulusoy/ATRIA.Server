@@ -361,3 +361,8 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+
+
+# LiveKit geliştirme anahtarları (deploy/livekit/.env) GitHub'a gitmez
+.env

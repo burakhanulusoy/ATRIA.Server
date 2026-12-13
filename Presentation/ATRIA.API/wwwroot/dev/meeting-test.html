@@ -1,0 +1,321 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <title>Atria · Toplantı testi (geçici)</title>
+    <!--
+        GEÇİCİ TEST SAYFASI: Angular'a geçince SİLİNECEK (office-test.html gibi).
+        Adres: http://localhost:5125/dev/meeting-test.html  (sadece geliştirmede açılır)
+        LiveKit'in tarayıcı kütüphanesi CDN'den gelir; Angular'da aynı kütüphane npm'den kullanılacak.
+    -->
+    <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
+    <style>
+        body {
+            font-family: Segoe UI, Arial, sans-serif;
+            background: #10132E;
+            color: #E5E7EB;
+            margin: 24px;
+        }
+
+        h1 {
+            font-size: 20px;
+            margin: 0 0 4px;
+        }
+
+        p {
+            color: #9CA3AF;
+            margin: 4px 0 12px;
+            font-size: 13px;
+        }
+
+        textarea, input {
+            width: 100%;
+            box-sizing: border-box;
+            background: #181C3A;
+            color: #E5E7EB;
+            border: 1px solid #2E3466;
+            border-radius: 6px;
+            padding: 8px;
+            font-size: 12px;
+        }
+
+        textarea {
+            height: 60px;
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+            margin: 10px 0;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: #3443C9;
+            color: white;
+            border: 0;
+            border-radius: 6px;
+            padding: 8px 14px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+            button.secondary {
+                background: #2E3466;
+            }
+
+            button:disabled {
+                opacity: .4;
+                cursor: default;
+            }
+
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .tile {
+            position: relative;
+            background: #181C3A;
+            border: 2px solid transparent;
+            border-radius: 10px;
+            overflow: hidden;
+            aspect-ratio: 16 / 9;
+        }
+
+            .tile.speaking {
+                border-color: #22C55E;
+            }
+
+            .tile video {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+            }
+
+            .tile .name {
+                position: absolute;
+                left: 8px;
+                bottom: 8px;
+                background: rgba(0,0,0,.55);
+                padding: 2px 8px;
+                border-radius: 4px;
+                font-size: 12px;
+            }
+
+            .tile .quality {
+                position: absolute;
+                right: 8px;
+                top: 8px;
+                background: rgba(0,0,0,.55);
+                padding: 2px 8px;
+                border-radius: 4px;
+                font-size: 11px;
+            }
+
+        #log {
+            margin-top: 12px;
+            background: #0B0E24;
+            border-radius: 6px;
+            padding: 8px;
+            height: 160px;
+            overflow: auto;
+            font-family: Consolas, monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Toplantı testi (LiveKit)</h1>
+    <p>
+        Postman'deki giriş yanıtından <b>accessToken</b> değerini yapıştır, bir oda adı yaz ve bağlan.
+        Gizli pencerede başka bir kişinin token'ıyla aynı odaya girince birbirinizi görürsünüz.
+        Aynı bilgisayarda yankı olmaması için birinde mikrofonu kapat ya da kulaklık kullan.
+    </p>
+
+    <textarea id="token" placeholder="accessToken"></textarea>
+    <div class="row">
+        <input id="room" value="deneme" style="max-width: 200px" />
+        <button id="connect">Bağlan</button>
+        <button id="leave" class="secondary" disabled>Ayrıl</button>
+        <button id="mic" class="secondary" disabled>Mikrofon</button>
+        <button id="camera" class="secondary" disabled>Kamera</button>
+        <button id="screen" class="secondary" disabled>Ekranı paylaş</button>
+        <button id="audio" class="secondary" style="display: none">Sesi aç</button>
+    </div>
+
+    <div id="grid"></div>
+    <div id="log"></div>
+
+    <script>
+        const { Room, RoomEvent, Track, VideoPresets } = LivekitClient;
+        let room = null;
+
+        function log(text) {
+            const line = document.createElement('div');
+            line.textContent = new Date().toLocaleTimeString('tr-TR') + '  ' + text;
+            const box = document.getElementById('log');
+            box.prepend(line);
+        }
+
+        // ---------- KALİTE AYARLARI (Angular'da da aynısı kullanılacak) ----------
+        // adaptiveStream: kutu küçükse düşük çözünürlük ister (25 kişide bilgisayar ve ağ rahat eder)
+        // dynacast: kimse izlemiyorsa o kaliteyi göndermeyi durdurur (yükleme bant genişliği boşa gitmez)
+        // simulcast: kamera aynı anda birkaç kalitede yayın yapar; zayıf ağdaki kişi düşük kaliteyi alır, diğerleri bozulmaz
+        // red + dtx: ses paketi kaybolursa yedekten tamamlanır; sessizken boşuna veri gönderilmez
+        function createRoom() {
+            return new Room({
+                adaptiveStream: true,
+                dynacast: true,
+                videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
+                audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                publishDefaults: {
+                    simulcast: true,
+                    videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
+                    red: true,
+                    dtx: true
+                }
+            });
+        }
+
+        // Her katılımcı için bir kutu (kimlik = kullanıcı Id'si, ad = token'daki ad). Ekran paylaşımı ayrı kutuda.
+        function getTile(participant, isScreen) {
+            const id = 'tile-' + participant.identity + (isScreen ? '-screen' : '');
+            let tile = document.getElementById(id);
+            if (!tile) {
+                tile = document.createElement('div');
+                tile.id = id;
+                tile.className = 'tile';
+                tile.innerHTML = '<div class="name"></div><div class="quality"></div>';
+                document.getElementById('grid').appendChild(tile);
+            }
+            tile.querySelector('.name').textContent = participant.name
+                + (participant === room.localParticipant ? ' (sen)' : '')
+                + (isScreen ? ' · ekran' : '');
+            return tile;
+        }
+
+        function attachVideo(track, participant) {
+            const isScreen = track.source === Track.Source.ScreenShare;
+            const tile = getTile(participant, isScreen);
+            tile.querySelectorAll('video').forEach(v => v.remove());
+            const element = track.attach();
+            tile.prepend(element);
+        }
+
+        function removeTile(participant) {
+            document.querySelectorAll('[id^="tile-' + participant.identity + '"]').forEach(tile => tile.remove());
+        }
+
+        function setButtons(connected) {
+            document.getElementById('connect').disabled = connected;
+            for (const id of ['leave', 'mic', 'camera', 'screen']) {
+                document.getElementById(id).disabled = !connected;
+            }
+        }
+
+        document.getElementById('connect').onclick = async () => {
+            const token = document.getElementById('token').value.trim();
+            const roomInput = document.getElementById('room').value.trim();
+
+            // 1) Bizim API'den bilet al (JWT'mizle). API odayı LiveKit'te açar ve sadece o odaya giriş bileti verir.
+            const response = await fetch('/api/meetings/dev/token?room=' + encodeURIComponent(roomInput), {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (!response.ok) {
+                log('Bilet alınamadı: ' + response.status + ' ' + await response.text());
+                return;
+            }
+            const join = await response.json();
+            log('Bilet alındı: oda ' + join.roomName);
+
+            // 2) LiveKit'e bağlan
+            room = createRoom();
+
+            room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+                if (track.kind === Track.Kind.Video) {
+                    attachVideo(track, participant);
+                } else {
+                    track.attach();   // Ses: görünmez <audio> elemanı
+                }
+            });
+            room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+                track.detach().forEach(element => element.remove());
+                if (track.source === Track.Source.ScreenShare) {
+                    const screenTile = document.getElementById('tile-' + participant.identity + '-screen');
+                    if (screenTile) { screenTile.remove(); }
+                }
+            });
+            room.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+                if (publication.source === Track.Source.ScreenShare) {
+                    const screenTile = document.getElementById('tile-' + room.localParticipant.identity + '-screen');
+                    if (screenTile) { screenTile.remove(); }
+                }
+            });
+            room.on(RoomEvent.ParticipantConnected, (participant) => {
+                getTile(participant);
+                log(participant.name + ' katıldı');
+            });
+            room.on(RoomEvent.ParticipantDisconnected, (participant) => {
+                removeTile(participant);
+                log(participant.name + ' ayrıldı');
+            });
+            room.on(RoomEvent.LocalTrackPublished, (publication) => {
+                if (publication.track && publication.track.kind === Track.Kind.Video) {
+                    attachVideo(publication.track, room.localParticipant);
+                }
+            });
+            room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+                document.querySelectorAll('.tile').forEach(tile => tile.classList.remove('speaking'));
+                speakers.forEach(speaker => getTile(speaker).classList.add('speaking'));
+            });
+            room.on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+                getTile(participant).querySelector('.quality').textContent = 'Bağlantı: ' + quality;
+            });
+            room.on(RoomEvent.Reconnecting, () => log('Bağlantı koptu, yeniden bağlanılıyor...'));
+            room.on(RoomEvent.Reconnected, () => log('Yeniden bağlandı'));
+            room.on(RoomEvent.Disconnected, () => {
+                log('Bağlantı kapandı');
+                document.getElementById('grid').innerHTML = '';
+                setButtons(false);
+            });
+            // Tarayıcılar kullanıcı tıklamadan sesi çalmayabilir: o zaman "Sesi aç" düğmesi görünür
+            room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+                document.getElementById('audio').style.display = room.canPlaybackAudio ? 'none' : 'inline-block';
+            });
+
+            await room.connect(join.serverUrl, join.token);
+            log('LiveKit\'e bağlandı. Odada ' + (room.remoteParticipants.size + 1) + ' kişi var.');
+            getTile(room.localParticipant);
+            room.remoteParticipants.forEach(participant => getTile(participant));
+
+            await room.localParticipant.enableCameraAndMicrophone();
+            setButtons(true);
+        };
+
+        document.getElementById('leave').onclick = async () => { await room.disconnect(); };
+
+        document.getElementById('mic').onclick = async () => {
+            const enabled = room.localParticipant.isMicrophoneEnabled;
+            await room.localParticipant.setMicrophoneEnabled(!enabled);
+            log('Mikrofon ' + (enabled ? 'kapandı' : 'açıldı'));
+        };
+
+        document.getElementById('camera').onclick = async () => {
+            const enabled = room.localParticipant.isCameraEnabled;
+            await room.localParticipant.setCameraEnabled(!enabled);
+            log('Kamera ' + (enabled ? 'kapandı' : 'açıldı'));
+        };
+
+        document.getElementById('screen').onclick = async () => {
+            const enabled = room.localParticipant.isScreenShareEnabled;
+            await room.localParticipant.setScreenShareEnabled(!enabled);
+            log('Ekran paylaşımı ' + (enabled ? 'bitti' : 'başladı'));
+        };
+
+        document.getElementById('audio').onclick = async () => { await room.startAudio(); };
+    </script>
+</body>
+</html>

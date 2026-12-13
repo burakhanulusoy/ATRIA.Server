@@ -8,8 +8,7 @@ public class UpdateCompanySettingsValidator : AbstractValidator<UpdateCompanySet
 {
     private const int AllDaysMask = 127;          // Pzt..Paz bayraklarının toplamı (1+2+4+8+16+32+64)
     private const int MinMeetingCapacity = 2;
-    private const int MaxMeetingCapacity = 20;    // LiveKit kararımız
-
+    private const int MaxMeetingCapacity = 50;    // 13 Aralık 2026 kararı: LiveKit, ekranda 25 kutu + sayfalama
     public UpdateCompanySettingsValidator()
     {
         // Şirket telefonu sabit hat da olabilir: +90 ve 10 hane

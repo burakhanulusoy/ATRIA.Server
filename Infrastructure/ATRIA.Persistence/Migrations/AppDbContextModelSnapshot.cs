@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213150041_mig_work_tasks";
+    public override string LastMigrationId => "20261213175535_mig_meetings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -951,6 +951,188 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("LeaveRequestHistories");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.Meeting", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Capacity")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedById")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("DepartmentId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("EndReason")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime?>("EndedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedById");
+
+                b.HasIndex("DepartmentId");
+
+                b.HasIndex("OwnerId");
+
+                b.HasIndex("CompanyId", "Status", "StartedAt");
+
+                b.ToTable("Meetings");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.MeetingMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<Guid>("MeetingId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("SenderId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("SenderId");
+
+                b.HasIndex("MeetingId", "CreatedAt");
+
+                b.ToTable("MeetingMessages");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.MeetingParticipant", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("ConnectedSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("FirstJoinedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("InvitedById")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("IsConnected")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime?>("LastJoinedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("LastLeftAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("MeetingId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("MeetingId", "UserId")
+                    .IsUnique();
+
+                b.HasIndex("UserId", "IsConnected");
+
+                b.ToTable("MeetingParticipants");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.Message", b =>
             {
                 b.Property<Guid>("Id")
@@ -1597,6 +1779,94 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("LeaveRequest");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.Meeting", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "CreatedBy")
+                    .WithMany()
+                    .HasForeignKey("CreatedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.Department", "Department")
+                    .WithMany()
+                    .HasForeignKey("DepartmentId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+
+                b.Navigation("CreatedBy");
+
+                b.Navigation("Department");
+
+                b.Navigation("Owner");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.MeetingMessage", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.Meeting", "Meeting")
+                    .WithMany()
+                    .HasForeignKey("MeetingId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "Sender")
+                    .WithMany()
+                    .HasForeignKey("SenderId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+
+                b.Navigation("Meeting");
+
+                b.Navigation("Sender");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.MeetingParticipant", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.Meeting", "Meeting")
+                    .WithMany("Participants")
+                    .HasForeignKey("MeetingId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+
+                b.Navigation("Meeting");
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.Message", b =>
             {
                 b.HasOne("ATRIA.Domain.Entities.Company", "Company")
@@ -1800,6 +2070,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("ATRIA.Domain.Entities.LeaveRequest", b =>
             {
                 b.Navigation("History");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.Meeting", b =>
+            {
+                b.Navigation("Participants");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Message", b =>

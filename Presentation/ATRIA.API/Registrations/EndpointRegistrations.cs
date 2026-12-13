@@ -2,6 +2,7 @@
 using ATRIA.API.Endpoints.CompanySettings;
 using ATRIA.API.Endpoints.Departments;
 using ATRIA.API.Endpoints.Leaves;
+using ATRIA.API.Endpoints.Meetings;
 using ATRIA.API.Endpoints.Messaging;
 using ATRIA.API.Endpoints.Office;
 using ATRIA.API.Endpoints.People;
@@ -23,6 +24,12 @@ public static class EndpointRegistrations
         app.MapMessagingEndpoints();
         app.MapLeaveEndpoints();
         app.MapWorkTaskEndpoints();
+        app.MapMeetingEndpoints();
+
+
+
+
+
     }
 
 }

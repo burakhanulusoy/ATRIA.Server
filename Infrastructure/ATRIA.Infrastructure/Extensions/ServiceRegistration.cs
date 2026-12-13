@@ -10,6 +10,7 @@ using ATRIA.Infrastructure.Services.Email;
 using ATRIA.Infrastructure.Services.Encryption;
 using ATRIA.Infrastructure.Services.Export;
 using ATRIA.Infrastructure.Services.Jwt;
+using ATRIA.Infrastructure.Services.LiveKit;
 using ATRIA.Infrastructure.Services.Presence;
 using ATRIA.Infrastructure.Services.Storage;
 using Azure.Storage.Blobs;
@@ -182,6 +183,12 @@ public static class ServiceRegistration
         services.AddScoped<BackgroundCompanyScope>();
         services.AddScoped<IBackgroundCompanyScope>(provider => provider.GetRequiredService<BackgroundCompanyScope>());
 
+
+        // ---------- TOPLANTI: LIVEKIT ----------
+        // Adresler ve anahtar adı appsettings.json'da, gizli anahtar Secrets.json'da (LiveKit:ApiSecret).
+        // Singleton: LiveKit istemcisi durum tutmaz, bir kez kurulur ve paylaşılır.
+        services.Configure<LiveKitOptions>(configuration.GetSection(LiveKitOptions.SectionName));
+        services.AddSingleton<ILiveKitService, LiveKitService>();
 
         return services;
     }

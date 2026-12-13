@@ -1,0 +1,25 @@
+# Atria - LiveKit (görüntü ve ses sunucusu), SADECE GELİŞTİRME için.
+# Çalıştırma (bu klasörde):  docker compose up -d
+# Durdurma:                  docker compose down
+# Kayıtlar:                  docker compose logs -f livekit
+#
+# Anahtarlar .env dosyasından gelir (.env.example'ı kopyala). .env GitHub'a GİTMEZ (.gitignore).
+services:
+  livekit:
+    # Canlıya alırken burada sabit bir sürüm numarası yazılacak (latest yerine)
+    image: livekit/livekit-server:latest
+    container_name: atria-livekit
+    # --node-ip 127.0.0.1: tarayıcıya "bana 127.0.0.1'den bağlan" der. Docker içindeki adres (172.x)
+    # bilgisayardan erişilemez; bu ayar olmazsa sinyal bağlanır ama görüntü ve ses gelmez.
+    command: --config /etc/livekit.yaml --node-ip 127.0.0.1
+    ports:
+      - "7880:7880"        # Sinyal (WebSocket) ve sunucu API'si
+      - "7881:7881"        # Medya, TCP (UDP engelliyse yedek yol)
+      - "7882:7882/udp"    # Medya, UDP (asıl yol: en düşük gecikme)
+    environment:
+          # Tırnak şart: içindeki ": " (iki nokta + boşluk) YAML'da "sözlük" demek; tırnaksız yazılırsa
+      # Docker satırı metin değil sözlük sanar ve "unexpected type map" hatası verir.
+      - "LIVEKIT_KEYS=${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    restart: unless-stopped
