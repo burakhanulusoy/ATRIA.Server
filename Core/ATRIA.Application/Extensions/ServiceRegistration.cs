@@ -6,6 +6,7 @@ using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Office.Services;
+using ATRIA.Application.Features.WorkTasks.Services;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,6 +85,16 @@ public static class ServiceRegistration
         services.AddScoped<MeetingReconcileJob>();     // 10 dakikada bir: toplantıları LiveKit'le eşitle (kaçan webhook'lar)
 
         services.AddScoped<WorkTaskHistoryWriter>();     // Toplantı görevinin geçmişi (tutanak)
+
+
+        // Görev onayı: "kim onaylar?" kuralı, onay/iade yetki kontrolü, bildirimler
+        services.AddScoped<TaskApproverResolver>();
+        services.AddScoped<TaskReviewAccess>();
+        services.AddScoped<WorkTaskNotificationService>();
+
+
+
+
 
         return services;
     }

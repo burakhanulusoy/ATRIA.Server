@@ -85,6 +85,22 @@ public interface IAppClient
     // Şimdilik sadece canlı bildirim; Atria Asistan gelince kalıcı mesaj olacak.
     Task MeetingTasksAutoCancelled(MeetingTasksAutoCancelledMessage message);
 
+
+
+
+
+
+    // ---------- GÖREV ONAYI ----------
+    // (Onaylayıcılara) Onay bekleyen görev listesi değişti: biri "Yaptım" dedi, geri aldı ya da başka bir onaylayıcı karar verdi.
+    // Angular "Onay bekleyen görevler" listesini ve sayacını API'den yeniden ister.
+    Task TaskApprovalsChanged(TaskApprovalsChangedMessage message);
+
+    // (Görevin sahibine) Görev onaylandı ya da iade edildi (iade notuyla). Görevlerim yenilenir.
+    Task TaskReviewed(TaskReviewedMessage message);
+
+
+
+
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }
@@ -96,7 +112,8 @@ public record LayoutChangedMessage(Guid DepartmentId);
 public record LeaveRequestChangedMessage(Guid LeaveRequestId, Guid UserId, LeaveStatus Status, LeaveAction Action);
 
 
-
+public record TaskApprovalsChangedMessage(Guid TaskId);
+public record TaskReviewedMessage(Guid TaskId, string Title, bool Approved, string? Note, string ReviewerName);
 
 // (YENİ) UserId: bakiyesi değişen kişi. Year: değişikliğin ilgili olduğu yıl.
 public record LeaveBalanceChangedMessage(Guid UserId, int Year);

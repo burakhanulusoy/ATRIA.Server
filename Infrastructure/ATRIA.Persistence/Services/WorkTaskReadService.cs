@@ -22,7 +22,8 @@ public class WorkTaskReadService(AppDbContext context) : IWorkTaskReadService
     public async Task<(IReadOnlyList<WorkTask> Tasks, int TotalCount)> GetUserTasksPageAsync(
         Guid userId, WorkTaskFilter? filter, DateOnly today, int page, int pageSize, CancellationToken cancellationToken = default)
     {
-        IQueryable<WorkTask> query = InMyTasks(context.WorkTasks.AsNoTracking()).Where(t => t.AssigneeId == userId);
+        // Toplantı adı: görev kartında "Sprint Planlama'dan" yazısı
+        IQueryable<WorkTask> query = InMyTasks(context.WorkTasks.AsNoTracking().Include(t => t.Meeting)).Where(t => t.AssigneeId == userId);
 
         switch (filter)
         {
@@ -65,7 +66,8 @@ public class WorkTaskReadService(AppDbContext context) : IWorkTaskReadService
     public async Task<IReadOnlyList<WorkTask>> GetUserTasksDueBetweenAsync(
         Guid userId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
     {
-        return await InMyTasks(context.WorkTasks.AsNoTracking())
+        // Toplantı bilgisiyle: takvimde güne tıklayınca görevler toplantıya göre gruplanır
+        return await InMyTasks(context.WorkTasks.AsNoTracking().Include(t => t.Meeting))
             .Where(t => t.AssigneeId == userId && t.DueDate >= from && t.DueDate <= to)
             .OrderBy(t => t.DueDate)
             .ThenBy(t => t.CreatedAt)
@@ -104,4 +106,83 @@ public class WorkTaskReadService(AppDbContext context) : IWorkTaskReadService
             .ThenBy(t => t.DueDate)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<TaskApprovalRow>> GetAwaitingApprovalTasksAsync(CancellationToken cancellationToken = default)
+    {
+        return await context.WorkTasks
+            .Where(t => t.Kind == WorkTaskKind.Meeting && t.ReleasedAt != null && t.Status == WorkTaskStatus.AwaitingApproval)
+            .OrderBy(t => t.CompletedAt)
+            .Select(t => new TaskApprovalRow(
+                t.Id,
+                t.Title,
+                t.Note,
+                t.DueDate,
+                t.CompletedAt,
+                t.AssigneeId,
+                t.Assignee.FirstName,
+                t.Assignee.LastName,
+                t.Assignee.DepartmentId,
+                t.Assignee.Department != null ? t.Assignee.Department.Name : null,
+                t.AssignedById,
+                t.MeetingId,
+                t.Meeting != null ? t.Meeting.Title : null))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<(IReadOnlyList<TeamTaskRow> Rows, int TotalCount)> GetTeamTasksPageAsync(
+        IReadOnlyCollection<Guid>? departmentIds, WorkTaskFilter? filter, DateOnly today, int page, int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        // Sadece kişiye düşmüş toplantı görevleri (kişisel görevler kişinin kendisine özel)
+        IQueryable<WorkTask> query = context.WorkTasks
+            .Where(t => t.Kind == WorkTaskKind.Meeting && t.ReleasedAt != null);
+
+        if (departmentIds is not null)
+        {
+            query = query.Where(t => t.Assignee.DepartmentId != null && departmentIds.Contains(t.Assignee.DepartmentId.Value));
+        }
+
+        switch (filter)
+        {
+            case WorkTaskFilter.ToDo:
+                query = query.Where(t => t.Status == WorkTaskStatus.ToDo && t.DueDate >= today);
+                break;
+            case WorkTaskFilter.Overdue:
+                query = query.Where(t => t.Status == WorkTaskStatus.ToDo && t.DueDate < today);
+                break;
+            case WorkTaskFilter.AwaitingApproval:
+                query = query.Where(t => t.Status == WorkTaskStatus.AwaitingApproval);
+                break;
+            case WorkTaskFilter.Done:
+                query = query.Where(t => t.Status == WorkTaskStatus.Done);
+                break;
+        }
+
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        // Sıralama Görevlerim'le aynı: açık görevler önce, en yakın bitiş üstte; Yapıldı filtresinde en yeni üstte
+        IOrderedQueryable<WorkTask> ordered = filter == WorkTaskFilter.Done
+            ? query.OrderByDescending(t => t.DueDate).ThenByDescending(t => t.CompletedAt)
+            : query.OrderBy(t => t.Status == WorkTaskStatus.Done).ThenBy(t => t.DueDate).ThenBy(t => t.CreatedAt);
+
+        List<TeamTaskRow> rows = await ordered
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(t => new TeamTaskRow(
+                t.Id,
+                t.Title,
+                t.DueDate,
+                t.Status,
+                t.CompletedAt,
+                t.AssigneeId,
+                t.Assignee.FirstName,
+                t.Assignee.LastName,
+                t.Assignee.Department != null ? t.Assignee.Department.Name : null,
+                t.MeetingId,
+                t.Meeting != null ? t.Meeting.Title : null))
+            .ToListAsync(cancellationToken);
+
+        return (rows, totalCount);
+    }
+
 }

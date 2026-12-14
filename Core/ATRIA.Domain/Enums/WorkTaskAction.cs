@@ -12,5 +12,11 @@ public enum WorkTaskAction
     CancelRequested = 7,   // Kişi kabul ettiği görevin iptalini istedi (not: gerekçe)
     CancelApproved = 8,    // Yönetici iptal isteğini kabul etti: görev kişinin isteğiyle kaldırıldı
     CancelDeclined = 9,    // Yönetici iptal isteğini reddetti ya da toplantı istek yanıtlanmadan bitti: görev kişide kalır
-    AutoCancelled = 10     // Toplantı otomatik kapandı, yanıt alınamadı: görev iptal oldu
+    AutoCancelled = 10,    // Toplantı otomatik kapandı, yanıt alınamadı: görev iptal oldu
+
+    // ---------- Toplantıdan sonra (Görevlerim) ----------
+    Completed = 11,         // Kişi "Yaptım" dedi: onay bekliyor (ya da onay gerekmiyorsa doğrudan yapıldı)
+    CompletionUndone = 12,  // Kişi onay beklerken "Yaptım"ı geri aldı
+    Approved = 13,          // Onaylayıcı onayladı: Yapıldı
+    Returned = 14           // Onaylayıcı onaylamadı (not zorunlu): görev tekrar Yapılacak
 }

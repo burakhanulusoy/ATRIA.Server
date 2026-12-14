@@ -19,7 +19,7 @@ public class GetTaskHandler(
 {
     public async Task<BaseResult<WorkTaskResult>> Handle(GetTaskQuery request, CancellationToken cancellationToken)
     {
-        WorkTask? task = await taskRepository.GetByIdAsync(request.Id);
+        WorkTask? task = await taskRepository.GetByIdAsync(request.Id, t => t.Meeting);   // Toplantı adıyla
 
         // Toplantı sürerken verilen görev henüz kişiye düşmedi: Görevlerim'de yok (toplantının görev listesinde)
         bool notReleasedYet = task is not null && task.Kind == WorkTaskKind.Meeting && task.ReleasedAt is null;

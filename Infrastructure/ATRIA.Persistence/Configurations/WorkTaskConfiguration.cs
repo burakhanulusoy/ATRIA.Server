@@ -19,6 +19,7 @@ public class WorkTaskConfiguration : IEntityTypeConfiguration<WorkTask>
         builder.Property(t => t.MeetingState).HasConversion<string>().HasMaxLength(20);
         builder.Property(t => t.RejectionReason).HasMaxLength(500);
         builder.Property(t => t.CancelRequestReason).HasMaxLength(500);
+        builder.Property(t => t.ReviewNote).HasMaxLength(500);
         builder.HasIndex(t => t.MeetingId);   // Toplantının görev listesi
 
         // Görevlerim takvimi: kişinin görevleri bitiş tarihine göre

@@ -39,5 +39,9 @@ public class WorkTask : CompanyEntity
     // Toplantı bitince kişiye düştüğü an (UTC). Doluysa Görevlerim'de görünür ve artık değiştirilemez.
     public DateTime? ReleasedAt { get; set; }
 
+    // Onaylayıcının son iade notu ("Onaylamadım, sunumdaki rakamları güncelle"). Kişi görev kartında görür;
+    // görev onaylanınca temizlenir.
+    public string? ReviewNote { get; set; }
+
     public ICollection<WorkTaskHistory> History { get; set; } = [];
 }

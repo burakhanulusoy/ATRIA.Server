@@ -122,6 +122,54 @@ public static class WorkTaskEndpoints
         // =====================================================================
 
 
+        // =====================================================================
+        // GÖREV ONAYI VE EKİBİN GÖREVLERİ (toplantı görevleri)
+        // Kim onaylar: kişinin departman yöneticisi > yoksa görevi veren > o da aktif değilse müdür.
+        // Müdürün ve departman yöneticisinin kendi görevinde onay yok. Onaylayıcı her seferinde o anki duruma göre hesaplanır.
+        // =====================================================================
+
+        // GET /api/tasks/approvals
+        // NE YAPAR: Onayımı bekleyen toplantı görevleri (eskiden yeniye); completedLate: bitiş tarihinden sonra mı "Yaptım" dedi.
+        // KİM: Onaylayıcı olan herkes (kimseyi beklemiyorsa boş liste).
+        // ANGULAR: "Onay bekleyen görevler" listesi ve menüdeki sayaç (liste uzunluğu); TaskApprovalsChanged gelince yenilenir.
+        tasks.MapGet("/approvals", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetTaskApprovalsQuery(), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/tasks/{id}/approve
+        // NE YAPAR: Onaylar: görev "Yapıldı" olur ve geri açılmaz. Görevin sahibine SignalR TaskReviewed gider.
+        // KİM: Görevin şu anki onaylayıcısı.
+        // ANGULAR: Onay bekleyen görevler listesindeki "Onayla".
+        tasks.MapPost("/{id:guid}/approve", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new ApproveTaskCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/tasks/{id}/return
+        // NE YAPAR: Onaylamaz (not zorunlu): görev tekrar "Yapılacak" olur, not görev kartında (reviewNote) durur,
+        //           kişiye SignalR TaskReviewed gider.
+        // KİM: Görevin şu anki onaylayıcısı.
+        // ANGULAR: Onay bekleyen görevler listesindeki "Onaylama" (not penceresiyle).
+        // GÖVDE: { "note": "Sunumdaki rakamları güncelle" }
+        tasks.MapPost("/{id:guid}/return", async (Guid id, ReturnTaskBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new ReturnTaskCommand(id, body.Note), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/tasks/team?departmentId=...&filter=Overdue&page=1
+        // NE YAPAR: Ekibin toplantı görevleri, 10'arlı sayfa (filtre ve sıralama Görevlerim'le aynı).
+        //           Departman yöneticisi kendi departmanını, müdür bütün departmanları görür (departmentId ile süzer).
+        // KİM: Departman yöneticileri ve müdür (diğerleri 403; kişisel görevler hiç görünmez).
+        // ANGULAR: "Ekibin görevleri" sayfası; müdürde departman seçici.
+        tasks.MapGet("/team", async (Guid? departmentId, WorkTaskFilter? filter, int? page, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetTeamTasksQuery(departmentId, filter, page), cancellationToken);
+            return response.ToHttpResult();
+        });
 
 
 
@@ -133,4 +181,5 @@ public static class WorkTaskEndpoints
 
     // İstek gövdesi (ekleme ve düzenleme aynı alanları kullanır)
     public record PersonalTaskBody(string Title, string? Note, DateOnly DueDate);
+    public record ReturnTaskBody(string Note);
 }

@@ -40,3 +40,19 @@ public class UpdatePersonalTaskValidator : AbstractValidator<UpdatePersonalTaskC
             .InclusiveBetween(2000, 2100).WithMessage("Geçerli bir tarih seçin.");
     }
 }
+
+
+// İade notu zorunlu (proje kuralı): kişi neyi düzelteceğini bilsin
+public class ReturnTaskValidator : AbstractValidator<ReturnTaskCommand>
+{
+    public const int NoteMaxLength = 500;
+
+    public ReturnTaskValidator()
+    {
+        RuleFor(x => x.Note)
+            .Must(note => !string.IsNullOrWhiteSpace(note)).WithMessage("Onaylamama sebebini yazın.")
+            .MaximumLength(NoteMaxLength).WithMessage($"Not en fazla {NoteMaxLength} karakter olabilir.");
+    }
+}
+
+
