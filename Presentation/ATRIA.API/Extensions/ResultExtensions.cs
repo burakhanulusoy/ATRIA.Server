@@ -40,4 +40,18 @@ public static class ResultExtensions
                 return Results.BadRequest(result);                                     // 400
         }
     }
+
+
+    // Dosya indiren uçlar için (Excel, PDF): hata varsa normal JSON hata cevabı (400/403/404/409), yoksa dosya.
+    // Results.File dosyayı "indirilecek dosya" olarak gönderir (Content-Disposition: attachment; filename=...).
+    public static IResult ToFileResult(this BaseResult<ExportFileResult> result)
+    {
+        if (!result.IsSuccessful)
+        {
+            return result.ToHttpResult();
+        }
+
+        ExportFileResult file = result.Data!;
+        return Results.File(file.Content, file.ContentType, file.FileName);
+    }
 }

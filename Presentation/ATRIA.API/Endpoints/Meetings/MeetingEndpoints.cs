@@ -368,6 +368,58 @@ public static class MeetingEndpoints
 
 
 
+        // =====================================================================
+        // GEÇMİŞ VE TUTANAK (sadece biten toplantılar)
+        // Kim görür (14 Aralık 2026 kararları): müdür hepsini; İK gizliler hariç hepsini; departman yöneticisi kendi
+        // departmanının toplantılarını ve katıldıklarını; çalışan sadece katıldıklarını (odaya en az bir kez girdiği).
+        // Gizli toplantıyı bittikten sonra SADECE müdür görür (katılımcılar da göremez).
+        // Kurallar: Application/Features/Meetings/Helpers/MeetingHistoryPolicy.cs
+        // =====================================================================
+
+        // GET /api/meetings/history?from=2026-11-15&to=2026-12-14&type=Department&departmentId=...&search=sprint&page=1
+        // NE YAPAR: Biten toplantılar, en yeni üstte, 10'arlı sayfa: süre, katılımcı ve görev sayısı.
+        //           Tarih verilmezse son 30 gün; aralık en fazla 12 ay. departmentId sadece departman toplantılarını süzer.
+        // KİM: Her çalışan (gördükleri yetkiye göre).
+        // ANGULAR: "Toplantılar" tablosu; her satırda "Tutanak" bağlantısı. Departman seçici müdür ve İK'da.
+        meetings.MapGet("/history", async ([AsParameters] GetMeetingHistoryQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/meetings/history/export?from=...&to=...&type=...&departmentId=...&search=...
+        // NE YAPAR: Tablonun Excel'i (ekrandaki filtre, sayfasız), iki sayfa: "Görevler" (kişilere düşen görevler, canlı durum,
+        //           yapıldığı gün, geç yapıldı) ve "Toplantılar" (tarih, açan, katılımcı, süre, görev sayısı).
+        // KİM: Müdür, İK ve departman yöneticisi (çalışan 403).
+        // ANGULAR: Toplantılar tablosundaki "Excel" düğmesi.
+        meetings.MapGet("/history/export", async ([AsParameters] ExportMeetingHistoryQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToFileResult();
+        });
+
+        // GET /api/meetings/{id}/minutes
+        // NE YAPAR: Tutanak: toplantı bilgisi, katılımcılar (katıldı / çıkarıldı / davet edildi, katılmadı; ilk giriş, süre),
+        //           görevler (canlı durum, geç yapıldı) ve görev olayları. Olayların hepsini (red gerekçesi, iptal istekleri)
+        //           müdür, İK, departman yöneticisi, açan ve son yönetici görür (showsAllTaskEvents: true); diğerleri
+        //           sadece kendi görevlerinin olaylarını. Süren toplantıda 409.
+        // KİM: Toplantıyı geçmişte görebilen herkes (göremeyene 404).
+        // ANGULAR: Tablodaki "Tutanak" bağlantısının açtığı yan panel.
+        meetings.MapGet("/{id:guid}/minutes", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMeetingMinutesQuery(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/meetings/{id}/minutes/pdf
+        // NE YAPAR: Tutanağın PDF'i: panelde görünenin aynısı, üstte şirket logosu.
+        // KİM: Tutanağı görebilen herkes.
+        // ANGULAR: Tutanak panelindeki "PDF indir".
+        meetings.MapGet("/{id:guid}/minutes/pdf", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new ExportMeetingMinutesQuery(id), cancellationToken);
+            return response.ToFileResult();
+        });
 
 
     }

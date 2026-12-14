@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Application.Features.Meetings.Helpers;
 using ATRIA.Application.Features.Meetings.Results;
 using ATRIA.Application.Mappings;
 using AutoMapper;
@@ -25,5 +26,15 @@ public class MeetingsProfile : Profile
         CreateMap<MeetingMessageRow, MeetingMessageResult>()
             .ForMember(d => d.SenderName, o => o.MapFrom(s => s.SenderFirstName + " " + s.SenderLastName))
             .ForMember(d => d.SentAt, o => o.MapFrom(s => s.CreatedAt));
+
+
+        // Geçmiş ve tutanak
+        CreateMap<MeetingHistoryRow, MeetingHistoryItemResult>()
+            .ForMember(d => d.CreatedByName, o => o.MapFrom(s => s.CreatedByFirstName + " " + s.CreatedByLastName))
+            .ForMember(d => d.DurationMinutes, o => o.MapFrom(s => MeetingHistoryDates.DurationMinutes(s.StartedAt, s.EndedAt)));
+
+        CreateMap<WorkTaskHistoryRow, MeetingMinutesEventResult>()
+            .ForMember(d => d.OccurredAt, o => o.MapFrom(s => s.CreatedAt));
+
     }
 }

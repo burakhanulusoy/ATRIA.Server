@@ -35,4 +35,30 @@ public interface IMeetingReadService
     // Toplantının görev listesi: açık görevler (bekleyen, kabul edilen, reddedilen), verilme sırasıyla.
     // Kaldırılan ve iptal olanlar listede yok (tutanakta görünecek).
     Task<IReadOnlyList<MeetingTaskRow>> GetMeetingTasksAsync(Guid meetingId, CancellationToken cancellationToken = default);
+
+
+    // ---------- GEÇMİŞ VE TUTANAK (sadece biten toplantılar) ----------
+    // Görünürlük scope'ta (MeetingHistoryPolicy ile aynı kural), en yeni üstte.
+
+    // Geçmiş listesi, sayfa sayfa
+    Task<(IReadOnlyList<MeetingHistoryRow> Rows, int TotalCount)> GetHistoryPageAsync(
+        MeetingHistoryScope scope, MeetingHistoryFilter filter, int page, int pageSize, CancellationToken cancellationToken = default);
+
+    // Aynı liste sayfasız (Excel "Toplantılar" sayfası)
+    Task<IReadOnlyList<MeetingHistoryRow>> GetHistoryAsync(
+        MeetingHistoryScope scope, MeetingHistoryFilter filter, CancellationToken cancellationToken = default);
+
+    // Bu toplantılarda kişilere düşen görevler (Excel "Görevler" sayfası)
+    Task<IReadOnlyList<MeetingTaskExportRow>> GetHistoryTasksAsync(
+        MeetingHistoryScope scope, MeetingHistoryFilter filter, CancellationToken cancellationToken = default);
+
+    // Tutanak: katılımcı satırları (ilk giriş sırasıyla, hiç girmeyenler sonda)
+    Task<IReadOnlyList<MeetingMinutesParticipantRow>> GetMinutesParticipantsAsync(Guid meetingId, CancellationToken cancellationToken = default);
+
+    // Tutanak: toplantının bütün görevleri (kaldırılan ve iptal olanlar dahil), verilme sırasıyla
+    Task<IReadOnlyList<MeetingMinutesTaskRow>> GetMinutesTasksAsync(Guid meetingId, CancellationToken cancellationToken = default);
+
+    // Tutanak: görevlerin geçmişi, eskiden yeniye
+    Task<IReadOnlyList<WorkTaskHistoryRow>> GetTaskHistoriesAsync(IReadOnlyCollection<Guid> taskIds, CancellationToken cancellationToken = default);
+
 }

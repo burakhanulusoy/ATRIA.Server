@@ -1,6 +1,5 @@
 ﻿using ATRIA.API.Authorization;
 using ATRIA.API.Extensions;
-using ATRIA.Application.Base;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Queries;
 using ATRIA.Domain.Enums;
@@ -162,17 +161,7 @@ public static class PeopleEndpoints
         people.MapGet("/export", async ([AsParameters] ExportPeopleQuery query, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(query, cancellationToken);
-
-            // Hata varsa (400/403...) normal JSON hata yanıtı; yoksa dosya
-            if (!response.IsSuccessful)
-            {
-                return response.ToHttpResult();
-            }
-
-            ExportFileResult file = response.Data!;
-
-            // Results.File: dosyayı "indirilecek dosya" olarak gönderir (Content-Disposition: attachment; filename=...)
-            return Results.File(file.Content, file.ContentType, file.FileName);
+            return response.ToFileResult();   // Hata varsa JSON hata cevabı, yoksa dosya
         });
 
 

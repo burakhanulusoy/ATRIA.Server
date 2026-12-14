@@ -138,4 +138,175 @@ public class MeetingReadService(AppDbContext context) : IMeetingReadService
             .ToListAsync(cancellationToken);
     }
 
+
+    // =====================================================================
+    // GEÇMİŞ VE TUTANAK (sadece biten toplantılar)
+    // =====================================================================
+
+    public async Task<(IReadOnlyList<MeetingHistoryRow> Rows, int TotalCount)> GetHistoryPageAsync(
+        MeetingHistoryScope scope, MeetingHistoryFilter filter, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        IQueryable<Meeting> query = VisibleEndedMeetings(scope, filter);
+
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        List<MeetingHistoryRow> rows = await ToHistoryRows(query
+                .OrderByDescending(m => m.StartedAt)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize))
+            .ToListAsync(cancellationToken);
+
+        return (rows, totalCount);
+    }
+
+    public async Task<IReadOnlyList<MeetingHistoryRow>> GetHistoryAsync(
+        MeetingHistoryScope scope, MeetingHistoryFilter filter, CancellationToken cancellationToken = default)
+    {
+        return await ToHistoryRows(VisibleEndedMeetings(scope, filter).OrderByDescending(m => m.StartedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MeetingTaskExportRow>> GetHistoryTasksAsync(
+        MeetingHistoryScope scope, MeetingHistoryFilter filter, CancellationToken cancellationToken = default)
+    {
+        // Görünen toplantıların Id'leri alt sorgu olarak kalır (tek SQL: ... WHERE "MeetingId" IN (SELECT ...))
+        IQueryable<Guid?> meetingIds = VisibleEndedMeetings(scope, filter).Select(m => (Guid?)m.Id);
+
+        return await context.WorkTasks
+            .Where(t => t.ReleasedAt != null && meetingIds.Contains(t.MeetingId))
+            .OrderByDescending(t => t.Meeting!.StartedAt)
+            .ThenBy(t => t.CreatedAt)
+            .Select(t => new MeetingTaskExportRow(
+                t.Meeting!.StartedAt,
+                t.Meeting.Title,
+                t.Title,
+                t.Assignee.FirstName,
+                t.Assignee.LastName,
+                t.Assignee.Department != null ? t.Assignee.Department.Name : null,
+                t.DueDate,
+                t.Status,
+                t.CompletedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MeetingMinutesParticipantRow>> GetMinutesParticipantsAsync(Guid meetingId, CancellationToken cancellationToken = default)
+    {
+        return await context.MeetingParticipants
+            .Where(p => p.MeetingId == meetingId)
+            .OrderBy(p => p.FirstJoinedAt == null)          // Hiç girmeyenler sonda
+            .ThenBy(p => p.FirstJoinedAt)
+            .ThenBy(p => p.User.FirstName)
+            .ThenBy(p => p.User.LastName)
+            .Select(p => new MeetingMinutesParticipantRow(
+                p.UserId,
+                p.User.FirstName,
+                p.User.LastName,
+                p.User.Title,
+                p.Status,
+                p.InvitedById,
+                p.FirstJoinedAt,
+                p.ConnectedSeconds))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MeetingMinutesTaskRow>> GetMinutesTasksAsync(Guid meetingId, CancellationToken cancellationToken = default)
+    {
+        return await context.WorkTasks
+            .Where(t => t.MeetingId == meetingId)
+            .OrderBy(t => t.CreatedAt)
+            .Select(t => new MeetingMinutesTaskRow(
+                t.Id,
+                t.Title,
+                t.Note,
+                t.AssigneeId,
+                t.Assignee.FirstName,
+                t.Assignee.LastName,
+                t.DueDate,
+                t.MeetingState!.Value,
+                t.Status,
+                t.ReleasedAt,
+                t.CompletedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<WorkTaskHistoryRow>> GetTaskHistoriesAsync(IReadOnlyCollection<Guid> taskIds, CancellationToken cancellationToken = default)
+    {
+        if (taskIds.Count == 0)
+        {
+            return [];
+        }
+
+        return await context.WorkTaskHistories
+            .Where(h => taskIds.Contains(h.WorkTaskId))
+            .OrderBy(h => h.CreatedAt)
+            .Select(h => new WorkTaskHistoryRow(h.WorkTaskId, h.Action, h.ActorId, h.ActorName, h.Note, h.CreatedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    // Biten toplantılardan kişinin görebildikleri + filtre. Kural MeetingHistoryPolicy.CanSee ile AYNI (14 Aralık 2026):
+    //   Gizli: sadece müdür (katılımcılar da bittikten sonra göremez)
+    //   Müdür ve İK: bütün toplantılar
+    //   Diğerleri: odaya en az bir kez girdikleri + yöneticisi oldukları departmanın departman toplantıları
+    private IQueryable<Meeting> VisibleEndedMeetings(MeetingHistoryScope scope, MeetingHistoryFilter filter)
+    {
+        IQueryable<Meeting> query = context.Meetings
+            .Where(m => m.Status == MeetingStatus.Ended && m.StartedAt >= filter.FromUtc && m.StartedAt < filter.ToUtc);
+
+        if (!scope.IncludesSecret)
+        {
+            query = query.Where(m => m.Type != MeetingType.Secret);
+        }
+
+        if (!scope.SeesAll)
+        {
+            Guid userId = scope.UserId;
+            Guid? managedDepartmentId = scope.ManagedDepartmentId;
+
+            query = query.Where(m =>
+                m.Participants.Any(p => p.UserId == userId && p.FirstJoinedAt != null)
+                || (managedDepartmentId != null && m.Type == MeetingType.Department && m.DepartmentId == managedDepartmentId));
+        }
+
+        if (filter.Type is MeetingType type)
+        {
+            query = query.Where(m => m.Type == type);
+        }
+
+        if (filter.DepartmentId is Guid departmentId)
+        {
+            query = query.Where(m => m.DepartmentId == departmentId);
+        }
+
+        // Başlıkta arama (ILIKE, kişiler listesindeki gibi "%" ve "_" kaçışlı)
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            string escaped = filter.Search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+            string pattern = $"%{escaped}%";
+            query = query.Where(m => EF.Functions.ILike(m.Title, pattern, "\\"));
+        }
+
+        return query;
+    }
+
+    private IQueryable<MeetingHistoryRow> ToHistoryRows(IQueryable<Meeting> meetings)
+    {
+        return meetings.Select(m => new MeetingHistoryRow(
+            m.Id,
+            m.Title,
+            m.Type,
+            m.Department != null ? m.Department.Name : null,
+            m.CreatedBy.FirstName,
+            m.CreatedBy.LastName,
+            m.StartedAt,
+            m.EndedAt,
+            m.EndReason,
+            m.Participants.Count(p => p.FirstJoinedAt != null),
+            context.WorkTasks.Count(t => t.MeetingId == m.Id && t.ReleasedAt != null)));
+    }
+
+
+
+
+
+
 }

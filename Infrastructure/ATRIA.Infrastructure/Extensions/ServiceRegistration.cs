@@ -192,6 +192,13 @@ public static class ServiceRegistration
 
         services.AddScoped<IMeetingJobScheduler, HangfireMeetingJobScheduler>();   // Toplantının gecikmeli işleri (yönetici 60 sn)
 
+        services.AddSingleton<IMeetingHistoryExcelExporter, MeetingHistoryExcelExporter>();   // Toplantı tablosu (Görevler + Toplantılar)
+
+        // Tutanak PDF'i (QuestPDF). Lisans: Community, yıllık brüt geliri 1 milyon USD altındaki şirketlere ücretsiz.
+        // Sınır aşılırsa 90 gün geçiş süresi var; sonra ücretli lisans ya da başka kütüphane (proje notu, 14 Aralık 2026).
+        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+        services.AddSingleton<IMeetingMinutesPdfRenderer, MeetingMinutesPdfRenderer>();
+
         return services;
     }
 }

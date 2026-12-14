@@ -22,4 +22,13 @@ public static class AppTimeZone
     {
         return DateOnly.FromDateTime(ToTurkeyTime(DateTime.UtcNow));
     }
+
+
+    // Türkiye'de o günün başladığı an (00:00), UTC olarak. Tarih aralığı filtreleri bununla kurulur:
+    // 1-14 Aralık = [1 Aralık 00:00, 15 Aralık 00:00), ikisi de Türkiye saatiyle.
+    public static DateTime TurkeyDayStartUtc(DateOnly date)
+    {
+        DateTime local = DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Unspecified);
+        return TimeZoneInfo.ConvertTimeToUtc(local, Turkey);
+    }
 }

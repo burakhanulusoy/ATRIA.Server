@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Behaviors;
+using ATRIA.Application.Features.CompanySettings.Services;
 using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Application.Features.Meetings.Jobs;
@@ -93,6 +94,12 @@ public static class ServiceRegistration
         services.AddScoped<WorkTaskNotificationService>();
 
 
+        // Toplantı geçmişi ve tutanak: bakan kişi + yetki, tutanağın hazırlanışı (panel ve PDF aynı içerik)
+        services.AddScoped<MeetingHistoryAccess>();
+        services.AddScoped<MeetingMinutesBuilder>();
+
+        // Şirket logosunu dosyalara (Excel, PDF) gömmek için indirir
+        services.AddScoped<CompanyLogoLoader>();
 
 
 

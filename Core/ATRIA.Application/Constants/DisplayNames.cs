@@ -88,4 +88,92 @@ public static class DisplayNames
             default: return status.ToString();
         }
     }
+
+
+    // ---------- TOPLANTILAR (geçmiş, tutanak, Excel, PDF) ----------
+    public static string ForMeetingType(MeetingType type)
+    {
+        switch (type)
+        {
+            case MeetingType.Department: return "Departman toplantısı";
+            case MeetingType.Company: return "Şirket geneli";
+            case MeetingType.Secret: return "Gizli toplantı";
+            default: return type.ToString();
+        }
+    }
+
+    public static string ForMeetingEndReason(MeetingEndReason? reason)
+    {
+        switch (reason)
+        {
+            case MeetingEndReason.EndedByOwner: return "Yönetici bitirdi";
+            case MeetingEndReason.AutoClosed: return "Herkes ayrıldı, kendiliğinden kapandı";
+            default: return string.Empty;
+        }
+    }
+
+    public static string ForAttendance(MeetingAttendance attendance)
+    {
+        switch (attendance)
+        {
+            case MeetingAttendance.Attended: return "Katıldı";
+            case MeetingAttendance.Removed: return "Toplantıdan çıkarıldı";
+            case MeetingAttendance.Absent: return "Davet edildi, katılmadı";
+            default: return attendance.ToString();
+        }
+    }
+
+    // Görevlerim'deki durum. Gecikti ayrı bir durum değil: bitişi geçmiş Yapılacak görev.
+    public static string ForWorkTaskStatus(WorkTaskStatus status, bool isOverdue)
+    {
+        switch (status)
+        {
+            case WorkTaskStatus.ToDo: return isOverdue ? "Gecikti" : "Yapılacak";
+            case WorkTaskStatus.AwaitingApproval: return "Onay bekliyor";
+            case WorkTaskStatus.Done: return "Yapıldı";
+            default: return status.ToString();
+        }
+    }
+
+    // Tutanaktaki görevin son hâli: kişiye düştüyse Görevlerim'deki durumu (status dolu), düşmediyse neden düşmediği
+    public static string ForMeetingTaskOutcome(MeetingTaskState state, WorkTaskStatus? status, bool isOverdue)
+    {
+        if (status is not null)
+        {
+            return ForWorkTaskStatus(status.Value, isOverdue);
+        }
+
+        switch (state)
+        {
+            case MeetingTaskState.Withdrawn: return "Kaldırıldı";
+            case MeetingTaskState.Cancelled: return "İptal oldu";
+            case MeetingTaskState.Pending: return "Yanıt bekleniyor";
+            case MeetingTaskState.Accepted: return "Kabul edildi";
+            case MeetingTaskState.Rejected: return "Reddedildi";
+            default: return state.ToString();
+        }
+    }
+
+    // Görev geçmişindeki olay (tutanaktaki "kim, ne zaman, ne yaptı")
+    public static string ForWorkTaskAction(WorkTaskAction action)
+    {
+        switch (action)
+        {
+            case WorkTaskAction.Assigned: return "Görevi verdi";
+            case WorkTaskAction.Accepted: return "Kabul etti";
+            case WorkTaskAction.Rejected: return "Reddetti";
+            case WorkTaskAction.Edited: return "Görevi düzenledi, tekrar sordu";
+            case WorkTaskAction.Reassigned: return "Görevi başkasına verdi";
+            case WorkTaskAction.Withdrawn: return "Görevi kaldırdı";
+            case WorkTaskAction.CancelRequested: return "İptal istedi";
+            case WorkTaskAction.CancelApproved: return "İptal isteğini kabul etti";
+            case WorkTaskAction.CancelDeclined: return "İptal isteğini reddetti";
+            case WorkTaskAction.AutoCancelled: return "Görev iptal oldu";
+            case WorkTaskAction.Completed: return "\"Yaptım\" dedi";
+            case WorkTaskAction.CompletionUndone: return "\"Yaptım\"ı geri aldı";
+            case WorkTaskAction.Approved: return "Onayladı";
+            case WorkTaskAction.Returned: return "Onaylamadı, geri gönderdi";
+            default: return action.ToString();
+        }
+    }
 }
