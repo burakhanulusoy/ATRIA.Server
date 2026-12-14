@@ -2,7 +2,8 @@
 
 namespace ATRIA.Domain.Entities;
 
-// Toplantı içi grup sohbeti. Gizli toplantıda kaydedilmez: toplantı bitince satırlar kalıcı olarak silinir.
+//// Toplantı içi grup sohbeti. Sadece toplantı sürerken yaşar: toplantı bitince (her türde) satırlar kalıcı olarak silinir.
+///
 public class MeetingMessage : CompanyEntity
 {
     public Guid MeetingId { get; set; }

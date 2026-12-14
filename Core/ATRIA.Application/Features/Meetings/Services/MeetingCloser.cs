@@ -10,7 +10,7 @@ namespace ATRIA.Application.Features.Meetings.Services;
 //   Yönetici "Herkes için bitir" dedi (EndMeetingHandler)  -> EndedByOwner
 //   Oda 5 dakika boş kaldı, LiveKit kapattı (webhook)       -> AutoClosed
 // İkisinde de aynı şeyler olur: kayıt bitti olarak işaretlenir, bağlı kalanların süresi kapatılır,
-// gizli toplantının sohbeti kalıcı silinir, ekranlar ve "Toplantıda" durumları güncellenir.
+// // toplantı sohbeti kalıcı silinir, ekranlar ve "Toplantıda" durumları güncellenir.
 public class MeetingCloser(
     IMeetingMessageStore messageStore,
     MeetingNotificationService notifications,
@@ -44,18 +44,15 @@ public class MeetingCloser(
         // 5. adımda buraya: kabul edilmiş görevler kişilere düşer, cevaplanmamış ve reddedilmişler iptal olur.
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // Gizli toplantının sohbeti kaydedilmez (proje kuralı). Kayıt bittikten SONRA: silme hata verirse toplantı
-        // yine biter; hata loga yazılır ve satırlar elle temizlenebilir.
-        if (meeting.Type == MeetingType.Secret)
+        // Toplantı sohbeti sadece toplantı sürerken yaşar (proje kuralı, 14 Aralık 2026): bitince HER türde kalıcı silinir,
+        // tutanakta da yoktur. Kayıt bittikten SONRA: silme hata verirse toplantı yine biter; hata loga yazılır.
+        try
         {
-            try
-            {
-                await messageStore.DeleteAllAsync(meeting.Id, cancellationToken);
-            }
-            catch (Exception exception)
-            {
-                logger.LogError(exception, "Gizli toplantının sohbeti silinemedi. Toplantı: {MeetingId}", meeting.Id);
-            }
+            await messageStore.DeleteAllAsync(meeting.Id, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Toplantı sohbeti silinemedi. Toplantı: {MeetingId}", meeting.Id);
         }
 
         await notifications.MeetingEndedAsync(meeting);
