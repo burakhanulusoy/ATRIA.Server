@@ -199,6 +199,8 @@ public static class ServiceRegistration
         QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
         services.AddSingleton<IMeetingMinutesPdfRenderer, MeetingMinutesPdfRenderer>();
 
+        services.AddScoped<ICallJobScheduler, HangfireCallJobScheduler>();   // Aramanın 45 saniye yedek kontrolü
+
         return services;
     }
 }

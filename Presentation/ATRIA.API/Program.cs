@@ -47,6 +47,13 @@ builder.Services.AddSingleton<IMessagingNotifier, MessagingNotifier>();
 builder.Services.AddSingleton<ILeaveNotifier, LeaveNotifier>();   // (YENİ) İzin talebi değişti sinyali
 builder.Services.AddSingleton<IWorkTaskNotifier, WorkTaskNotifier>();   // Görev onayı: onay listesi ve onay/iade sonucu
 builder.Services.AddHostedService<AwayDetectionService>();   // Hareketsizleri "Uzakta" yapan arka plan görevi
+builder.Services.AddSingleton<ICallNotifier, CallNotifier>();   // Birebir arama: çalıyor, açıldı, bitti
+
+
+
+
+
+
 
 var app = builder.Build();
 

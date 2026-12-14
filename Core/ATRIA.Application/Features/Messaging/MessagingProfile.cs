@@ -23,6 +23,7 @@ public class MessagingProfile : Profile
         CreateMap<ReplyPreviewRow, ReplyPreviewResult>()
             .ForMember(d => d.Preview, o => o.MapFrom(s => s.IsRemoved ? null : Shorten(s.Content)));
 
+        CreateMap<MessageCallRow, MessageCallResult>();
 
         // Özel sohbetin karşı tarafı. Status (canlı durum) handler'da hesaplanır.
         CreateMap<UserCardRow, DirectPartnerResult>()

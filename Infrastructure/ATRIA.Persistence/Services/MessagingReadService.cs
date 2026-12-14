@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using ATRIA.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
@@ -32,7 +33,10 @@ public class MessagingReadService(AppDbContext context) : IMessagingReadService
                 m.ReplyToMessage.Sender != null ? m.ReplyToMessage.Sender.FirstName : null,
                 m.ReplyToMessage.Content,
                 m.ReplyToMessage.IsEncrypted,
-                m.ReplyToMessage.RemovedAt != null));
+                                m.ReplyToMessage.RemovedAt != null),
+        m.Call == null
+            ? null
+            : new MessageCallRow(m.Call.CallerId, m.Call.Outcome!.Value, m.Call.DurationSeconds));
 
     public async Task<IReadOnlyDictionary<Guid, long>> GetLatestSequencesAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken = default)
     {
@@ -62,7 +66,10 @@ public class MessagingReadService(AppDbContext context) : IMessagingReadService
                     m.IsEncrypted,
                     m.RemovedAt != null,
                     m.Kind,
-                    m.CreatedAt))
+                                        m.CreatedAt,
+                    m.Call == null
+                        ? null
+                        : new MessageCallRow(m.Call.CallerId, m.Call.Outcome!.Value, m.Call.DurationSeconds)))
                 .First())
             .ToListAsync(cancellationToken);
 
@@ -74,6 +81,8 @@ public class MessagingReadService(AppDbContext context) : IMessagingReadService
         // Mesajları kişinin üyelik satırıyla birleştir (join): her sohbetin kendi "son okuduğum" sınırı var.
         // Sayılmayanlar: kendi mesajları, silinmiş mesajlar, temizlediği noktadan öncekiler.
         // Asistan mesajının göndereni yok (null): "SenderId == null ||" olmadan SQL'de null karşılaştırması onları dışarıda bırakırdı.
+        // Arama notu sadece CEVAPSIZSA sayılır (açılan ya da reddedilen aramayı kişi zaten gördü). Notun göndereni arayan:
+        // arayanın kendi notu zaten sayılmaz, cevapsız arama sadece arananda okunmamış görünür (14 Aralık 2026 kararı).
         var query =
             from message in context.Messages
             join member in context.ConversationMembers on message.ConversationId equals member.ConversationId
@@ -83,6 +92,7 @@ public class MessagingReadService(AppDbContext context) : IMessagingReadService
                   && message.Sequence > member.ClearedBeforeSequence
                   && (message.SenderId == null || message.SenderId != userId)
                   && message.RemovedAt == null
+                  && (message.Kind != MessageKind.Call || message.Call!.Outcome == CallOutcome.Missed)
             group message by message.ConversationId into g
             select new { ConversationId = g.Key, Count = g.Count() };
 

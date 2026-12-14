@@ -21,7 +21,8 @@ public record MessageRow(
     DateTime? EditedAt,
     bool IsRemoved,
     bool IsPinned,
-    ReplyPreviewRow? ReplyTo);
+    ReplyPreviewRow? ReplyTo,
+    MessageCallRow? Call);
 
 // Sohbet listesindeki önizleme: "Mert: Sürüm notlarını sabitledim..."
 public record LastMessageRow(
@@ -31,8 +32,9 @@ public record LastMessageRow(
     string Content,
     bool IsEncrypted,
     bool IsRemoved,
-    MessageKind Kind,
-    DateTime CreatedAt);
+        MessageKind Kind,
+    DateTime CreatedAt,
+    MessageCallRow? Call);
 
 
 // Bir tepki satırı. Handler'da mesaja ve emojiye göre gruplanır.
@@ -44,3 +46,20 @@ public record AttachmentRow(Guid Id, Guid MessageId, string FileName, string Con
 public record SharedFileRow(Guid Id, Guid MessageId, long Sequence, string FileName, string ContentType, long SizeInBytes, string StorageKey, DateTime CreatedAt);
 
 public record ConversationMemberRow(Guid Id, string FirstName, string LastName, string? ProfilePhotoPath, PresenceStatus ChosenStatus, AccountStatus Status);
+
+
+// Arama notunun bilgisi (Kind = Call): kim aradı, sonuç, süre. Notun metnini Angular bakan kişiye göre yazar.
+public record MessageCallRow(Guid CallerId, CallOutcome Outcome, int DurationSeconds);
+
+
+
+
+
+
+
+
+
+
+
+
+

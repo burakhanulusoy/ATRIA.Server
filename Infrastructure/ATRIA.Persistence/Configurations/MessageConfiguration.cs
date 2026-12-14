@@ -36,6 +36,12 @@ public class MessageConfiguration : IEntityTypeConfiguration<Message>
             .HasForeignKey(m => m.ReplyToMessageId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Arama notu -> arama (sohbette "Görüntülü görüşme · 12 dk")
+        builder.HasOne(m => m.Call)
+            .WithMany()
+            .HasForeignKey(m => m.CallId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne(m => m.Company)
             .WithMany()
             .HasForeignKey(m => m.CompanyId)

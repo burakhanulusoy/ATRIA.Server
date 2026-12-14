@@ -6,6 +6,7 @@ using ATRIA.Application.Features.Messaging.Commands;
 using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.Messaging.Results;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 
@@ -43,6 +44,11 @@ public class EditMessageHandler(
         if (message is null)
         {
             return BaseResult<MessageResult>.NotFound("Mesaj bulunamadı.");
+        }
+        // Arama notu ve Asistan mesajı düzenlenemez (sadece kişinin yazdığı mesaj)
+        if (message.Kind != MessageKind.User)
+        {
+            return BaseResult<MessageResult>.Conflict("Bu mesaj düzenlenemez.");
         }
 
         // Sadece kendi mesajı; hâlâ yazma yetkisi olmalı (departmanı değiştiyse eski kanaldaki mesajını düzenleyemez)

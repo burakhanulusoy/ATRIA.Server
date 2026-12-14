@@ -32,6 +32,12 @@ public class Message : CompanyEntity
     public DateTime? RemovedAt { get; set; }
     public Guid? RemovedById { get; set; }         // Kendisi mi, yönetici mi sildi
 
+
+    // Arama notuysa (Kind = Call) bağlı olduğu arama: sonuç ve süre buradan okunur
+    public Guid? CallId { get; set; }
+    public Call? Call { get; set; }
+
+
     public DateTime? PinnedAt { get; set; }        // Kanalda sabitlenmiş mesaj
     public Guid? PinnedById { get; set; }
 

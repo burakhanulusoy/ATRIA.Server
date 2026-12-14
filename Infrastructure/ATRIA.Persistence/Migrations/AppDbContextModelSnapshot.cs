@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214162835_mig_task_approval";
+    public override string LastMigrationId => "20261214191911_mig_calls";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -190,6 +190,73 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("\"DeskGroupId\" IS NOT NULL");
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.Call", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("AnsweredAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CalleeId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CallerId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("ConversationId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("DurationSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("EndedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Outcome")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("ConversationId");
+
+                b.HasIndex("CalleeId", "Status");
+
+                b.HasIndex("CallerId", "Status");
+
+                b.ToTable("Calls");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Company", b =>
@@ -1143,6 +1210,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<Guid?>("CallId")
+                    .HasColumnType("uuid");
+
                 b.Property<Guid>("CompanyId")
                     .HasColumnType("uuid");
 
@@ -1201,6 +1271,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
+
+                b.HasIndex("CallId");
 
                 b.HasIndex("CompanyId");
 
@@ -1620,6 +1692,41 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("DeskGroup");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.Call", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "Callee")
+                    .WithMany()
+                    .HasForeignKey("CalleeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "Caller")
+                    .WithMany()
+                    .HasForeignKey("CallerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.Conversation", "Conversation")
+                    .WithMany()
+                    .HasForeignKey("ConversationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Callee");
+
+                b.Navigation("Caller");
+
+                b.Navigation("Company");
+
+                b.Navigation("Conversation");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.CompanyHoliday", b =>
             {
                 b.HasOne("ATRIA.Domain.Entities.Company", "Company")
@@ -1949,6 +2056,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Message", b =>
             {
+                b.HasOne("ATRIA.Domain.Entities.Call", "Call")
+                    .WithMany()
+                    .HasForeignKey("CallId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("ATRIA.Domain.Entities.Company", "Company")
                     .WithMany()
                     .HasForeignKey("CompanyId")
@@ -1970,6 +2082,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("SenderId")
                     .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Call");
 
                 b.Navigation("Company");
 

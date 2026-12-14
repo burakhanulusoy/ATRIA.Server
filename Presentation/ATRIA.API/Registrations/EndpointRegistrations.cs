@@ -1,4 +1,5 @@
 ﻿using ATRIA.API.Endpoints.Auth;
+using ATRIA.API.Endpoints.Calls;
 using ATRIA.API.Endpoints.CompanySettings;
 using ATRIA.API.Endpoints.Departments;
 using ATRIA.API.Endpoints.Leaves;
@@ -25,7 +26,7 @@ public static class EndpointRegistrations
         app.MapLeaveEndpoints();
         app.MapWorkTaskEndpoints();
         app.MapMeetingEndpoints();
-
+        app.MapCallEndpoints();
 
 
 

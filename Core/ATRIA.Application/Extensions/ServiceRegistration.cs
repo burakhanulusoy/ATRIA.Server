@@ -1,4 +1,6 @@
 ﻿using ATRIA.Application.Behaviors;
+using ATRIA.Application.Features.Calls.Jobs;
+using ATRIA.Application.Features.Calls.Services;
 using ATRIA.Application.Features.CompanySettings.Services;
 using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.Leaves.Services;
@@ -102,6 +104,10 @@ public static class ServiceRegistration
         services.AddScoped<CompanyLogoLoader>();
 
 
+        // Birebir görüntülü arama: bitiren tek yer (not + oda + bildirim), bildirimler, 45 saniye yedek işi
+        services.AddScoped<CallFinisher>();
+        services.AddScoped<CallNotificationService>();
+        services.AddScoped<CallRingTimeoutJob>();
 
         return services;
     }

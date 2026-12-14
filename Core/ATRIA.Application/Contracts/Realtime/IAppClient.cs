@@ -100,6 +100,20 @@ public interface IAppClient
 
 
 
+    // ---------- BİREBİR ARAMA ----------
+    // (Arananın bütün sekmelerine) Arama geliyor: "Ahmet Yılmaz arıyor" penceresi (Aç / Reddet), zil sesi.
+    Task CallIncoming(CallIncomingMessage message);
+
+    // (İki tarafın bütün sekmelerine) Aranan açtı. Arayan görüntüyü bekler; arananın DİĞER sekmelerinde çalma durur.
+    Task CallAccepted(CallAcceptedMessage message);
+
+    // (İki tarafın bütün sekmelerine) Arama bitti: reddedildi, vazgeçildi, cevapsız kaldı ya da kapatıldı.
+    // Angular pencereyi/odayı kapatır. Reddedildiyse arayana "Ahmet şu an cevap veremiyor".
+    // Sohbetteki not ayrıca MessageCreated ile gelir.
+    Task CallEnded(CallEndedMessage message);
+
+
+
 
 }
 
@@ -140,3 +154,15 @@ public record MeetingOwnerChangedMessage(Guid MeetingId, Guid NewOwnerId, string
 
 public record MeetingTasksChangedMessage(Guid MeetingId);
 public record MeetingTasksAutoCancelledMessage(Guid MeetingId, string Title, int CancelledCount);
+
+
+// ---------- BİREBİR ARAMA ----------
+public record CallIncomingMessage(Guid CallId, Guid ConversationId, Guid CallerId, string CallerName, string? CallerPhotoUrl);
+public record CallAcceptedMessage(Guid CallId);
+public record CallEndedMessage(Guid CallId, CallOutcome Outcome, CallEndReason Reason, Guid? EndedById);
+
+
+
+
+
+

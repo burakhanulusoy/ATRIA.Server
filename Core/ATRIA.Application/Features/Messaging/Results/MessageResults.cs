@@ -18,6 +18,20 @@ public class MessageResult
     public ReplyPreviewResult? ReplyTo { get; set; }
     public IReadOnlyList<ReactionResult> Reactions { get; set; } = [];
     public IReadOnlyList<AttachmentResult> Attachments { get; set; } = [];
+    public MessageCallResult? Call { get; set; }         // Arama notunda dolu (Kind = Call)
+
+}
+
+// Arama notu. Angular metni bakan kişiye göre yazar (14 Aralık 2026 kararı):
+//   Completed: "Görüntülü görüşme · 12 dk" (iki tarafa)
+//   Declined : arayana "Ahmet aramayı reddetti", aranana "Aramayı reddettiniz"
+//   Missed   : arayana "Aradınız, cevap yok", aranana "Cevapsız görüntülü arama"
+// Arayan = mesajın göndereni (sender) = CallerId.
+public class MessageCallResult
+{
+    public Guid CallerId { get; set; }
+    public CallOutcome Outcome { get; set; }
+    public int DurationSeconds { get; set; }
 }
 
 public class MessageSenderResult

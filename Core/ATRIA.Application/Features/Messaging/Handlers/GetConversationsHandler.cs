@@ -2,6 +2,7 @@
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Application.Features.Calls.Helpers;
 using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.Messaging.Queries;
 using ATRIA.Application.Features.Messaging.Results;
@@ -162,8 +163,8 @@ public class GetConversationsHandler(
             Description = conversation.Description,
             DepartmentId = conversation.DepartmentId,
             LastMessageAt = last?.CreatedAt,
-            LastMessageSenderName = last?.SenderFirstName,
-            LastMessagePreview = BuildPreview(last),
+            LastMessageSenderName = last?.Kind == MessageKind.Call ? null : last?.SenderFirstName,   // Arama notunda "Ahmet:" yok
+            LastMessagePreview = BuildPreview(last, viewer.UserId),
             UnreadCount = unread,
             IsMuted = member?.IsMuted ?? false,
             IsPinned = member?.IsPinned ?? false,
@@ -171,11 +172,18 @@ public class GetConversationsHandler(
         };
     }
 
-    private static string? BuildPreview(LastMessageRow? last)
+    // Listedeki önizleme yazısı. viewerId: listeye bakan kişi (arama notunun metni ona göre değişir).
+    private static string? BuildPreview(LastMessageRow? last, Guid viewerId)
     {
         if (last is null)
         {
             return null;
+        }
+
+        // Arama notu: bakan kişiye göre ("Cevapsız görüntülü arama" / "Aradınız, cevap yok")
+        if (last.Kind == MessageKind.Call && last.Call is not null)
+        {
+            return CallTexts.Preview(last.Call, viewerId);
         }
 
         if (last.IsRemoved)

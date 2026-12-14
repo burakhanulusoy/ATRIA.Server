@@ -1,0 +1,644 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <title>Atria · Birebir arama testi (geçici)</title>
+    <!--
+        GEÇİCİ TEST SAYFASI: Angular'a geçince SİLİNECEK (meeting-test.html gibi).
+        Adres: http://localhost:5125/dev/call-test.html  (sadece geliştirmede açılır)
+        İki pencerede iki kişi (biri gizli pencere): biri arar, diğerinde çalar.
+    -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
+    <style>
+        body {
+            font-family: Segoe UI, Arial, sans-serif;
+            background: #10132E;
+            color: #E5E7EB;
+            margin: 20px;
+            font-size: 13px;
+        }
+
+        h1 {
+            font-size: 20px;
+            margin: 0 0 4px;
+        }
+
+        h2 {
+            font-size: 14px;
+            margin: 16px 0 6px;
+            color: #A5B4FC;
+        }
+
+        p {
+            color: #9CA3AF;
+            margin: 4px 0 10px;
+        }
+
+        textarea, input {
+            box-sizing: border-box;
+            background: #181C3A;
+            color: #E5E7EB;
+            border: 1px solid #2E3466;
+            border-radius: 6px;
+            padding: 7px;
+            font-size: 12px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 54px;
+        }
+
+        .row {
+            display: flex;
+            gap: 6px;
+            margin: 6px 0;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        button {
+            background: #3443C9;
+            color: white;
+            border: 0;
+            border-radius: 6px;
+            padding: 6px 10px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+            button.secondary {
+                background: #2E3466;
+            }
+
+            button.green {
+                background: #15803D;
+            }
+
+            button.red {
+                background: #B91C1C;
+            }
+
+            button.small {
+                padding: 3px 7px;
+                font-size: 11px;
+            }
+
+            button:disabled {
+                opacity: .4;
+                cursor: default;
+            }
+
+        .columns {
+            display: grid;
+            grid-template-columns: 320px 1fr 340px;
+            gap: 16px;
+        }
+
+        .card {
+            background: #181C3A;
+            border: 1px solid #2E3466;
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-bottom: 6px;
+            cursor: pointer;
+        }
+
+            .card.selected {
+                border-color: #A5B4FC;
+            }
+
+            .card .title {
+                font-weight: 600;
+                display: flex;
+                justify-content: space-between;
+            }
+
+            .card .meta {
+                color: #9CA3AF;
+                font-size: 12px;
+                margin-top: 2px;
+            }
+
+        .badge {
+            background: #B91C1C;
+            border-radius: 10px;
+            padding: 0 7px;
+            font-size: 11px;
+        }
+
+        .notice {
+            background: #3443C9;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 6px;
+            font-size: 14px;
+        }
+
+        #status {
+            background: #1E2350;
+            border: 1px dashed #3443C9;
+            border-radius: 8px;
+            padding: 8px 10px;
+            min-height: 20px;
+        }
+
+        #grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .tile {
+            position: relative;
+            background: #181C3A;
+            border-radius: 10px;
+            overflow: hidden;
+            aspect-ratio: 16 / 9;
+        }
+
+            .tile video {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+            }
+
+            .tile .name {
+                position: absolute;
+                left: 8px;
+                bottom: 8px;
+                background: rgba(0,0,0,.55);
+                padding: 2px 8px;
+                border-radius: 4px;
+                font-size: 12px;
+            }
+
+        #messages {
+            background: #0B0E24;
+            border-radius: 6px;
+            padding: 8px;
+            height: 360px;
+            overflow: auto;
+        }
+
+        .msg {
+            margin-bottom: 6px;
+        }
+
+            .msg b {
+                color: #A5B4FC;
+            }
+
+            .msg .time {
+                color: #6B7280;
+                font-size: 11px;
+                margin-left: 4px;
+            }
+
+            .msg.call {
+                background: #181C3A;
+                border-radius: 6px;
+                padding: 4px 8px;
+                display: inline-block;
+            }
+
+                .msg.call.missed {
+                    color: #FCA5A5;
+                }
+
+        #log {
+            background: #0B0E24;
+            border-radius: 6px;
+            padding: 8px;
+            height: 150px;
+            overflow: auto;
+            font-family: Consolas, monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Birebir arama testi</h1>
+    <p>
+        Postman'deki giriş yanıtından <b>accessToken</b>'ı yapıştır ve <b>Bağlan</b>'a bas. Her pencerede farklı bir kişi (biri gizli pencere).
+        Aynı bilgisayarda yankı olmaması için birinde mikrofonu kapat ya da kulaklık kullan.
+    </p>
+    <textarea id="token" placeholder="accessToken"></textarea>
+    <div class="row">
+        <button id="connect">Bağlan</button>
+        <span id="me"></span>
+    </div>
+
+    <div class="columns">
+        <!-- SOL: özel sohbetler -->
+        <div>
+            <h2>Özel sohbetler</h2>
+            <div class="row">
+                <input id="partner-id" placeholder="Kişi Id (yeni sohbet)" style="flex: 1" />
+                <button id="start-direct" class="secondary">Sohbet aç</button>
+            </div>
+            <div id="conversations"></div>
+        </div>
+
+        <!-- ORTA: arama -->
+        <div>
+            <h2>Arama</h2>
+            <div id="notices"></div>
+            <div id="status">Arama yok.</div>
+            <div class="row">
+                <button id="call" disabled>📹 Görüntülü ara</button>
+                <button id="cancel" class="red" disabled>Vazgeç</button>
+                <button id="end" class="red" disabled>Kapat</button>
+                <button id="mic" class="secondary" disabled>Mikrofon</button>
+                <button id="camera" class="secondary" disabled>Kamera</button>
+                <button id="screen" class="secondary" disabled>Ekran paylaş</button>
+                <button id="audio" class="secondary" style="display: none">Sesi aç</button>
+            </div>
+            <div id="grid"></div>
+        </div>
+
+        <!-- SAĞ: seçili sohbetin mesajları -->
+        <div>
+            <h2 id="chat-title">Sohbet</h2>
+            <div id="messages"></div>
+            <div class="row">
+                <button id="mark-read" class="secondary" disabled>Okudum (rozeti sıfırla)</button>
+            </div>
+        </div>
+    </div>
+
+    <h2>Kayıt</h2>
+    <div id="log"></div>
+
+    <script>
+        const { Room, RoomEvent, Track, VideoPresets } = LivekitClient;
+        const RING_SECONDS = 30;   // Angular'daki sayaç (sunucunun yedeği 45. saniyede)
+
+        let token = '';
+        let myId = null;
+        let room = null;
+        let selectedConversation = null;   // { id, partnerName }
+        let currentCall = null;            // { callId, isCaller, partnerName, status }
+        let ringTimer = null;
+        let lastSequence = 0;
+
+        // SignalR'da enum'lar SAYI, API cevaplarında METİN gelir: ikisini de tanı
+        const OUTCOME = { 1: 'Completed', 2: 'Declined', 3: 'Missed' };
+        const REASON = { 1: 'HungUp', 2: 'Declined', 3: 'Cancelled', 4: 'NoAnswer' };
+        const name = (map, value) => typeof value === 'number' ? map[value] : value;
+        const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+        // ---------- yardımcılar ----------
+        function log(text) {
+            const line = document.createElement('div');
+            line.textContent = new Date().toLocaleTimeString('tr-TR') + '  ' + text;
+            document.getElementById('log').prepend(line);
+        }
+
+        async function api(method, url, body) {
+            const response = await fetch(url, {
+                method,
+                headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+                body: body ? JSON.stringify(body) : undefined
+            });
+            const text = await response.text();
+            const json = text ? JSON.parse(text) : null;
+            if (!response.ok) {
+                const message = json && json.errors ? json.errors.map(e => e.errorMessage || e).join(' ') : text;
+                log('HATA ' + response.status + ' ' + url + ': ' + message);
+                return undefined;
+            }
+            return json ? json.data : null;
+        }
+
+        function notice(html, buttons) {
+            const box = document.createElement('div');
+            box.className = 'notice';
+            box.innerHTML = html + '<div class="row"></div>';
+            for (const b of buttons) {
+                const button = document.createElement('button');
+                button.textContent = b.text;
+                button.className = b.className || '';
+                button.onclick = async () => { box.remove(); await b.action(); };
+                box.querySelector('.row').appendChild(button);
+            }
+            document.getElementById('notices').prepend(box);
+            return box;
+        }
+
+        function setStatus(text) {
+            document.getElementById('status').textContent = text;
+        }
+
+        // Düğmeler aramanın hâline göre
+        function updateButtons() {
+            const ringingAsCaller = currentCall && currentCall.status === 'Ringing' && currentCall.isCaller;
+            const active = currentCall && currentCall.status === 'Active';
+            document.getElementById('call').disabled = !selectedConversation || !!currentCall;
+            document.getElementById('cancel').disabled = !ringingAsCaller;
+            document.getElementById('end').disabled = !active;
+            for (const id of ['mic', 'camera', 'screen']) {
+                document.getElementById(id).disabled = !room;
+            }
+        }
+
+        // Arama notunun metni, bakan kişiye göre (Angular'da da aynı kural; 14 Aralık 2026 kararı)
+        function callText(call, partnerName) {
+            const outcome = name(OUTCOME, call.outcome);
+            const iAmCaller = call.callerId === myId;
+            if (outcome === 'Completed') {
+                return '📹 Görüntülü görüşme · ' + Math.max(1, Math.round(call.durationSeconds / 60)) + ' dk';
+            }
+            if (outcome === 'Declined') {
+                return iAmCaller ? '📹 ' + partnerName + ' aramayı reddetti' : '📹 Aramayı reddettiniz';
+            }
+            return iAmCaller ? '📹 Aradınız, cevap yok' : '📹 Cevapsız görüntülü arama';
+        }
+
+        // ---------- sohbetler ----------
+        async function loadConversations() {
+            const list = await api('GET', '/api/conversations');
+            const box = document.getElementById('conversations');
+            box.innerHTML = '';
+            if (!list || list.directs.length === 0) {
+                box.innerHTML = '<p>Özel sohbet yok. Kişi Id ile aç.</p>';
+                return;
+            }
+            for (const c of list.directs) {
+                const partnerName = c.otherUser ? c.otherUser.fullName : '?';
+                const card = document.createElement('div');
+                card.className = 'card' + (selectedConversation && selectedConversation.id === c.id ? ' selected' : '');
+                card.innerHTML =
+                    '<div class="title"><span>' + esc(partnerName) + '</span>' + (c.unreadCount > 0 ? '<span class="badge">' + c.unreadCount + '</span>' : '') + '</div>' +
+                    '<div class="meta">' + esc((c.lastMessageSenderName ? c.lastMessageSenderName + ': ' : '') + (c.lastMessagePreview || '')) + '</div>';
+                card.onclick = () => selectConversation(c.id, partnerName);
+                box.appendChild(card);
+            }
+        }
+
+        async function selectConversation(id, partnerName) {
+            selectedConversation = { id, partnerName };
+            document.getElementById('chat-title').textContent = 'Sohbet · ' + partnerName;
+            document.getElementById('mark-read').disabled = false;
+            updateButtons();
+            await loadMessages();
+            await loadConversations();
+        }
+
+        async function loadMessages() {
+            if (!selectedConversation) { return; }
+            const page = await api('GET', '/api/conversations/' + selectedConversation.id + '/messages?take=50');
+            const box = document.getElementById('messages');
+            box.innerHTML = '';
+            if (!page) { return; }
+            for (const m of page.messages) {
+                lastSequence = Math.max(lastSequence, m.sequence);
+                const line = document.createElement('div');
+                const time = new Date(m.createdAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+                if (m.call) {
+                    const missed = name(OUTCOME, m.call.outcome) === 'Missed';
+                    line.className = 'msg call' + (missed ? ' missed' : '');
+                    line.innerHTML = esc(callText(m.call, selectedConversation.partnerName)) + '<span class="time">' + time + '</span>';
+                } else {
+                    line.className = 'msg';
+                    line.innerHTML = '<b>' + esc(m.sender ? m.sender.fullName : 'Asistan') + '</b> ' + esc(m.content || '') + '<span class="time">' + time + '</span>';
+                }
+                box.appendChild(line);
+            }
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // ---------- LiveKit ----------
+        function tile(key, label) {
+            let element = document.getElementById('tile-' + key);
+            if (!element) {
+                element = document.createElement('div');
+                element.className = 'tile';
+                element.id = 'tile-' + key;
+                element.innerHTML = '<div class="name"></div>';
+                document.getElementById('grid').appendChild(element);
+            }
+            element.querySelector('.name').textContent = label;
+            return element;
+        }
+
+        function attachVideo(track, participant) {
+            const isScreen = track.source === Track.Source.ScreenShare;
+            const key = participant.identity + (isScreen ? '-screen' : '');
+            const element = tile(key, participant.name + (isScreen ? ' · ekran' : '') + (participant === room.localParticipant ? ' (sen)' : ''));
+            element.querySelectorAll('video').forEach(v => v.remove());
+            element.prepend(track.attach());
+        }
+
+        async function connectToRoom(serverUrl, livekitToken) {
+            if (room) { await room.disconnect(); }
+            room = new Room({
+                adaptiveStream: true,
+                dynacast: true,
+                videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
+                audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                publishDefaults: { simulcast: true, videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360], red: true, dtx: true }
+            });
+
+            room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+                if (track.kind === Track.Kind.Video) { attachVideo(track, participant); } else { track.attach(); }
+            });
+            room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+                track.detach().forEach(e => e.remove());
+                if (track.source === Track.Source.ScreenShare) { const t = document.getElementById('tile-' + participant.identity + '-screen'); if (t) { t.remove(); } }
+            });
+            room.on(RoomEvent.LocalTrackPublished, publication => {
+                if (publication.track && publication.track.kind === Track.Kind.Video) { attachVideo(publication.track, room.localParticipant); }
+            });
+            room.on(RoomEvent.LocalTrackUnpublished, publication => {
+                if (publication.source === Track.Source.ScreenShare) { const t = document.getElementById('tile-' + room.localParticipant.identity + '-screen'); if (t) { t.remove(); } }
+            });
+            room.on(RoomEvent.ParticipantConnected, p => log(p.name + ' odaya girdi'));
+            room.on(RoomEvent.ParticipantDisconnected, p => { log(p.name + ' odadan ayrıldı'); const t = document.getElementById('tile-' + p.identity); if (t) { t.remove(); } });
+            room.on(RoomEvent.Reconnecting, () => log('Bağlantı koptu, yeniden bağlanılıyor...'));
+            room.on(RoomEvent.Reconnected, () => log('Yeniden bağlandı'));
+            room.on(RoomEvent.Disconnected, () => {
+                log('Odadan çıkıldı');
+                document.getElementById('grid').innerHTML = '';
+                room = null;
+                updateButtons();
+            });
+            room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+                document.getElementById('audio').style.display = room.canPlaybackAudio ? 'none' : 'inline-block';
+            });
+
+            await room.connect(serverUrl, livekitToken);
+            await room.localParticipant.enableCameraAndMicrophone();
+            updateButtons();
+        }
+
+        async function leaveRoom() {
+            if (room) { await room.disconnect(); }
+        }
+
+        // ---------- arama ----------
+        function startRingTimer() {
+            stopRingTimer();
+            let left = RING_SECONDS;
+            ringTimer = setInterval(async () => {
+                left--;
+                if (currentCall && currentCall.status === 'Ringing') { setStatus(currentCall.partnerName + ' aranıyor... (' + left + ' sn)'); }
+                if (left <= 0) {
+                    stopRingTimer();
+                    log('30 saniye doldu: cevapsız');
+                    await api('POST', '/api/calls/' + currentCall.callId + '/cancel');
+                }
+            }, 1000);
+        }
+
+        function stopRingTimer() {
+            if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
+        }
+
+        function callFinishedLocally(text) {
+            stopRingTimer();
+            currentCall = null;
+            setStatus(text);
+            document.getElementById('notices').innerHTML = '';
+            leaveRoom();
+            updateButtons();
+        }
+
+        // Sayfa açılınca: çalan ya da süren aramam var mı? (Angular'da uygulama açılırken)
+        async function resumeCurrentCall() {
+            const current = await api('GET', '/api/calls/current');
+            if (!current) { return; }
+            const status = current.status;
+            currentCall = { callId: current.callId, isCaller: current.isCaller, partnerName: current.partnerName, status };
+            log('Devam eden arama bulundu: ' + status);
+            if (status === 'Ringing' && !current.isCaller) {
+                showIncoming(current.callId, current.partnerName);
+            } else {
+                setStatus(status === 'Active' ? current.partnerName + ' ile görüşmedesin' : current.partnerName + ' aranıyor...');
+                if (current.token) { await connectToRoom(current.serverUrl, current.token); }
+            }
+            updateButtons();
+        }
+
+        function showIncoming(callId, callerName) {
+            setStatus(callerName + ' arıyor...');
+            notice('📹 <b>' + esc(callerName) + '</b> arıyor', [
+                {
+                    text: 'Aç', className: 'green', action: async () => {
+                        const result = await api('POST', '/api/calls/' + callId + '/accept');
+                        if (!result) { return; }
+                        currentCall = { callId, isCaller: false, partnerName: callerName, status: 'Active' };
+                        setStatus(callerName + ' ile görüşmedesin');
+                        await connectToRoom(result.serverUrl, result.token);
+                    }
+                },
+                {
+                    text: 'Reddet', className: 'red', action: async () => {
+                        await api('POST', '/api/calls/' + callId + '/decline');
+                    }
+                }
+            ]);
+        }
+
+        // ---------- düğmeler ----------
+        document.getElementById('connect').onclick = async () => {
+            token = document.getElementById('token').value.trim();
+
+            // Kendi Id'm: token'ın içinde (nameidentifier). Sadece bu test sayfasında.
+            const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+            myId = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'];
+
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl('/hubs/app', { accessTokenFactory: () => token })
+                .withAutomaticReconnect()
+                .build();
+
+            // Arama geliyor (bütün sekmelerimde)
+            connection.on('CallIncoming', m => {
+                log('Arama geliyor: ' + m.callerName);
+                currentCall = { callId: m.callId, isCaller: false, partnerName: m.callerName, status: 'Ringing' };
+                showIncoming(m.callId, m.callerName);
+                updateButtons();
+            });
+
+            // Açıldı: arayan karşı tarafı bekler; arananın DİĞER sekmelerinde çalma durur
+            connection.on('CallAccepted', m => {
+                if (!currentCall || currentCall.callId !== m.callId) { return; }
+                stopRingTimer();
+                if (currentCall.isCaller) {
+                    currentCall.status = 'Active';
+                    setStatus(currentCall.partnerName + ' açtı, görüşmedesin');
+                } else if (!room) {
+                    // Bu sekmede açılmadı: çalmayı durdur
+                    document.getElementById('notices').innerHTML = '';
+                    setStatus('Arama başka bir sekmede açıldı');
+                    currentCall = null;
+                }
+                updateButtons();
+            });
+
+            // Bitti: neden ve sonuç (sohbetteki not ayrıca MessageCreated ile gelir)
+            connection.on('CallEnded', m => {
+                if (!currentCall || currentCall.callId !== m.callId) { return; }
+                const reason = name(REASON, m.reason);
+                const who = currentCall.partnerName;
+                let text = 'Arama bitti';
+                if (reason === 'Declined') { text = currentCall.isCaller ? who + ' şu an cevap veremiyor' : 'Aramayı reddettin'; }
+                if (reason === 'Cancelled' || reason === 'NoAnswer') { text = currentCall.isCaller ? 'Cevap yok' : 'Cevapsız arama: ' + who; }
+                if (reason === 'HungUp') { text = m.endedById === myId ? 'Görüşmeyi kapattın' : who + ' görüşmeyi kapattı'; }
+                log('CallEnded: ' + reason + ' / ' + name(OUTCOME, m.outcome));
+                callFinishedLocally(text);
+            });
+
+            // Yeni mesaj (arama notu dahil): liste ve açık sohbet güncellensin
+            connection.on('MessageCreated', m => {
+                if (m.call) { log('Sohbete arama notu düştü: ' + name(OUTCOME, m.call.outcome)); }
+                loadConversations();
+                if (selectedConversation && selectedConversation.id === m.conversationId) { loadMessages(); }
+            });
+
+            await connection.start();
+            document.getElementById('me').textContent = 'Bağlandın · Id: ' + myId;
+            log('Canlı bildirimlere bağlandın');
+            await loadConversations();
+            await resumeCurrentCall();
+        };
+
+        document.getElementById('start-direct').onclick = async () => {
+            const id = await api('POST', '/api/conversations/direct', { userId: document.getElementById('partner-id').value.trim() });
+            if (id) { log('Sohbet hazır: ' + id); await loadConversations(); }
+        };
+
+        document.getElementById('call').onclick = async () => {
+            const result = await api('POST', '/api/calls', { conversationId: selectedConversation.id });
+            if (!result) { return; }
+            currentCall = { callId: result.callId, isCaller: true, partnerName: selectedConversation.partnerName, status: 'Ringing' };
+            setStatus(selectedConversation.partnerName + ' aranıyor... (' + RING_SECONDS + ' sn)');
+            updateButtons();
+            startRingTimer();
+            await connectToRoom(result.serverUrl, result.token);   // Arayan çalarken odaya girer, kendi kamerasını görür
+        };
+
+        document.getElementById('cancel').onclick = async () => {
+            await api('POST', '/api/calls/' + currentCall.callId + '/cancel');
+        };
+
+        // Kapat: önce API (ikisi için de biter, oda kapanır), sonra odadan çık (CallEnded zaten çıkarır)
+        document.getElementById('end').onclick = async () => {
+            await api('POST', '/api/calls/' + currentCall.callId + '/end');
+        };
+
+        document.getElementById('mark-read').onclick = async () => {
+            await api('PUT', '/api/conversations/' + selectedConversation.id + '/read', { sequence: lastSequence });
+            await loadConversations();
+        };
+
+        document.getElementById('mic').onclick = async () => { await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled); };
+        document.getElementById('camera').onclick = async () => { await room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled); };
+        document.getElementById('screen').onclick = async () => { await room.localParticipant.setScreenShareEnabled(!room.localParticipant.isScreenShareEnabled); };
+        document.getElementById('audio').onclick = async () => { await room.startAudio(); };
+    </script>
+</body>
+</html>

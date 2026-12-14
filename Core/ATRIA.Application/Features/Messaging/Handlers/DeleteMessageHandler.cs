@@ -47,7 +47,11 @@ public class DeleteMessageHandler(
         {
             return BaseResult<MessageResult>.NotFound("Mesaj bulunamadı.");
         }
-
+        // Arama notu silinemez: iki kişinin ortak kaydı, arayan tek başına "herkesten silemez"
+        if (message.Kind == MessageKind.Call)
+        {
+            return BaseResult<MessageResult>.Conflict("Arama notu silinemez.");
+        }
         bool isOwn = message.SenderId == viewer.UserId;
         if (!isOwn && !await CanModerateAsync(conversation, viewer))
         {
