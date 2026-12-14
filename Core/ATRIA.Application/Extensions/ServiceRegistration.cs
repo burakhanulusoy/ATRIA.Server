@@ -74,6 +74,13 @@ public static class ServiceRegistration
         services.AddScoped<LeavePresenceJob>();   // Her gece 00:00: İzinli durumu değişenleri yayınla
         services.AddScoped<PublicHolidayJob>();   // Her yıl 1 Aralık: ertesi yılın sabit tatilleri
 
+        services.AddScoped<MeetingAccessService>();   // Toplantı içi işlemlerin ortak yetki kontrolü
+        services.AddScoped<MeetingCloser>();          // Toplantıyı bitiren tek yer (yönetici ya da otomatik)
+
+
+
+
+
         return services;
     }
 }

@@ -77,7 +77,7 @@ public static class ServiceRegistration
 
 
         services.AddScoped<IMeetingReadService, MeetingReadService>();      // Süren toplantılar ve katılımcılar
-
+        services.AddScoped<IMeetingMessageStore, MeetingMessageStore>();    // Gizli toplantı sohbetinin kalıcı silinmesi
 
 
 

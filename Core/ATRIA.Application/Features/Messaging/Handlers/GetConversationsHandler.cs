@@ -93,14 +93,17 @@ public class GetConversationsHandler(
 
         IReadOnlyList<UserCardRow> cards = await userReadService.GetUserCardsAsync(viewer.CompanyId, partnerIdByConversation.Values.ToList(), cancellationToken);
         IReadOnlyDictionary<Guid, bool> online = await presenceStore.GetOnlineUsersAsync(viewer.CompanyId);
+
         IReadOnlySet<Guid> onLeave = await presenceService.GetUsersOnLeaveTodayAsync(viewer.CompanyId, partnerIdByConversation.Values.ToList(), cancellationToken);
+        IReadOnlySet<Guid> inMeeting = await presenceService.GetUsersInMeetingAsync(viewer.CompanyId, partnerIdByConversation.Values.ToList(), cancellationToken);
+
 
         var partnerById = new Dictionary<Guid, DirectPartnerResult>();
         foreach (UserCardRow card in cards)
         {
             DirectPartnerResult partner = mapper.Map<DirectPartnerResult>(card);
             bool isOnline = online.TryGetValue(card.Id, out bool isAway);
-            partner.Status = PresenceRules.GetEffectiveStatus(onLeave.Contains(card.Id), isOnline, isAway, card.ChosenStatus);
+            partner.Status = PresenceRules.GetEffectiveStatus(onLeave.Contains(card.Id), isOnline, inMeeting.Contains(card.Id), isAway, card.ChosenStatus);
             partnerById[card.Id] = partner;
         }
 

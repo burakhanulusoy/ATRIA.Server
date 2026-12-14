@@ -1,4 +1,6 @@
-﻿namespace ATRIA.Application.Contracts.Infrastructure;
+﻿using ATRIA.Domain.Enums;
+
+namespace ATRIA.Application.Contracts.Infrastructure;
 
 // LiveKit (görüntü ve ses sunucusu) ile konuşan TEK yer. Application LiveKit'in kütüphanesini tanımaz;
 // sadece bu arayüzü ve aşağıdaki basit kayıtları bilir (yarın başka bir sunucuya geçilse handler'lar değişmez).
@@ -13,6 +15,24 @@ public interface ILiveKitService
 
     // LiveKit'ten gelen webhook'u doğrular (imza + gövdenin özeti) ve çözer. Geçersizse null: sahte istek kabul edilmez.
     LiveKitWebhookEvent? ParseWebhook(byte[] body, string? authorizationHeader);
+
+    // ---------- Oda yönetimi (yetki kontrolü handler'da yapılır; buradaki komutlar LiveKit'e sunucudan gider) ----------
+
+    // Kişinin bir yayınını sessize alır (mikrofon, kamera ya da ekran paylaşımı).
+    // Uzaktan AÇMA yok: kişi kendisi açar (gizlilik). Böyle bir yayın yoksa ya da zaten kapalıysa false.
+    Task<bool> MuteTrackAsync(string roomName, Guid userId, MeetingTrackKind kind, CancellationToken cancellationToken = default);
+
+    // Odadaki herkesin mikrofonunu kapatır (exceptUserId hariç: kapatan yönetici). Kaç mikrofon kapatıldı?
+    Task<int> MuteAllMicrophonesAsync(string roomName, Guid exceptUserId, CancellationToken cancellationToken = default);
+
+    // Kişiyi odadan atar (bağlı değilse bir şey yapmaz)
+    Task RemoveParticipantAsync(string roomName, Guid userId, CancellationToken cancellationToken = default);
+
+    // Odayı kapatır: içerideki herkesin bağlantısı kesilir (oda yoksa bir şey yapmaz)
+    Task DeleteRoomAsync(string roomName, CancellationToken cancellationToken = default);
+
+    // El kaldırma: kişinin LiveKit'teki özelliği (attribute). Odadaki herkes ve sonradan girenler görür.
+    Task SetHandRaisedAsync(string roomName, Guid userId, bool raised, CancellationToken cancellationToken = default);
 }
 
 // Tarayıcıya verilen bağlantı bilgisi

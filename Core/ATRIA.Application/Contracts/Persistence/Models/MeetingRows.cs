@@ -14,7 +14,8 @@ public record LiveMeetingRow(
     DateTime StartedAt,
     int Capacity,
     int ConnectedCount,                        // Şu an odaya bağlı kişi sayısı
-    MeetingParticipantStatus? MyStatus);       // Listeyi isteyen kişinin bu toplantıdaki durumu (yoksa null)
+      MeetingParticipantStatus? MyStatus,        // Listeyi isteyen kişinin bu toplantıdaki durumu (yoksa null)
+    DateTime? EmptySince);                     // Odada kimse yoksa: son kişinin çıktığı an (5 dakika sonra kapanır)
 
 // Toplantının bir katılımcısı + kişinin kısa bilgisi (katılımcılar, davetliler, bekleme odası)
 public record MeetingParticipantRow(
@@ -25,3 +26,13 @@ public record MeetingParticipantRow(
     string? ProfilePhotoPath,
     MeetingParticipantStatus Status,
     bool IsConnected);
+
+
+// Toplantı içi sohbetin bir mesajı + gönderenin adı
+public record MeetingMessageRow(
+    Guid Id,
+    Guid SenderId,
+    string SenderFirstName,
+    string SenderLastName,
+    string Content,
+    DateTime CreatedAt);

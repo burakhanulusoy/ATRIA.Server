@@ -114,6 +114,123 @@ public static class MeetingEndpoints
         });
 
         // =====================================================================
+        // YÖNETİM (sadece toplantının yöneticisi)
+        // =====================================================================
+
+        // POST /api/meetings/{id}/end
+        // NE YAPAR: Toplantıyı HERKES İÇİN bitirir: kayıt hemen "bitti" olur, LiveKit odası kapanır, içerideki herkes çıkar.
+        //           İçeridekilere SignalR MeetingEnded gider. Gizli toplantının sohbeti kalıcı silinir.
+        // KİM: Toplantının yöneticisi.
+        // ANGULAR: Yönetici "Ayrıl"a basınca çıkan pencerede "Herkes için bitir" (diğer seçenek "Sadece ayrıl").
+        meetings.MapPost("/{id:guid}/end", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new EndMeetingCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/participants/{userId}/mute
+        // NE YAPAR: Kişinin mikrofonunu, kamerasını ya da ekran paylaşımını kapatır. Uzaktan AÇMA yok (kişi kendisi açar).
+        //           Cevap: bir şey kapatıldı mı (false: zaten kapalıydı).
+        // KİM: Toplantının yöneticisi.
+        // ANGULAR: Katılımcı kutusundaki menü: "Sessize al", "Kamerasını kapat", "Ekran paylaşımını durdur".
+        // GÖVDE: { "kind": "Microphone" }   (Microphone | Camera | ScreenShare)
+        meetings.MapPost("/{id:guid}/participants/{userId:guid}/mute", async (Guid id, Guid userId, MuteBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new MuteParticipantCommand(id, userId, body.Kind), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/mute-all
+        // NE YAPAR: Yönetici dışındaki herkesin mikrofonunu kapatır. Cevap: kapatılan mikrofon sayısı.
+        // KİM: Toplantının yöneticisi.
+        // ANGULAR: Katılımcılar panelinin üstündeki "Herkesi sessize al".
+        meetings.MapPost("/{id:guid}/mute-all", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new MuteAllCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/participants/{userId}/ask-unmute
+        // NE YAPAR: Kişiye SignalR MeetingUnmuteRequested gider: "Zeynep mikrofonunu açmanı istiyor". Açmak kişiye kalır.
+        // KİM: Toplantının yöneticisi.
+        // ANGULAR: Sessizdeki katılımcının menüsünde "Mikrofonunu açmasını iste".
+        meetings.MapPost("/{id:guid}/participants/{userId:guid}/ask-unmute", async (Guid id, Guid userId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new AskToUnmuteCommand(id, userId), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/participants/{userId}/remove
+        // NE YAPAR: Kişiyi toplantıdan çıkarır (içerideki ya da davetli). Odadaysa bağlantısı kesilir, SignalR MeetingRemoved gider.
+        //           Tekrar istek gönderemez; yönetici yeniden davet ederse dönebilir.
+        // KİM: Toplantının yöneticisi (kendini çıkaramaz).
+        // ANGULAR: Katılımcı menüsündeki "Toplantıdan çıkar" (onay penceresiyle).
+        meetings.MapPost("/{id:guid}/participants/{userId:guid}/remove", async (Guid id, Guid userId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new RemoveParticipantCommand(id, userId), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/participants/{userId}/make-owner
+        // NE YAPAR: Yöneticiliği devreder. Sadece şu an odada olan birine.
+        // KİM: Toplantının yöneticisi.
+        // ANGULAR: Katılımcı menüsündeki "Yönetici yap".
+        meetings.MapPost("/{id:guid}/participants/{userId:guid}/make-owner", async (Guid id, Guid userId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new TransferOwnershipCommand(id, userId), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // PUT /api/meetings/{id}/capacity
+        // NE YAPAR: Kapasiteyi değiştirir (2-50). Odadaki kişi sayısının altına düşürülemez.
+        // KİM: Toplantının yöneticisi.
+        // ANGULAR: Toplantı ayarlarındaki kapasite kutusu.
+        // GÖVDE: { "capacity": 20 }
+        meetings.MapPut("/{id:guid}/capacity", async (Guid id, CapacityBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new ChangeMeetingCapacityCommand(id, body.Capacity), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // =====================================================================
+        // TOPLANTI İÇİ (içerideki herkes)
+        // =====================================================================
+
+        // GET /api/meetings/{id}/messages
+        // NE YAPAR: Toplantı sohbetinin tamamı, eskiden yeniye. Yeni mesajlar SignalR MeetingChatMessageCreated ile gelir.
+        // KİM: İçerideki herkes.
+        // ANGULAR: Toplantı ekranının "Sohbet" paneli açılınca.
+        meetings.MapGet("/{id:guid}/messages", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMeetingMessagesQuery(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/messages
+        // NE YAPAR: Sohbete mesaj yazar; içerideki herkese (yazan dahil) SignalR ile gider.
+        //           Gizli toplantının sohbeti toplantı bitince kalıcı silinir.
+        // KİM: İçerideki herkes.
+        // ANGULAR: Sohbet panelindeki yazma kutusu.
+        // GÖVDE: { "content": "Sunumu paylaşıyorum" }
+        meetings.MapPost("/{id:guid}/messages", async (Guid id, MessageBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new SendMeetingMessageCommand(id, body.Content), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/hand
+        // NE YAPAR: El kaldırır ya da indirir. Bilgi LiveKit'te durur (kişinin "hand" özelliği); odadaki herkes ve sonradan
+        //           giren görür. Emoji tepkileri bu uca gelmez: tarayıcı LiveKit veri kanalıyla gönderir.
+        // KİM: İçerideki herkes (sadece kendi eli).
+        // ANGULAR: Alt çubuktaki "El kaldır" düğmesi.
+        // GÖVDE: { "raised": true }
+        meetings.MapPost("/{id:guid}/hand", async (Guid id, HandBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new SetHandRaisedCommand(id, body.Raised), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // =====================================================================
         // LIVEKIT WEBHOOK
         // =====================================================================
 
@@ -137,9 +254,21 @@ public static class MeetingEndpoints
             await mediator.Send(new ProcessLiveKitWebhookCommand(webhookEvent), cancellationToken);
             return Results.Ok();
         }).AllowAnonymous();
+
+
+
+
+
+
+
+
     }
 
     // ---------- İSTEK GÖVDELERİ ----------
     public record StartMeetingBody(string? Title, MeetingType Type, List<Guid>? InviteeIds);
     public record InviteBody(List<Guid> UserIds);
+    public record MuteBody(MeetingTrackKind Kind);
+    public record CapacityBody(int Capacity);
+    public record MessageBody(string Content);
+    public record HandBody(bool Raised);
 }

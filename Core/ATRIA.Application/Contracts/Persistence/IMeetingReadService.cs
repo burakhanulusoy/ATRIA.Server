@@ -18,4 +18,11 @@ public interface IMeetingReadService
 
     // Toplantının bütün katılımcı satırları (içeridekiler, davetliler, bekleyenler, reddedilenler), ada göre
     Task<IReadOnlyList<MeetingParticipantRow>> GetParticipantsAsync(Guid meetingId, CancellationToken cancellationToken = default);
+
+    // Toplantı içi sohbet, eskiden yeniye
+    Task<IReadOnlyList<MeetingMessageRow>> GetMessagesAsync(Guid meetingId, CancellationToken cancellationToken = default);
+
+    // Şu an süren bir toplantının odasına BAĞLI olanlar ("Toplantıda" durumu). userIds null ise şirketin tamamı.
+    // Şirket ELLE verilir (ILeaveReadService.GetUsersOnLeaveAsync gibi): arka plan işlerinden de çağrılır.
+    Task<IReadOnlySet<Guid>> GetUsersInMeetingAsync(Guid companyId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default);
 }

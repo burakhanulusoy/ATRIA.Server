@@ -52,8 +52,8 @@
 
         .row {
             display: flex;
-            gap: 8px;
-            margin: 8px 0;
+            gap: 6px;
+            margin: 6px 0;
             flex-wrap: wrap;
             align-items: center;
         }
@@ -63,7 +63,7 @@
             color: white;
             border: 0;
             border-radius: 6px;
-            padding: 7px 12px;
+            padding: 6px 10px;
             cursor: pointer;
             font-size: 12px;
         }
@@ -80,6 +80,11 @@
                 background: #B91C1C;
             }
 
+            button.small {
+                padding: 3px 7px;
+                font-size: 11px;
+            }
+
             button:disabled {
                 opacity: .4;
                 cursor: default;
@@ -87,7 +92,7 @@
 
         .columns {
             display: grid;
-            grid-template-columns: 360px 1fr;
+            grid-template-columns: 340px 1fr 300px;
             gap: 16px;
         }
 
@@ -109,6 +114,10 @@
                 margin: 2px 0 6px;
             }
 
+            .card.empty {
+                opacity: .55;
+            }
+
         .notice {
             background: #3443C9;
             border-radius: 8px;
@@ -116,10 +125,19 @@
             margin-bottom: 6px;
         }
 
+        #owner-bar {
+            display: none;
+            background: #1E2350;
+            border: 1px dashed #3443C9;
+            border-radius: 8px;
+            padding: 6px 8px;
+        }
+
         #grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
             gap: 10px;
+            margin-top: 8px;
         }
 
         .tile {
@@ -151,6 +169,49 @@
                 font-size: 12px;
             }
 
+        .reaction {
+            position: absolute;
+            right: 12px;
+            bottom: 10px;
+            font-size: 34px;
+            animation: rise 2.5s ease-out forwards;
+            pointer-events: none;
+        }
+
+        @keyframes rise {
+            from {
+                transform: translateY(0);
+                opacity: 1;
+            }
+
+            to {
+                transform: translateY(-120px);
+                opacity: 0;
+            }
+        }
+
+        #chat-list {
+            background: #0B0E24;
+            border-radius: 6px;
+            padding: 8px;
+            height: 320px;
+            overflow: auto;
+        }
+
+            #chat-list .msg {
+                margin-bottom: 6px;
+            }
+
+                #chat-list .msg b {
+                    color: #A5B4FC;
+                }
+
+                #chat-list .msg span {
+                    color: #6B7280;
+                    font-size: 11px;
+                    margin-left: 4px;
+                }
+
         #log {
             background: #0B0E24;
             border-radius: 6px;
@@ -176,6 +237,7 @@
     </div>
 
     <div class="columns">
+        <!-- SOL: başlat, bildirimler, süren toplantılar -->
         <div>
             <h2>Toplantı başlat</h2>
             <div class="row">
@@ -194,10 +256,11 @@
             <h2>Bildirimler</h2>
             <div id="notices"></div>
 
-            <h2>Süren toplantılar <button class="secondary" id="refresh">Yenile</button></h2>
+            <h2>Süren toplantılar <button class="secondary small" id="refresh">Yenile</button></h2>
             <div id="meetings"></div>
         </div>
 
+        <!-- ORTA: toplantı odası -->
         <div>
             <h2>İçinde olduğun toplantı <span id="current-title"></span></h2>
             <div class="row">
@@ -205,14 +268,45 @@
                 <button id="mic" class="secondary" disabled>Mikrofon</button>
                 <button id="camera" class="secondary" disabled>Kamera</button>
                 <button id="screen" class="secondary" disabled>Ekranı paylaş</button>
+                <button id="hand" class="secondary" disabled>✋ El kaldır</button>
                 <button id="audio" class="secondary" style="display: none">Sesi aç</button>
             </div>
-            <div class="row">
-                <input id="invite-ids" placeholder="Davet edilecek Id'ler (virgülle)" style="flex: 1" />
-                <button id="invite" class="secondary" disabled>Davet et</button>
+            <div class="row" id="reactions">
+                <span>Tepki:</span>
+                <button class="secondary small" data-emoji="👍" disabled>👍</button>
+                <button class="secondary small" data-emoji="👏" disabled>👏</button>
+                <button class="secondary small" data-emoji="😂" disabled>😂</button>
+                <button class="secondary small" data-emoji="❤️" disabled>❤️</button>
+                <button class="secondary small" data-emoji="🎉" disabled>🎉</button>
             </div>
+
+            <!-- Sadece yöneticiye görünür -->
+            <div id="owner-bar">
+                <div class="row">
+                    <b>Yönetici:</b>
+                    <button id="end" class="red">Herkes için bitir</button>
+                    <button id="mute-all" class="secondary">Herkesi sessize al</button>
+                    <input id="capacity" type="number" min="2" max="50" style="width: 70px" />
+                    <button id="save-capacity" class="secondary">Kapasiteyi kaydet</button>
+                </div>
+                <div class="row">
+                    <input id="invite-ids" placeholder="Davet edilecek Id'ler (virgülle)" style="flex: 1" />
+                    <button id="invite" class="secondary">Davet et</button>
+                </div>
+            </div>
+
             <div id="people"></div>
             <div id="grid"></div>
+        </div>
+
+        <!-- SAĞ: sohbet -->
+        <div>
+            <h2>Toplantı sohbeti</h2>
+            <div id="chat-list"></div>
+            <div class="row">
+                <input id="chat-input" placeholder="Mesaj yaz..." style="flex: 1" disabled />
+                <button id="chat-send" disabled>Gönder</button>
+            </div>
         </div>
     </div>
 
@@ -222,8 +316,11 @@
     <script>
                 const { Room, RoomEvent, Track, VideoPresets } = LivekitClient;
                 let token = '';
+                let myId = null;
                 let room = null;
                 let currentMeetingId = null;
+                let isOwner = false;
+                const shownMessageIds = new Set();   // Sohbet mesajı iki kez eklenmesin (hem POST cevabı hem SignalR)
 
                 // ---------- yardımcılar ----------
                 function log(text) {
@@ -266,6 +363,14 @@
                     document.getElementById('notices').prepend(box);
                 }
 
+                function smallButton(text, className, action) {
+                    const button = document.createElement('button');
+                    button.textContent = text;
+                    button.className = 'small ' + (className || 'secondary');
+                    button.onclick = action;
+                    return button;
+                }
+
                 // ---------- süren toplantılar ----------
                 async function loadMeetings() {
                     const list = await api('GET', '/api/meetings/live');
@@ -277,25 +382,18 @@
                     }
                     for (const m of list) {
                         const card = document.createElement('div');
-                        card.className = 'card';
+                        card.className = 'card' + (m.emptySince ? ' empty' : '');
                         card.innerHTML = '<div class="title"></div><div class="meta"></div><div class="row"></div>';
-                        card.querySelector('.title').textContent = m.title;
+                        card.querySelector('.title').textContent = m.title + (m.emptySince ? ' · Boş, birazdan kapanacak' : '');
                         card.querySelector('.meta').textContent = m.type + (m.departmentName ? ' · ' + m.departmentName : '')
                             + ' · Yönetici: ' + m.ownerName + ' · ' + m.connectedCount + '/' + m.capacity + ' kişi'
                             + (m.myStatus ? ' · Durumun: ' + m.myStatus : '');
                         const actions = card.querySelector('.row');
                         if (m.canJoinDirectly) {
-                            const join = document.createElement('button');
-                            join.textContent = 'Katıl';
-                            join.onclick = () => joinMeeting(m.id);
-                            actions.appendChild(join);
+                            actions.appendChild(smallButton('Katıl', 'green', () => joinMeeting(m.id)));
                         }
                         if (m.canRequest) {
-                            const request = document.createElement('button');
-                            request.textContent = 'Katılma isteği gönder';
-                            request.className = 'secondary';
-                            request.onclick = () => joinMeeting(m.id);
-                            actions.appendChild(request);
+                            actions.appendChild(smallButton('Katılma isteği gönder', 'secondary', () => joinMeeting(m.id)));
                         }
                         if (m.myStatus === 'Requested') {
                             actions.innerHTML = '<span>Bekleme odasındasın...</span>';
@@ -311,39 +409,108 @@
                     if (!currentMeetingId) { return; }
                     const m = await api('GET', '/api/meetings/' + currentMeetingId);
                     if (!m) { return; }
-                    document.getElementById('current-title').textContent = '· ' + m.title + (m.isOwner ? ' (yöneticisin)' : '');
-                    document.getElementById('invite').disabled = !m.canInvite;
 
-                    const section = (title, people, withButtons) => {
-                        const card = document.createElement('div');
-                        card.className = 'card';
-                        card.innerHTML = '<div class="title">' + title + ' (' + people.length + ')</div>';
-                        for (const p of people) {
+                    isOwner = m.isOwner;
+                    document.getElementById('current-title').textContent = '· ' + m.title + ' · Yönetici: ' + m.ownerName + (m.isOwner ? ' (sen)' : '');
+                    document.getElementById('owner-bar').style.display = m.isOwner ? 'block' : 'none';
+                    const capacityInput = document.getElementById('capacity');
+                    if (document.activeElement !== capacityInput) { capacityInput.value = m.capacity; }
+
+                    const card = (title) => {
+                        const c = document.createElement('div');
+                        c.className = 'card';
+                        c.innerHTML = '<div class="title"></div>';
+                        c.querySelector('.title').textContent = title;
+                        box.appendChild(c);
+                        return c;
+                    };
+
+                    // Katılımcılar: yönetici bağlı olanlar için yönetim düğmelerini görür
+                    const participants = card('Katılımcılar (' + m.participants.length + ')');
+                    for (const p of m.participants) {
+                        const line = document.createElement('div');
+                        line.className = 'row';
+                        const name = document.createElement('span');
+                        name.textContent = p.fullName + (p.userId === m.ownerId ? ' 👑' : '') + (handRaised(p.userId) ? ' ✋' : '') + (p.isConnected ? ' · bağlı' : '');
+                        line.appendChild(name);
+
+                        if (m.isOwner && p.userId !== myId) {
+                            const base = '/api/meetings/' + currentMeetingId + '/participants/' + p.userId;
+                            if (p.isConnected) {
+                                line.append(
+                                    smallButton('Sessize al', 'secondary', () => api('POST', base + '/mute', { kind: 'Microphone' })),
+                                    smallButton('Kamerayı kapat', 'secondary', () => api('POST', base + '/mute', { kind: 'Camera' })),
+                                    smallButton('Ekranı durdur', 'secondary', () => api('POST', base + '/mute', { kind: 'ScreenShare' })),
+                                    smallButton('Mikrofonu açmasını iste', 'secondary', () => api('POST', base + '/ask-unmute')),
+                                    smallButton('Yönetici yap', 'secondary', async () => { await api('POST', base + '/make-owner'); loadPeople(); })
+                                );
+                            }
+                            line.appendChild(smallButton('Çıkar', 'red', async () => { await api('POST', base + '/remove'); loadPeople(); }));
+                        }
+                        participants.appendChild(line);
+                    }
+
+                    // Davetliler
+                    const invited = card('Davetliler (' + m.invited.length + ')');
+                    for (const p of m.invited) {
+                        const line = document.createElement('div');
+                        line.className = 'row';
+                        line.innerHTML = '<span></span>';
+                        line.querySelector('span').textContent = p.fullName;
+                        if (m.isOwner) {
+                            line.appendChild(smallButton('Daveti geri al (çıkar)', 'red', async () => {
+                                await api('POST', '/api/meetings/' + currentMeetingId + '/participants/' + p.userId + '/remove');
+                                loadPeople();
+                            }));
+                        }
+                        invited.appendChild(line);
+                    }
+
+                    // Bekleme odası: sadece kabul edebilenler
+                    if (m.canAdmit) {
+                        const requests = card('Bekleme odası (' + m.requests.length + ')');
+                        for (const p of m.requests) {
                             const line = document.createElement('div');
                             line.className = 'row';
                             line.innerHTML = '<span></span>';
-                            line.querySelector('span').textContent = p.fullName + (p.isConnected ? ' · bağlı' : '');
-                            if (withButtons) {
-                                const admit = document.createElement('button');
-                                admit.textContent = 'Kabul et';
-                                admit.className = 'green';
-                                admit.onclick = async () => { await api('POST', '/api/meetings/' + currentMeetingId + '/requests/' + p.userId + '/admit'); loadPeople(); };
-                                const reject = document.createElement('button');
-                                reject.textContent = 'Reddet';
-                                reject.className = 'red';
-                                reject.onclick = async () => { await api('POST', '/api/meetings/' + currentMeetingId + '/requests/' + p.userId + '/reject'); loadPeople(); };
-                                line.append(admit, reject);
-                            }
-                            card.appendChild(line);
+                            line.querySelector('span').textContent = p.fullName;
+                            line.append(
+                                smallButton('Kabul et', 'green', async () => { await api('POST', '/api/meetings/' + currentMeetingId + '/requests/' + p.userId + '/admit'); loadPeople(); }),
+                                smallButton('Reddet', 'red', async () => { await api('POST', '/api/meetings/' + currentMeetingId + '/requests/' + p.userId + '/reject'); loadPeople(); })
+                            );
+                            requests.appendChild(line);
                         }
-                        box.appendChild(card);
-                    };
-
-                    section('Katılımcılar', m.participants, false);
-                    section('Davetliler', m.invited, false);
-                    if (m.canAdmit) {
-                        section('Bekleme odası', m.requests, true);
                     }
+                }
+
+                // ---------- sohbet ----------
+                function addChatMessage(message) {
+                    if (shownMessageIds.has(message.id)) { return; }
+                    shownMessageIds.add(message.id);
+                    const line = document.createElement('div');
+                    line.className = 'msg';
+                    line.innerHTML = '<b></b><span></span><div></div>';
+                    line.querySelector('b').textContent = message.senderName;
+                    line.querySelector('span').textContent = new Date(message.sentAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+                    line.querySelector('div').textContent = message.content;
+                    const list = document.getElementById('chat-list');
+                    list.appendChild(line);
+                    list.scrollTop = list.scrollHeight;
+                }
+
+                async function loadChat() {
+                    document.getElementById('chat-list').innerHTML = '';
+                    shownMessageIds.clear();
+                    const messages = await api('GET', '/api/meetings/' + currentMeetingId + '/messages');
+                    (messages || []).forEach(addChatMessage);
+                }
+
+                async function sendChat() {
+                    const input = document.getElementById('chat-input');
+                    const content = input.value.trim();
+                    if (!content || !currentMeetingId) { return; }
+                    const message = await api('POST', '/api/meetings/' + currentMeetingId + '/messages', { content });
+                    if (message) { input.value = ''; addChatMessage(message); }
                 }
 
                 // ---------- katılma: API bileti verirse LiveKit'e bağlan ----------
@@ -390,6 +557,33 @@
                         document.querySelectorAll('.tile').forEach(t => t.classList.remove('speaking'));
                         speakers.forEach(s => getTile(s, false).classList.add('speaking'));
                     });
+
+                    // Sessize alındı / açıldı: kutudaki 🔇 işareti. Yönetici kapattıysa kendi ekranında da görünür.
+                    room.on(RoomEvent.TrackMuted, (publication, participant) => {
+                        getTile(participant, false);
+                        if (participant === room.localParticipant && publication.source === Track.Source.Microphone) { log('Mikrofonun kapatıldı'); }
+                        if (participant === room.localParticipant && publication.source === Track.Source.Camera) { log('Kameran kapatıldı'); }
+                        if (participant === room.localParticipant && publication.source === Track.Source.ScreenShare) { log('Ekran paylaşımın durduruldu'); }
+                    });
+                    room.on(RoomEvent.TrackUnmuted, (publication, participant) => { getTile(participant, false); });
+
+                    // El kaldırma: kişinin "hand" özelliği (API LiveKit'e yazar, herkes görür; sonradan giren de)
+                    room.on(RoomEvent.ParticipantAttributesChanged, (changed, participant) => {
+                        if ('hand' in changed) {
+                            getTile(participant, false);
+                            log(participant.name + (handRaised(participant.identity) ? ' elini kaldırdı ✋' : ' elini indirdi'));
+                            if (participant === room.localParticipant) { updateHandButton(); }
+                            loadPeople();
+                        }
+                    });
+
+                    // Emoji tepkileri: LiveKit veri kanalı, API'ye gelmez, kayıt tutulmaz
+                    room.on(RoomEvent.DataReceived, (payload, participant, kind, topic) => {
+                        if (topic !== 'reaction' || !participant) { return; }
+                        const { emoji } = JSON.parse(new TextDecoder().decode(payload));
+                        showReaction(participant, emoji);
+                    });
+
                     room.on(RoomEvent.Reconnecting, () => log('Bağlantı koptu, yeniden bağlanılıyor...'));
                     room.on(RoomEvent.Reconnected, () => log('Yeniden bağlandı'));
                     room.on(RoomEvent.Disconnected, () => {
@@ -397,7 +591,9 @@
                         document.getElementById('grid').innerHTML = '';
                         document.getElementById('people').innerHTML = '';
                         document.getElementById('current-title').textContent = '';
+                        document.getElementById('owner-bar').style.display = 'none';
                         currentMeetingId = null;
+                        isOwner = false;
                         setRoomButtons(false);
                         loadMeetings();
                     });
@@ -411,11 +607,19 @@
                     room.remoteParticipants.forEach(p => getTile(p, false));
                     await room.localParticipant.enableCameraAndMicrophone();
                     setRoomButtons(true);
+                    updateHandButton();
                     loadPeople();
                     loadMeetings();
+                    loadChat();
                 }
 
                 // ---------- video kutuları ----------
+                function handRaised(identity) {
+                    if (!room) { return false; }
+                    const participant = identity === room.localParticipant.identity ? room.localParticipant : room.remoteParticipants.get(identity);
+                    return !!(participant && participant.attributes && participant.attributes.hand === '1');
+                }
+
                 function getTile(participant, isScreen) {
                     const key = participant.identity + (isScreen ? '-screen' : '');
                     let tile = document.getElementById('tile-' + key);
@@ -427,7 +631,10 @@
                         document.getElementById('grid').appendChild(tile);
                     }
                     tile.querySelector('.name').textContent = participant.name
-                        + (participant === room.localParticipant ? ' (sen)' : '') + (isScreen ? ' · ekran' : '');
+                        + (participant === room.localParticipant ? ' (sen)' : '')
+                        + (isScreen ? ' · ekran' : '')
+                        + (!isScreen && handRaised(participant.identity) ? ' ✋' : '')
+                        + (!isScreen && !participant.isMicrophoneEnabled ? ' 🔇' : '');
                     return tile;
                 }
 
@@ -442,16 +649,33 @@
                     if (tile) { tile.remove(); }
                 }
 
+                function showReaction(participant, emoji) {
+                    const tile = getTile(participant, false);
+                    const bubble = document.createElement('div');
+                    bubble.className = 'reaction';
+                    bubble.textContent = emoji;
+                    tile.appendChild(bubble);
+                    setTimeout(() => bubble.remove(), 2500);
+                }
+
+                function updateHandButton() {
+                    document.getElementById('hand').textContent = handRaised(room.localParticipant.identity) ? '✋ Eli indir' : '✋ El kaldır';
+                }
+
                 function setRoomButtons(inRoom) {
-                    for (const id of ['leave', 'mic', 'camera', 'screen']) { document.getElementById(id).disabled = !inRoom; }
-                    if (!inRoom) { document.getElementById('invite').disabled = true; }
+                    for (const id of ['leave', 'mic', 'camera', 'screen', 'hand', 'chat-input', 'chat-send']) { document.getElementById(id).disabled = !inRoom; }
+                    document.querySelectorAll('#reactions button').forEach(b => b.disabled = !inRoom);
                 }
 
                 // ---------- düğmeler ----------
                 document.getElementById('connect').onclick = async () => {
                     token = document.getElementById('token').value.trim();
 
-                    // SignalR: davet, bekleme odası ve liste değişikliği bildirimleri
+                    // Kendi Id'm: token'ın içinde (nameidentifier). Sadece bu test sayfasında.
+                    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+                    myId = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'];
+
+                    // SignalR: davet, bekleme odası, liste değişikliği ve toplantı içi bildirimler
                     const connection = new signalR.HubConnectionBuilder()
                         .withUrl('/hubs/app', { accessTokenFactory: () => token })
                         .withAutomaticReconnect()
@@ -478,8 +702,6 @@
                     });
 
                     connection.on('MeetingJoinRequestDecided', async m => {
-                        const myId = connection.myId;
-                        // Karar bana aitse: kabul edildiysem otomatik katıl
                         if (m.userId === myId) {
                             log(m.admitted ? 'İsteğin kabul edildi, odaya giriliyor...' : 'İsteğin reddedildi.');
                             if (m.admitted) { await joinMeeting(m.meetingId); } else { loadMeetings(); }
@@ -493,12 +715,35 @@
                         loadPeople();
                     });
 
-                    await connection.start();
+                    // Toplantı bitti: LiveKit odası da kapanır; bu mesaj ikinci güvence
+                    connection.on('MeetingEnded', async m => {
+                        log('Toplantı sona erdi (' + (m.reason === 'EndedByOwner' || m.reason === 1 ? 'yönetici bitirdi' : 'oda boş kaldı') + ')');
+                        if (room && currentMeetingId === m.meetingId) { await room.disconnect(); }
+                        loadMeetings();
+                    });
 
-                    // Kendi Id'm: token'ın içinde (nameidentifier). Sadece bu test sayfasında, kararın bana ait olduğunu anlamak için.
-                    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-                    connection.myId = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'];
-                    document.getElementById('me').textContent = 'Bağlandın · Id: ' + connection.myId;
+                    connection.on('MeetingRemoved', async m => {
+                        log('"' + m.title + '" toplantısından çıkarıldın');
+                        if (room && currentMeetingId === m.meetingId) { await room.disconnect(); }
+                        loadMeetings();
+                    });
+
+                    connection.on('MeetingUnmuteRequested', m => {
+                        log(m.requestedByName + ' mikrofonunu açmanı istiyor');
+                        notice('<b>' + m.requestedByName + '</b> mikrofonunu açmanı istiyor', [
+                            { text: 'Mikrofonu aç', className: 'green', action: async () => { if (room) { await room.localParticipant.setMicrophoneEnabled(true); getTile(room.localParticipant, false); } } },
+                            { text: 'Şimdi değil', className: 'secondary', action: async () => { } }
+                        ]);
+                    });
+
+                    connection.on('MeetingChatMessageCreated', m => {
+                        if (currentMeetingId === m.meetingId) {
+                            addChatMessage({ id: m.messageId, senderName: m.senderName, content: m.content, sentAt: m.sentAt });
+                        }
+                    });
+
+                    await connection.start();
+                    document.getElementById('me').textContent = 'Bağlandın · Id: ' + myId;
                     log('Canlı bildirimlere bağlandın');
                     loadMeetings();
                 };
@@ -519,11 +764,45 @@
                     if (count !== null) { log(count + ' kişi davet edildi'); loadPeople(); }
                 };
 
-                document.getElementById('leave').onclick = async () => { await room.disconnect(); };
-                document.getElementById('mic').onclick = async () => { await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled); };
+                // Yönetici: herkes için bitir, herkesi sessize al, kapasite
+                document.getElementById('end').onclick = async () => {
+                    const ok = await api('POST', '/api/meetings/' + currentMeetingId + '/end');
+                    if (ok) { log('Toplantıyı herkes için bitirdin'); }
+                };
+                document.getElementById('mute-all').onclick = async () => {
+                    const count = await api('POST', '/api/meetings/' + currentMeetingId + '/mute-all');
+                    if (count !== null) { log(count + ' mikrofon kapatıldı'); }
+                };
+                document.getElementById('save-capacity').onclick = async () => {
+                    const capacity = await api('PUT', '/api/meetings/' + currentMeetingId + '/capacity', { capacity: Number(document.getElementById('capacity').value) });
+                    if (capacity !== null) { log('Kapasite ' + capacity + ' oldu'); }
+                };
+
+                // Ayrıl: yöneticiyse Angular'da "Herkes için bitir / Sadece ayrıl" penceresi çıkacak; burada iki ayrı düğme var
+                document.getElementById('leave').onclick = async () => {
+                    if (isOwner) { log('Yöneticiydin: toplantı sürüyor. (4. adımda yöneticilik 60 saniye sonra odadaki birine geçecek)'); }
+                    await room.disconnect();
+                };
+                document.getElementById('mic').onclick = async () => { await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled); getTile(room.localParticipant, false); };
                 document.getElementById('camera').onclick = async () => { await room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled); };
                 document.getElementById('screen').onclick = async () => { await room.localParticipant.setScreenShareEnabled(!room.localParticipant.isScreenShareEnabled); };
                 document.getElementById('audio').onclick = async () => { await room.startAudio(); };
+
+                document.getElementById('hand').onclick = async () => {
+                    await api('POST', '/api/meetings/' + currentMeetingId + '/hand', { raised: !handRaised(room.localParticipant.identity) });
+                };
+
+                document.querySelectorAll('#reactions button').forEach(button => {
+                    button.onclick = async () => {
+                        const emoji = button.dataset.emoji;
+                        const data = new TextEncoder().encode(JSON.stringify({ emoji }));
+                        await room.localParticipant.publishData(data, { reliable: false, topic: 'reaction' });
+                        showReaction(room.localParticipant, emoji);   // Kendi ekranında da görünsün
+                    };
+                });
+
+                document.getElementById('chat-send').onclick = sendChat;
+                document.getElementById('chat-input').addEventListener('keydown', e => { if (e.key === 'Enter') { sendChat(); } });
     </script>
 </body>
 </html>

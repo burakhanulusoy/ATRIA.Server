@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Domain.Enums;
 using ATRIA.Infrastructure.Options;
 using Livekit.Server.Sdk.Dotnet;
 using Microsoft.Extensions.Logging;
@@ -10,6 +11,9 @@ namespace ATRIA.Infrastructure.Services.LiveKit;
 // Singleton: durum tutmaz; RoomServiceClient ve WebhookReceiver güvenle paylaşılır.
 public class LiveKitService : ILiveKitService
 {
+    // El kaldırma bilgisinin LiveKit'teki adı. Angular da bu adı okur (participant.attributes["hand"]).
+    private const string HandAttribute = "hand";
+
     private readonly LiveKitOptions options;
     private readonly RoomServiceClient roomClient;
     private readonly WebhookReceiver webhookReceiver;
@@ -46,6 +50,8 @@ public class LiveKitService : ILiveKitService
     {
         // Sadece BU odaya girebilen bilet. Yayın (kamera, mikrofon, ekran) ve izleme izni var;
         // oda yönetme yetkisi (RoomAdmin) YOK: sessize alma ve çıkarma API'den, yetki kontrolüyle yapılır.
+        // Kendi adını ve özelliklerini değiştirme izni de (CanUpdateOwnMetadata) YOK: biri adını "Selim Ertürk"
+        // yapamasın diye. El kaldırma bu yüzden API üzerinden (SetHandRaisedAsync).
         string token = new AccessToken(options.ApiKey, options.ApiSecret)
             .WithIdentity(userId.ToString())
             .WithName(displayName)
@@ -55,7 +61,7 @@ public class LiveKitService : ILiveKitService
                 Room = roomName,
                 CanPublish = true,
                 CanSubscribe = true,
-                CanPublishData = true
+                CanPublishData = true      // Emoji tepkileri odadaki herkese veri mesajı olarak gider
             })
             .WithTtl(TimeSpan.FromMinutes(options.TokenLifetimeMinutes))
             .ToJwt();
@@ -90,5 +96,135 @@ public class LiveKitService : ILiveKitService
             : DateTime.UtcNow;
 
         return new LiveKitWebhookEvent(webhookEvent.Id, webhookEvent.Event, webhookEvent.Room?.Name, userId, occurredAt);
+    }
+
+    // =====================================================================
+    // ODA YÖNETİMİ
+    // "Kişi odada yok" ya da "oda yok" hatası (Not_Found) sorun sayılmaz: istenen sonuç zaten gerçekleşmiş.
+    // =====================================================================
+
+    public async Task<bool> MuteTrackAsync(string roomName, Guid userId, MeetingTrackKind kind, CancellationToken cancellationToken = default)
+    {
+        ParticipantInfo? participant = await GetParticipantAsync(roomName, userId);
+        if (participant is null)
+        {
+            return false;
+        }
+
+        bool mutedAny = false;
+        foreach (TrackInfo track in participant.Tracks.Where(t => !t.Muted && Matches(t.Source, kind)))
+        {
+            await MuteAsync(roomName, participant.Identity, track.Sid);
+            mutedAny = true;
+        }
+
+        return mutedAny;
+    }
+
+    public async Task<int> MuteAllMicrophonesAsync(string roomName, Guid exceptUserId, CancellationToken cancellationToken = default)
+    {
+        ListParticipantsResponse response;
+        try
+        {
+            response = await roomClient.ListParticipants(new ListParticipantsRequest { Room = roomName });
+        }
+        catch (TwirpException exception) when (exception.Type == global::Twirp.ErrorCode.Not_Found)
+        {
+            return 0;
+        }
+
+        string exceptIdentity = exceptUserId.ToString();
+        int count = 0;
+        foreach (ParticipantInfo participant in response.Participants.Where(p => p.Identity != exceptIdentity))
+        {
+            foreach (TrackInfo track in participant.Tracks.Where(t => !t.Muted && t.Source == TrackSource.Microphone))
+            {
+                await MuteAsync(roomName, participant.Identity, track.Sid);
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    public async Task RemoveParticipantAsync(string roomName, Guid userId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await roomClient.RemoveParticipant(new RoomParticipantIdentity { Room = roomName, Identity = userId.ToString() });
+        }
+        catch (TwirpException exception) when (exception.Type == global::Twirp.ErrorCode.Not_Found)
+        {
+            // Zaten odada değil
+        }
+    }
+
+    public async Task DeleteRoomAsync(string roomName, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await roomClient.DeleteRoom(new DeleteRoomRequest { Room = roomName });
+        }
+        catch (TwirpException exception) when (exception.Type == global::Twirp.ErrorCode.Not_Found)
+        {
+            // Oda zaten kapanmış
+        }
+    }
+
+    public async Task SetHandRaisedAsync(string roomName, Guid userId, bool raised, CancellationToken cancellationToken = default)
+    {
+        var request = new UpdateParticipantRequest { Room = roomName, Identity = userId.ToString() };
+
+        // Boş değer = özelliği sil (LiveKit kuralı)
+        request.Attributes[HandAttribute] = raised ? "1" : string.Empty;
+
+        try
+        {
+            await roomClient.UpdateParticipant(request);
+        }
+        catch (TwirpException exception) when (exception.Type == global::Twirp.ErrorCode.Not_Found)
+        {
+            // Odada değil: kaldırılacak el yok
+        }
+    }
+
+    // ---------- yardımcılar ----------
+
+    private async Task<ParticipantInfo?> GetParticipantAsync(string roomName, Guid userId)
+    {
+        try
+        {
+            return await roomClient.GetParticipant(new RoomParticipantIdentity { Room = roomName, Identity = userId.ToString() });
+        }
+        catch (TwirpException exception) when (exception.Type == global::Twirp.ErrorCode.Not_Found)
+        {
+            return null;
+        }
+    }
+
+    private async Task MuteAsync(string roomName, string identity, string trackSid)
+    {
+        await roomClient.MutePublishedTrack(new MuteRoomTrackRequest
+        {
+            Room = roomName,
+            Identity = identity,
+            TrackSid = trackSid,
+            Muted = true
+        });
+    }
+
+    private static bool Matches(TrackSource source, MeetingTrackKind kind)
+    {
+        switch (kind)
+        {
+            case MeetingTrackKind.Microphone:
+                return source == TrackSource.Microphone;
+            case MeetingTrackKind.Camera:
+                return source == TrackSource.Camera;
+            case MeetingTrackKind.ScreenShare:
+                return source == TrackSource.ScreenShare || source == TrackSource.ScreenShareAudio;
+            default:
+                return false;
+        }
     }
 }

@@ -63,6 +63,7 @@ public class GetConversationMembersHandler(
         // Anlık durum: çevrimiçi listesi TEK seferde alınır
         IReadOnlyDictionary<Guid, bool> onlineUsers = await presenceStore.GetOnlineUsersAsync(viewer.CompanyId);
         IReadOnlySet<Guid> onLeave = await presenceService.GetUsersOnLeaveTodayAsync(viewer.CompanyId, rows.Select(r => r.Id).ToList(), cancellationToken);
+        IReadOnlySet<Guid> inMeeting = await presenceService.GetUsersInMeetingAsync(viewer.CompanyId, rows.Select(r => r.Id).ToList(), cancellationToken);
         var results = new List<ConversationMemberResult>();
         foreach (ConversationMemberRow row in rows)
         {
@@ -75,7 +76,7 @@ public class GetConversationMembersHandler(
             else
             {
                 bool isOnline = onlineUsers.TryGetValue(row.Id, out bool isAway);
-                result.Status = PresenceRules.GetEffectiveStatus(onLeave.Contains(row.Id), isOnline, isAway, row.ChosenStatus);
+                result.Status = PresenceRules.GetEffectiveStatus(onLeave.Contains(row.Id), isOnline, inMeeting.Contains(row.Id), isAway, row.ChosenStatus);
             }
 
             results.Add(result);

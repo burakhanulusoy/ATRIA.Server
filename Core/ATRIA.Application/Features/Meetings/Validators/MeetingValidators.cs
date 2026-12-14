@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Features.Meetings.Commands;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Enums;
 using FluentValidation;
 
@@ -6,7 +7,7 @@ namespace ATRIA.Application.Features.Meetings.Validators;
 
 public class StartMeetingValidator : AbstractValidator<StartMeetingCommand>
 {
-    private const int MaxInvitees = 49;   // Kapasite en fazla 50: açan + 49 kişi
+    private const int MaxInvitees = MeetingLimits.MaxCapacity - 1;   // Açan + 49 kişi
 
     public StartMeetingValidator()
     {
@@ -33,6 +34,37 @@ public class InviteToMeetingValidator : AbstractValidator<InviteToMeetingCommand
     {
         RuleFor(x => x.UserIds)
             .NotEmpty().WithMessage("Davet edilecek kişiyi seçin.")
-            .Must(ids => ids.Count <= 49).WithMessage("En fazla 49 kişi davet edilebilir.");
+                       .Must(ids => ids.Count < MeetingLimits.MaxCapacity).WithMessage($"En fazla {MeetingLimits.MaxCapacity - 1} kişi davet edilebilir.");
+    }
+}
+
+
+
+public class MuteParticipantValidator : AbstractValidator<MuteParticipantCommand>
+{
+    public MuteParticipantValidator()
+    {
+        RuleFor(x => x.Kind)
+            .IsInEnum().WithMessage("Kapatılacak yayın türü geçersiz.");
+    }
+}
+
+public class ChangeMeetingCapacityValidator : AbstractValidator<ChangeMeetingCapacityCommand>
+{
+    public ChangeMeetingCapacityValidator()
+    {
+        RuleFor(x => x.Capacity)
+            .InclusiveBetween(MeetingLimits.MinCapacity, MeetingLimits.MaxCapacity)
+            .WithMessage($"Kapasite {MeetingLimits.MinCapacity} ile {MeetingLimits.MaxCapacity} kişi arasında olmalıdır.");
+    }
+}
+
+public class SendMeetingMessageValidator : AbstractValidator<SendMeetingMessageCommand>
+{
+    public SendMeetingMessageValidator()
+    {
+        RuleFor(x => x.Content)
+            .Must(content => !string.IsNullOrWhiteSpace(content)).WithMessage("Mesaj boş olamaz.")
+            .MaximumLength(2000).WithMessage("Mesaj en fazla 2000 karakter olabilir.");
     }
 }

@@ -3,7 +3,7 @@ using ATRIA.Domain.Enums;
 
 namespace ATRIA.Application.Features.Meetings.Helpers;
 
-// Toplantı yetki kuralları TEK yerde: kim açar, kim görür, kim istek gönderir, kim kabul eder, kim davet eder.
+// Toplantı yetki kuralları TEK yerde: kim açar, kim görür, kim istek gönderir, kim kabul eder, kim davet eder, kim yönetir.
 // Handler'lar ve okuma sorgusu bu kurallara uyar (sorgudaki SQL karşılığı MeetingReadService'te, aynı kural).
 public static class MeetingPolicy
 {
@@ -91,6 +91,13 @@ public static class MeetingPolicy
 
     // Davet edebilir mi? Sadece toplantının yöneticisi.
     public static bool CanInvite(Meeting meeting, MeetingViewer viewer)
+    {
+        return CanManage(meeting, viewer);
+    }
+
+    // Toplantıyı yönetebilir mi (sessize alma, çıkarma, yöneticiliği devretme, kapasite, herkes için bitirme)?
+    // Sadece toplantının ŞU ANKİ yöneticisi (açan kişi devrettiyse artık o değil).
+    public static bool CanManage(Meeting meeting, MeetingViewer viewer)
     {
         return meeting.OwnerId == viewer.UserId;
     }

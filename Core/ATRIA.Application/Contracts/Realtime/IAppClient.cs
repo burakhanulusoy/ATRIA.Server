@@ -54,6 +54,23 @@ public interface IAppClient
 
     // (Yöneticiye) davetli kişi daveti reddetti
     Task MeetingInvitationDeclined(MeetingInvitationDeclinedMessage message);
+
+
+
+    // (İçeridekilere) Yönetici toplantıyı herkes için bitirdi ya da oda kendiliğinden kapandı.
+    // Angular odadan çıkar ve "Toplantı sona erdi" gösterir (LiveKit odası da kapanır; bu mesaj ikinci güvence).
+    Task MeetingEnded(MeetingEndedMessage message);
+
+    // (Çıkarılan kişiye) "Toplantıdan çıkarıldınız"
+    Task MeetingRemoved(MeetingRemovedMessage message);
+
+    // (Kişiye) Yönetici "mikrofonunu açar mısın?" diyor. Mikrofonu kişi kendisi açar.
+    Task MeetingUnmuteRequested(MeetingUnmuteRequestedMessage message);
+
+    // (İçeridekilere) Toplantı sohbetinde yeni mesaj
+    Task MeetingChatMessageCreated(MeetingChatMessage message);
+
+
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }
@@ -78,3 +95,16 @@ public record MeetingInvitationMessage(Guid MeetingId, string Title, string Invi
 public record MeetingJoinRequestedMessage(Guid MeetingId, Guid UserId, string FullName);
 public record MeetingJoinRequestDecidedMessage(Guid MeetingId, Guid UserId, bool Admitted);
 public record MeetingInvitationDeclinedMessage(Guid MeetingId, Guid UserId, string FullName);
+
+
+public record MeetingEndedMessage(Guid MeetingId, MeetingEndReason Reason);
+public record MeetingRemovedMessage(Guid MeetingId, string Title);
+public record MeetingUnmuteRequestedMessage(Guid MeetingId, string RequestedByName);
+public record MeetingChatMessage(Guid MeetingId, Guid MessageId, Guid SenderId, string SenderName, string Content, DateTime SentAt);
+
+
+
+
+
+
+

@@ -6,6 +6,7 @@ using ATRIA.Application.Features.Meetings.Commands;
 using ATRIA.Application.Features.Meetings.Helpers;
 using ATRIA.Application.Features.Meetings.Results;
 using ATRIA.Application.Features.Meetings.Services;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
@@ -107,7 +108,9 @@ public class StartMeetingHandler(
         // 5) ÖNCE LiveKit odası, SONRA kayıt: LiveKit'e ulaşılamazsa hata fırlar ve hiçbir şey kaydedilmez
         //    (veritabanında odası olmayan "sürüyor" bir toplantı kalmaz). Id kayıttan önce belli (Guid v7).
         string roomName = MeetingRoomNames.For(meeting.Id);
-        await liveKit.EnsureRoomAsync(roomName, capacity, cancellationToken);
+        //    LiveKit odası her zaman en fazla 50 kişiyle açılır: yönetici toplantı sırasında kapasiteyi artırabildiği için.
+        //    Toplantının kendi kapasitesini "Katıl" kontrol eder (JoinMeetingHandler).
+        await liveKit.EnsureRoomAsync(roomName, MeetingLimits.MaxCapacity, cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

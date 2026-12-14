@@ -14,4 +14,10 @@ public interface IMeetingNotifier
     Task JoinRequestedAsync(IReadOnlyCollection<Guid> userIds, MeetingJoinRequestedMessage message);
     Task JoinRequestDecidedAsync(IReadOnlyCollection<Guid> userIds, MeetingJoinRequestDecidedMessage message);
     Task InvitationDeclinedAsync(Guid userId, MeetingInvitationDeclinedMessage message);
+
+
+    Task EndedAsync(IReadOnlyCollection<Guid> userIds, MeetingEndedMessage message);
+    Task RemovedAsync(Guid userId, MeetingRemovedMessage message);
+    Task UnmuteRequestedAsync(Guid userId, MeetingUnmuteRequestedMessage message);
+    Task ChatMessageAsync(IReadOnlyCollection<Guid> userIds, MeetingChatMessage message);
 }

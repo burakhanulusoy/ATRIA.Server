@@ -1,5 +1,6 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using ATRIA.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -45,7 +46,11 @@ public class MeetingReadService(AppDbContext context) : IMeetingReadService
                 m.StartedAt,
                 m.Capacity,
                 m.Participants.Count(p => p.IsConnected),
-                m.Participants.Where(p => p.UserId == userId).Select(p => (MeetingParticipantStatus?)p.Status).FirstOrDefault()))
+                                m.Participants.Where(p => p.UserId == userId).Select(p => (MeetingParticipantStatus?)p.Status).FirstOrDefault(),
+                // Boş oda: son ayrılış anı; hiç kimse bağlanmadıysa başlangıç anı
+                m.Participants.Any(p => p.IsConnected)
+                    ? (DateTime?)null
+                    : (m.Participants.Max(p => p.LastLeftAt) ?? m.StartedAt)))
             .ToListAsync(cancellationToken);
     }
 
@@ -65,4 +70,39 @@ public class MeetingReadService(AppDbContext context) : IMeetingReadService
                 p.IsConnected))
             .ToListAsync(cancellationToken);
     }
+
+
+    public async Task<IReadOnlyList<MeetingMessageRow>> GetMessagesAsync(Guid meetingId, CancellationToken cancellationToken = default)
+    {
+        return await context.MeetingMessages
+            .Where(m => m.MeetingId == meetingId)
+            .OrderBy(m => m.CreatedAt)
+            .Select(m => new MeetingMessageRow(
+                m.Id,
+                m.SenderId,
+                m.Sender.FirstName,
+                m.Sender.LastName,
+                m.Content,
+                m.CreatedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlySet<Guid>> GetUsersInMeetingAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default)
+    {
+        // Şirket filtresi kapatılır, şirket ELLE verilir (soft delete filtresi çalışmaya devam eder)
+        IQueryable<MeetingParticipant> query = context.MeetingParticipants
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(p => p.CompanyId == companyId && p.IsConnected && p.Meeting.Status == MeetingStatus.Live);
+
+        if (userIds is not null)
+        {
+            query = query.Where(p => userIds.Contains(p.UserId));
+        }
+
+        List<Guid> ids = await query.Select(p => p.UserId).Distinct().ToListAsync(cancellationToken);
+        return ids.ToHashSet();
+    }
+
+
 }

@@ -19,5 +19,11 @@ public class MeetingsProfile : Profile
         CreateMap<MeetingParticipantRow, MeetingParticipantResult>()
             .ForMember(d => d.FullName, o => o.MapFrom(s => s.FirstName + " " + s.LastName))
             .ForMember(d => d.ProfilePhotoUrl, o => o.ConvertUsing<ProfilePhotoUrlConverter, string?>(s => s.ProfilePhotoPath));
+
+
+
+        CreateMap<MeetingMessageRow, MeetingMessageResult>()
+            .ForMember(d => d.SenderName, o => o.MapFrom(s => s.SenderFirstName + " " + s.SenderLastName))
+            .ForMember(d => d.SentAt, o => o.MapFrom(s => s.CreatedAt));
     }
 }

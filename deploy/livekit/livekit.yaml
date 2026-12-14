@@ -12,7 +12,8 @@ room:
   # Bu değerler, API odayı açarken (CreateRoom) her oda için ayrıca verilir; burası güvenlik ağı.
   empty_timeout: 300       # Açılan odaya 5 dakika kimse girmezse kapat
   departure_timeout: 300   # Son kişi çıktıktan sonra 5 dakika bekle, kimse dönmezse kapat (proje kuralı)
-  max_participants: 50     # Bir odaya en fazla (proje kuralı); oda başına kapasite API'den gelir
+  max_participants: 50     # Bir odaya en fazla (proje kuralı); toplantının kendi kapasitesini API kontrol eder
+  auto_create: false       # Odaları SADECE API açar. Elinde eski bilet kalan biri, biten bir toplantının odasını yeniden açamaz.
 
 # LiveKit odada bir şey olunca (biri girdi, çıktı, oda kapandı) API'mize haber verir.
 # host.docker.internal: konteynerin içinden "bilgisayarın kendisi" demek.

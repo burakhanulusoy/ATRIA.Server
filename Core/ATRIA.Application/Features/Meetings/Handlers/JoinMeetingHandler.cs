@@ -65,7 +65,8 @@ public class JoinMeetingHandler(
                 return BaseResult<MeetingJoinResult>.Conflict("Şu an başka bir toplantıdasınız. Önce oradan ayrılın.");
             }
 
-            // Kapasite: odaya BAĞLI kişiler (bekleme odası sayılmaz). LiveKit de aynı sınırı ayrıca uygular.
+            // Kapasite: odaya BAĞLI kişiler (bekleme odası sayılmaz). Toplantının kapasitesini BURASI uygular;
+            // LiveKit odası en fazla 50 kişiyle açılır (yönetici kapasiteyi toplantı sırasında artırabilir).
             int connectedCount = await participantRepository.CountAsync(p =>
                 p.MeetingId == meeting.Id && p.IsConnected && p.UserId != viewer.UserId);
             if (connectedCount >= meeting.Capacity)

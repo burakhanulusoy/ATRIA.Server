@@ -41,4 +41,31 @@ public class MeetingNotifier(IHubContext<AppHub, IAppClient> hubContext) : IMeet
     {
         return userIds.Select(id => id.ToString()).ToList();
     }
+
+    public async Task EndedAsync(IReadOnlyCollection<Guid> userIds, MeetingEndedMessage message)
+    {
+        await hubContext.Clients.Users(ToIds(userIds)).MeetingEnded(message);
+    }
+
+    public async Task RemovedAsync(Guid userId, MeetingRemovedMessage message)
+    {
+        await hubContext.Clients.User(userId.ToString()).MeetingRemoved(message);
+    }
+
+    public async Task UnmuteRequestedAsync(Guid userId, MeetingUnmuteRequestedMessage message)
+    {
+        await hubContext.Clients.User(userId.ToString()).MeetingUnmuteRequested(message);
+    }
+
+    public async Task ChatMessageAsync(IReadOnlyCollection<Guid> userIds, MeetingChatMessage message)
+    {
+        await hubContext.Clients.Users(ToIds(userIds)).MeetingChatMessageCreated(message);
+    }
+
+
+
+
+
+
+
 }

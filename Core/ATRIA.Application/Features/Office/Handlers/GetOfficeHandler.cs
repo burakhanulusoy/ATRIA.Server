@@ -41,6 +41,10 @@ public class GetOfficeHandler(
         // Bugün izinli olanlar (veritabanı, tek sorgu)
         IReadOnlySet<Guid> onLeave = await presenceService.GetUsersOnLeaveTodayAsync(companyId.Value, null, cancellationToken);
 
+
+        // Şu an bir toplantı odasında olanlar (veritabanı, tek sorgu)
+        IReadOnlySet<Guid> inMeeting = await presenceService.GetUsersInMeetingAsync(companyId.Value, null, cancellationToken);
+
         bool isCompanyAdmin = currentUser.IsInRole(RoleNames.Manager) || currentUser.IsInRole(RoleNames.HumanResources);
         Guid? currentUserDepartmentId = null;
         var floors = new List<FloorResult>();
@@ -54,7 +58,7 @@ public class GetOfficeHandler(
                 OfficePersonResult person = mapper.Map<OfficePersonResult>(user);
                 // TryGetValue: sözlükte varsa bağlı (isAway değerini de verir), yoksa bağlı değil
                 bool isOnline = onlineUsers.TryGetValue(user.Id, out bool isAway);
-                person.Status = PresenceRules.GetEffectiveStatus(onLeave.Contains(user.Id), isOnline, isAway, user.ChosenStatus);
+                person.Status = PresenceRules.GetEffectiveStatus(onLeave.Contains(user.Id), isOnline, inMeeting.Contains(user.Id), isAway, user.ChosenStatus);
                 person.IsManager = department.ManagerId == user.Id;
                 people[user.Id] = person;
 

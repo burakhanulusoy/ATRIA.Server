@@ -12,13 +12,16 @@ using Microsoft.Extensions.Logging;
 namespace ATRIA.Application.Features.Office.Services;
 
 // Ekrandaki durumun hesaplandığı ve ofise duyurulduğu yer.
-// Üç bilgiyi birleştirir: bugün izinli mi (veritabanı), bağlı mı / uzakta mı (bellek), kendi seçtiği durum (veritabanı).
+// Dört bilgiyi birleştirir: bugün izinli mi ve toplantıda mı (veritabanı), bağlı mı / uzakta mı (bellek),
+// kendi seçtiği durum (veritabanı).
 // Kural sırası PresenceRules'ta; burası sadece bilgileri toplar.
 //
-// Kim kullanır? Hub (bağlandı, ayrıldı, geri döndü), Uzakta görevi, izin onay/iptal/kısaltma ve gece işi.
+// Kim kullanır? Hub (bağlandı, ayrıldı, geri döndü), Uzakta görevi, izin onay/iptal/kısaltma, gece işi
+// ve toplantılar (odaya girdi/çıktı, toplantı bitti).
 public class PresenceService(
     UserManager<AppUser> userManager,
     IUserReadService userReadService,
+    IMeetingReadService meetingReadService,
     ILeaveReadService leaveReadService,
     IPresenceStore presenceStore,
     IOfficeNotifier officeNotifier,
@@ -30,6 +33,12 @@ public class PresenceService(
         return await leaveReadService.GetUsersOnLeaveAsync(companyId, LeaveRules.TodayInTurkey(), userIds, cancellationToken);
     }
 
+    // Şu an süren bir toplantının odasına bağlı olanlar ("Toplantıda"). userIds null ise şirketin tamamı.
+    public async Task<IReadOnlySet<Guid>> GetUsersInMeetingAsync(Guid companyId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default)
+    {
+        return await meetingReadService.GetUsersInMeetingAsync(companyId, userIds, cancellationToken);
+    }
+
     // Tek kişinin ekrandaki durumu
     public async Task<PresenceStatus> GetStatusAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -38,13 +47,17 @@ public class PresenceService(
         UserPresence presence = await presenceStore.GetUserPresenceAsync(userId);
 
         bool isOnLeave = false;
+        bool isInMeeting = false;
         if (user?.CompanyId is not null)
         {
             IReadOnlySet<Guid> onLeave = await GetUsersOnLeaveTodayAsync(user.CompanyId.Value, [userId], cancellationToken);
             isOnLeave = onLeave.Contains(userId);
+
+            IReadOnlySet<Guid> inMeeting = await GetUsersInMeetingAsync(user.CompanyId.Value, [userId], cancellationToken);
+            isInMeeting = inMeeting.Contains(userId);
         }
 
-        return PresenceRules.GetEffectiveStatus(isOnLeave, presence.IsOnline, presence.IsAway, chosen);
+        return PresenceRules.GetEffectiveStatus(isOnLeave, presence.IsOnline, isInMeeting, presence.IsAway, chosen);
     }
 
     // Verilen kişilerin GÜNCEL durumunu hesaplar ve şirkete yayınlar.
@@ -58,6 +71,7 @@ public class PresenceService(
 
         IReadOnlyList<UserCardRow> cards = await userReadService.GetUserCardsAsync(companyId, userIds, cancellationToken);
         IReadOnlySet<Guid> onLeave = await GetUsersOnLeaveTodayAsync(companyId, userIds, cancellationToken);
+        IReadOnlySet<Guid> inMeeting = await GetUsersInMeetingAsync(companyId, userIds, cancellationToken);
         IReadOnlyDictionary<Guid, bool> onlineUsers = await presenceStore.GetOnlineUsersAsync(companyId);
 
         foreach (UserCardRow card in cards)
@@ -68,7 +82,7 @@ public class PresenceService(
             }
 
             bool isOnline = onlineUsers.TryGetValue(card.Id, out bool isAway);
-            PresenceStatus status = PresenceRules.GetEffectiveStatus(onLeave.Contains(card.Id), isOnline, isAway, card.ChosenStatus);
+            PresenceStatus status = PresenceRules.GetEffectiveStatus(onLeave.Contains(card.Id), isOnline, inMeeting.Contains(card.Id), isAway, card.ChosenStatus);
 
             await officeNotifier.PresenceChangedAsync(companyId, card.Id, status);
         }

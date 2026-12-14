@@ -42,9 +42,10 @@ public class SetMyStatusHandler(
             await presenceStore.RecordActivityAsync(user.Id);
         }
 
-        // İzinliyse seçim kaydedilir ama ekranda yine İzinli görünür (izin bitince seçtiği durum geri gelir)
+        // Toplantıdaysa da öyle: seçim kaydedilir, toplantıdan çıkınca görünür
         IReadOnlySet<Guid> onLeave = await presenceService.GetUsersOnLeaveTodayAsync(user.CompanyId.Value, [user.Id], cancellationToken);
-        PresenceStatus effective = PresenceRules.GetEffectiveStatus(onLeave.Contains(user.Id), presence.IsOnline, false, request.Status);
+        IReadOnlySet<Guid> inMeeting = await presenceService.GetUsersInMeetingAsync(user.CompanyId.Value, [user.Id], cancellationToken);
+        PresenceStatus effective = PresenceRules.GetEffectiveStatus(onLeave.Contains(user.Id), presence.IsOnline, inMeeting.Contains(user.Id), false, request.Status);
 
         // 3) Bağlıysa şirkete duyur (bağlı değilse zaten Çevrimdışı görünüyor, yayına gerek yok)
         if (presence.IsOnline)

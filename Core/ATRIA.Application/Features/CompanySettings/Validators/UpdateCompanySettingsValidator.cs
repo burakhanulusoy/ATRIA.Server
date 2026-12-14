@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Features.CompanySettings.Commands;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Enums;
 using FluentValidation;
 
@@ -7,8 +8,7 @@ namespace ATRIA.Application.Features.CompanySettings.Validators;
 public class UpdateCompanySettingsValidator : AbstractValidator<UpdateCompanySettingsCommand>
 {
     private const int AllDaysMask = 127;          // Pzt..Paz bayraklarının toplamı (1+2+4+8+16+32+64)
-    private const int MinMeetingCapacity = 2;
-    private const int MaxMeetingCapacity = 50;    // 13 Aralık 2026 kararı: LiveKit, ekranda 25 kutu + sayfalama
+
     public UpdateCompanySettingsValidator()
     {
         // Şirket telefonu sabit hat da olabilir: +90 ve 10 hane
@@ -37,7 +37,7 @@ public class UpdateCompanySettingsValidator : AbstractValidator<UpdateCompanySet
             .InclusiveBetween(14, 60).WithMessage("Varsayılan yıllık izin 14 ile 60 iş günü arasında olmalıdır.");
 
         RuleFor(x => x.MeetingCapacity)
-            .InclusiveBetween(MinMeetingCapacity, MaxMeetingCapacity)
-            .WithMessage($"Toplantı kapasitesi {MinMeetingCapacity} ile {MaxMeetingCapacity} kişi arasında olmalıdır.");
+                      .InclusiveBetween(MeetingLimits.MinCapacity, MeetingLimits.MaxCapacity)
+            .WithMessage($"Toplantı kapasitesi {MeetingLimits.MinCapacity} ile {MeetingLimits.MaxCapacity} kişi arasında olmalıdır.");
     }
 }

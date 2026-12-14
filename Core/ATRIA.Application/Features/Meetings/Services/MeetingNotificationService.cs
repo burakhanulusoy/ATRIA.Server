@@ -1,5 +1,7 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Realtime;
+using ATRIA.Application.Features.Meetings.Results;
+using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -9,12 +11,14 @@ namespace ATRIA.Application.Features.Meetings.Services;
 // Toplantı bildirimlerinde "KİME gidecek?" kararının verildiği TEK yer.
 //   Liste değişti: gizli değilse şirkete; gizliyse sadece davetli ve içeridekilere (varlığı başkasına sızmasın)
 //   Katılma isteği: toplantının yöneticisine ve (departman toplantısında, odadaysa) departman yöneticisine
+//   Toplantı bitti ve sohbet mesajı: içeridekilere (Admitted); "bitti" bekleme odasındakilere de
 // Kayıt bu noktada veritabanına yazılmıştır: bildirim hata verirse işlem geri alınmaz, loga yazılır
 // (ekran zaten API'den güncel veriyi okur).
 public class MeetingNotificationService(
     IMeetingNotifier notifier,
     IRepository<MeetingParticipant> participantRepository,
     IRepository<Department> departmentRepository,
+        PresenceService presenceService,
     ILogger<MeetingNotificationService> logger)
 {
     public async Task MeetingsChangedAsync(Meeting meeting, IReadOnlyCollection<Guid>? alsoNotify = null)
@@ -98,6 +102,81 @@ public class MeetingNotificationService(
             logger.LogError(exception, "Davet reddi bildirimi gönderilemedi. Toplantı: {MeetingId}", meeting.Id);
         }
     }
+
+    // meeting.Participants yüklü olmalı (MeetingCloser yükler)
+    public async Task MeetingEndedAsync(Meeting meeting)
+    {
+        try
+        {
+            List<Guid> userIds = meeting.Participants
+                .Where(p => p.Status == MeetingParticipantStatus.Admitted || p.Status == MeetingParticipantStatus.Requested)
+                .Select(p => p.UserId)
+                .ToList();
+
+            await notifier.EndedAsync(userIds, new MeetingEndedMessage(meeting.Id, meeting.EndReason ?? MeetingEndReason.AutoClosed));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Toplantı bitti bildirimi gönderilemedi. Toplantı: {MeetingId}", meeting.Id);
+        }
+    }
+
+    public async Task RemovedAsync(Meeting meeting, Guid userId)
+    {
+        try
+        {
+            await notifier.RemovedAsync(userId, new MeetingRemovedMessage(meeting.Id, meeting.Title));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Çıkarılma bildirimi gönderilemedi. Toplantı: {MeetingId}", meeting.Id);
+        }
+    }
+
+    public async Task UnmuteRequestedAsync(Meeting meeting, Guid userId, string requestedByName)
+    {
+        try
+        {
+            await notifier.UnmuteRequestedAsync(userId, new MeetingUnmuteRequestedMessage(meeting.Id, requestedByName));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Mikrofon açma isteği gönderilemedi. Toplantı: {MeetingId}", meeting.Id);
+        }
+    }
+
+    // meeting.Participants yüklü olmalı (MeetingAccessService yükler)
+    public async Task ChatMessageAsync(Meeting meeting, MeetingMessageResult message)
+    {
+        try
+        {
+            List<Guid> userIds = meeting.Participants
+                .Where(p => p.Status == MeetingParticipantStatus.Admitted)
+                .Select(p => p.UserId)
+                .ToList();
+
+            await notifier.ChatMessageAsync(userIds, new MeetingChatMessage(
+                meeting.Id, message.Id, message.SenderId, message.SenderName, message.Content, message.SentAt));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Toplantı sohbet mesajı yayınlanamadı. Toplantı: {MeetingId}", meeting.Id);
+        }
+    }
+
+    // Kişiler odaya girdi/çıktı: ofisteki "Toplantıda" durumları güncellensin
+    public async Task PresenceChangedAsync(Guid companyId, IReadOnlyCollection<Guid> userIds)
+    {
+        try
+        {
+            await presenceService.BroadcastAsync(companyId, userIds);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Toplantı sonrası durum yayını yapılamadı. Şirket: {CompanyId}", companyId);
+        }
+    }
+
 
     // Kabul edebilenler (MeetingPolicy.CanAdmit ile aynı kural): yönetici + odadaysa departman yöneticisi
     private async Task<List<Guid>> GetAdmitterIdsAsync(Meeting meeting)

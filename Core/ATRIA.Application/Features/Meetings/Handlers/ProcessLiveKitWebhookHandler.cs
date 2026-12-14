@@ -12,10 +12,10 @@ using Microsoft.Extensions.Logging;
 namespace ATRIA.Application.Features.Meetings.Handlers;
 
 // LiveKit olaylarının işlendiği TEK yer: toplantının canlı durumu bu olaylarla veritabanına yazılır.
-//   participant_joined -> kişi odaya bağlandı (IsConnected, giriş saati)
-//   participant_left   -> kişi ayrıldı (bağlı kaldığı süre eklenir)
-//   room_finished      -> oda 5 dakika boş kaldı: toplantı otomatik kapanır
-// Sonraki adımlarda eklenecek: yönetici düşünce 60 saniye işi (4. adım), görev dağıtımı (5. adım).
+//   participant_joined -> kişi odaya bağlandı (IsConnected, giriş saati, "Toplantıda" durumu)
+//   participant_left   -> kişi ayrıldı (bağlı kaldığı süre eklenir, durumu eski hâline döner)
+//   room_finished      -> oda 5 dakika boş kaldı: toplantı otomatik kapanır (MeetingCloser)
+// Sonraki adımlarda eklenecek: yönetici düşünce 60 saniye işi (4. adım).
 //
 // Webhook token'sız gelir: önce toplantının şirketi bulunur ve şirket kapsamı açılır (IBackgroundCompanyScope),
 // sonra bütün sorgular her zamanki gibi şirket filtresiyle çalışır. İmza zaten endpoint'te doğrulandı.
@@ -23,7 +23,9 @@ public class ProcessLiveKitWebhookHandler(
     IMeetingReadService meetingReadService,
     IBackgroundCompanyScope companyScope,
     IRepository<Meeting> meetingRepository,
+    MeetingCloser meetingCloser,
     MeetingNotificationService notifications,
+    ILiveKitService liveKit,
     IUnitOfWork unitOfWork,
     ILogger<ProcessLiveKitWebhookHandler> logger) : IRequestHandler<ProcessLiveKitWebhookCommand, BaseResult<bool>>
 {
@@ -55,96 +57,69 @@ public class ProcessLiveKitWebhookHandler(
             return BaseResult<bool>.Success(true);
         }
 
-        bool changed = false;
         switch (webhookEvent.EventType)
         {
             case "participant_joined":
-                changed = MarkJoined(meeting, webhookEvent);
+                await HandleJoinedAsync(meeting, webhookEvent, cancellationToken);
                 break;
 
             case "participant_left":
-                changed = MarkLeft(meeting, webhookEvent.UserId, webhookEvent.OccurredAt);
+                await HandleLeftAsync(meeting, webhookEvent, cancellationToken);
                 break;
 
             case "room_finished":
-                changed = CloseAutomatically(meeting, webhookEvent.OccurredAt);
+                // Oda 5 dakika boş kaldı (departure_timeout) ya da hiç kimse girmedi (empty_timeout).
+                // Yönetici "Herkes için bitir" dediyse toplantı zaten bitmiştir: CloseAsync bir şey yapmaz.
+                await meetingCloser.CloseAsync(meeting, MeetingEndReason.AutoClosed, webhookEvent.OccurredAt, cancellationToken);
                 break;
-        }
-
-        if (changed)
-        {
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-            await notifications.MeetingsChangedAsync(meeting);   // Listelerdeki "6/10 kişi" ve "sürüyor" güncellensin
         }
 
         return BaseResult<bool>.Success(true);
     }
 
-    private bool MarkJoined(Meeting meeting, LiveKitWebhookEvent webhookEvent)
+    private async Task HandleJoinedAsync(Meeting meeting, LiveKitWebhookEvent webhookEvent, CancellationToken cancellationToken)
     {
-        MeetingParticipant? participant = meeting.Participants.FirstOrDefault(p => p.UserId == webhookEvent.UserId);
-        if (participant is null)
+        if (webhookEvent.UserId is not Guid userId)
         {
-            // Bilet sadece içeri alınana verilir; buraya düşmemeli
-            logger.LogWarning("Toplantıda kaydı olmayan biri bağlandı. Toplantı: {MeetingId}, kişi: {UserId}", meeting.Id, webhookEvent.UserId);
-            return false;
+            return;
         }
 
-        // Aynı olay iki kez gelirse (webhook tekrarı) ikinci kez sayılmaz
-        if (participant.IsConnected)
-        {
-            return false;
-        }
-
-        participant.IsConnected = true;
-        participant.FirstJoinedAt ??= webhookEvent.OccurredAt;
-        participant.LastJoinedAt = webhookEvent.OccurredAt;
-        return true;
-    }
-
-    private static bool MarkLeft(Meeting meeting, Guid? userId, DateTime occurredAt)
-    {
         MeetingParticipant? participant = meeting.Participants.FirstOrDefault(p => p.UserId == userId);
-        if (participant is null || !participant.IsConnected)
+
+        // GÜVENLİK: Bilet sadece içeri alınana verilir; ama bilet süresi dolmadan önce çıkarılan biri ya da biten bir
+        // toplantının bileti elinde kalan biri eski biletiyle tekrar bağlanabilir. Böyle biri hemen odadan atılır.
+        if (meeting.Status != MeetingStatus.Live || participant is null || participant.Status != MeetingParticipantStatus.Admitted)
         {
-            return false;
+            logger.LogWarning("Yetkisiz bağlantı odadan atıldı. Toplantı: {MeetingId}, kişi: {UserId}", meeting.Id, userId);
+            await liveKit.RemoveParticipantAsync(MeetingRoomNames.For(meeting.Id), userId, cancellationToken);
+            return;
         }
 
-        Disconnect(participant, occurredAt);
-        return true;
+        if (!MeetingConnections.MarkJoined(participant, webhookEvent.OccurredAt))
+        {
+            return;   // Aynı olay ikinci kez geldi
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await notifications.MeetingsChangedAsync(meeting);                 // Listelerdeki "6/10 kişi"
+        await notifications.PresenceChangedAsync(meeting.CompanyId, [userId]);   // Ofiste "Toplantıda"
     }
 
-    // Oda 5 dakika boş kaldı (LiveKit departure_timeout) ya da hiç kimse girmedi (empty_timeout)
-    private static bool CloseAutomatically(Meeting meeting, DateTime occurredAt)
+    private async Task HandleLeftAsync(Meeting meeting, LiveKitWebhookEvent webhookEvent, CancellationToken cancellationToken)
     {
-        // Yönetici "bitir" dediyse (3. adım) toplantı zaten bitmiştir
-        if (meeting.Status != MeetingStatus.Live)
+        if (webhookEvent.UserId is not Guid userId)
         {
-            return false;
+            return;
         }
 
-        meeting.Status = MeetingStatus.Ended;
-        meeting.EndedAt = occurredAt;
-        meeting.EndReason = MeetingEndReason.AutoClosed;
-
-        // Ayrılma olayı kaçmış biri kaldıysa (olmamalı) süresini kapat
-        foreach (MeetingParticipant participant in meeting.Participants.Where(p => p.IsConnected))
+        MeetingParticipant? participant = meeting.Participants.FirstOrDefault(p => p.UserId == userId);
+        if (participant is null || !MeetingConnections.MarkLeft(participant, webhookEvent.OccurredAt))
         {
-            Disconnect(participant, occurredAt);
+            return;
         }
 
-        // 5. adımda: kabul edilmiş görevler kişilere düşer, cevaplanmamış ve reddedilmişler iptal olur
-        return true;
-    }
-
-    private static void Disconnect(MeetingParticipant participant, DateTime occurredAt)
-    {
-        participant.IsConnected = false;
-        participant.LastLeftAt = occurredAt;
-
-        if (participant.LastJoinedAt is not null && occurredAt > participant.LastJoinedAt.Value)
-        {
-            participant.ConnectedSeconds += (int)(occurredAt - participant.LastJoinedAt.Value).TotalSeconds;
-        }
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await notifications.MeetingsChangedAsync(meeting);
+        await notifications.PresenceChangedAsync(meeting.CompanyId, [userId]);   // Eski durumuna döner
     }
 }

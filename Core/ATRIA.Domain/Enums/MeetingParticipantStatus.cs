@@ -8,5 +8,5 @@ public enum MeetingParticipantStatus
     Requested = 2,    // Davetsiz; katılma isteği gönderdi, bekleme odasında
     Admitted = 3,     // İçeri alındı (açan kişi, kabul edilen istek ya da daveti kabul eden)
     Rejected = 4,     // İsteği reddedildi ya da daveti reddetti
-    Removed = 5       // Yönetici toplantıdan çıkardı; tekrar giremez
+    Removed = 5       // Yönetici toplantıdan çıkardı; istek gönderemez, ancak yönetici yeniden davet ederse döner
 }

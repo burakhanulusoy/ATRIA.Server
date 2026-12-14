@@ -28,6 +28,7 @@ public class LiveMeetingResult
     public MeetingParticipantStatus? MyStatus { get; set; }
     public bool CanJoinDirectly { get; set; }          // İçeride ya da davetli: "Katıl" doğrudan odaya sokar
     public bool CanRequest { get; set; }               // Davetsiz ama istek gönderebilir: "Katılma isteği gönder"
+    public DateTime? EmptySince { get; set; }          // Doluysa oda boş: kart "Boş · birazdan kapanacak" (5 dk sonra kapanır)
 }
 
 // Toplantının bir kişisi (katılımcılar, davetliler, bekleme odası)
@@ -63,3 +64,18 @@ public class MeetingDetailResult
     public List<MeetingParticipantResult> Invited { get; set; } = [];
     public List<MeetingParticipantResult> Requests { get; set; } = [];
 }
+
+
+// Toplantı sohbetinin bir mesajı
+public class MeetingMessageResult
+{
+    public Guid Id { get; set; }
+    public Guid SenderId { get; set; }
+    public string SenderName { get; set; } = string.Empty;
+    public string Content { get; set; } = string.Empty;
+    public DateTime SentAt { get; set; }     // UTC
+}
+
+
+
+
