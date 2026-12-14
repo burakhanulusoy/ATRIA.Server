@@ -9,5 +9,6 @@ public enum PresenceStatus
     Away = 4,        // Uzakta      (otomatik: 10 dakika hareketsiz)
     OnLeave = 5,     // İzinli      (otomatik: bugün onaylı izni var)
     InField = 6,     // Sahada      (kişi seçer)
-    Offline = 7      // Çevrimdışı  (otomatik: uygulama açık değil)
+    Offline = 7,     // Çevrimdışı  (otomatik: uygulama açık değil)
+    InCall = 8       // Görüşmede   (otomatik: birebir görüntülü görüşme sürüyor; kiminle olduğu görünmez)
 }

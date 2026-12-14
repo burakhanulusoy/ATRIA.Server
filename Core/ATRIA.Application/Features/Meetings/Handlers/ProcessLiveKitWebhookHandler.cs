@@ -1,6 +1,8 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.Calls.Helpers;
+using ATRIA.Application.Features.Calls.Services;
 using ATRIA.Application.Features.Meetings.Commands;
 using ATRIA.Application.Features.Meetings.Helpers;
 using ATRIA.Application.Features.Meetings.Services;
@@ -29,6 +31,7 @@ public class ProcessLiveKitWebhookHandler(
     MeetingNotificationService notifications,
     ILiveKitService liveKit,
     IMeetingJobScheduler jobScheduler,
+        CallWebhookProcessor callWebhookProcessor,
     IUnitOfWork unitOfWork,
     ILogger<ProcessLiveKitWebhookHandler> logger) : IRequestHandler<ProcessLiveKitWebhookCommand, BaseResult<bool>>
 {
@@ -37,6 +40,15 @@ public class ProcessLiveKitWebhookHandler(
         LiveKitWebhookEvent webhookEvent = request.Event;
         logger.LogInformation("LiveKit olayı: {EventType}, oda: {RoomName}, kişi: {UserId}",
             webhookEvent.EventType, webhookEvent.RoomName, webhookEvent.UserId);
+
+
+
+        // Birebir arama odası: ayrı işleyici
+        if (CallRoomNames.TryParse(webhookEvent.RoomName, out Guid callId))
+        {
+            await callWebhookProcessor.HandleAsync(callId, webhookEvent, cancellationToken);
+            return BaseResult<bool>.Success(true);
+        }
 
         // Bizim toplantı odamız değilse (eski test odaları) yok say
         if (!MeetingRoomNames.TryParse(webhookEvent.RoomName, out Guid meetingId))

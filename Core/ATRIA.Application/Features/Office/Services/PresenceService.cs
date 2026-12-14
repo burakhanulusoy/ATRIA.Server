@@ -12,16 +12,17 @@ using Microsoft.Extensions.Logging;
 namespace ATRIA.Application.Features.Office.Services;
 
 // Ekrandaki durumun hesaplandığı ve ofise duyurulduğu yer.
-// Dört bilgiyi birleştirir: bugün izinli mi ve toplantıda mı (veritabanı), bağlı mı / uzakta mı (bellek),
+// Beş bilgiyi birleştirir: bugün izinli mi, toplantıda mı, görüşmede mi (veritabanı), bağlı mı / uzakta mı (bellek),
 // kendi seçtiği durum (veritabanı).
 // Kural sırası PresenceRules'ta; burası sadece bilgileri toplar.
 //
 // Kim kullanır? Hub (bağlandı, ayrıldı, geri döndü), Uzakta görevi, izin onay/iptal/kısaltma, gece işi
-// ve toplantılar (odaya girdi/çıktı, toplantı bitti).
+// toplantılar (odaya girdi/çıktı, toplantı bitti) ve birebir aramalar (görüşme açıldı, bitti).
 public class PresenceService(
     UserManager<AppUser> userManager,
     IUserReadService userReadService,
     IMeetingReadService meetingReadService,
+        ICallReadService callReadService,
     ILeaveReadService leaveReadService,
     IPresenceStore presenceStore,
     IOfficeNotifier officeNotifier,
@@ -39,6 +40,12 @@ public class PresenceService(
         return await meetingReadService.GetUsersInMeetingAsync(companyId, userIds, cancellationToken);
     }
 
+    // Şu an süren bir birebir görüşmede olanlar ("Görüşmede"). Çalan arama sayılmaz. userIds null ise şirketin tamamı.
+    public async Task<IReadOnlySet<Guid>> GetUsersInCallAsync(Guid companyId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default)
+    {
+        return await callReadService.GetUsersInCallAsync(companyId, userIds, cancellationToken);
+    }
+
     // Tek kişinin ekrandaki durumu
     public async Task<PresenceStatus> GetStatusAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -48,6 +55,7 @@ public class PresenceService(
 
         bool isOnLeave = false;
         bool isInMeeting = false;
+        bool isInCall = false;
         if (user?.CompanyId is not null)
         {
             IReadOnlySet<Guid> onLeave = await GetUsersOnLeaveTodayAsync(user.CompanyId.Value, [userId], cancellationToken);
@@ -55,9 +63,12 @@ public class PresenceService(
 
             IReadOnlySet<Guid> inMeeting = await GetUsersInMeetingAsync(user.CompanyId.Value, [userId], cancellationToken);
             isInMeeting = inMeeting.Contains(userId);
+
+            IReadOnlySet<Guid> inCall = await GetUsersInCallAsync(user.CompanyId.Value, [userId], cancellationToken);
+            isInCall = inCall.Contains(userId);
         }
 
-        return PresenceRules.GetEffectiveStatus(isOnLeave, presence.IsOnline, isInMeeting, presence.IsAway, chosen);
+        return PresenceRules.GetEffectiveStatus(isOnLeave, presence.IsOnline, isInMeeting, isInCall, presence.IsAway, chosen);
     }
 
     // Verilen kişilerin GÜNCEL durumunu hesaplar ve şirkete yayınlar.
@@ -72,6 +83,7 @@ public class PresenceService(
         IReadOnlyList<UserCardRow> cards = await userReadService.GetUserCardsAsync(companyId, userIds, cancellationToken);
         IReadOnlySet<Guid> onLeave = await GetUsersOnLeaveTodayAsync(companyId, userIds, cancellationToken);
         IReadOnlySet<Guid> inMeeting = await GetUsersInMeetingAsync(companyId, userIds, cancellationToken);
+        IReadOnlySet<Guid> inCall = await GetUsersInCallAsync(companyId, userIds, cancellationToken);
         IReadOnlyDictionary<Guid, bool> onlineUsers = await presenceStore.GetOnlineUsersAsync(companyId);
 
         foreach (UserCardRow card in cards)
@@ -82,7 +94,8 @@ public class PresenceService(
             }
 
             bool isOnline = onlineUsers.TryGetValue(card.Id, out bool isAway);
-            PresenceStatus status = PresenceRules.GetEffectiveStatus(onLeave.Contains(card.Id), isOnline, inMeeting.Contains(card.Id), isAway, card.ChosenStatus);
+            PresenceStatus status = PresenceRules.GetEffectiveStatus(
+     onLeave.Contains(card.Id), isOnline, inMeeting.Contains(card.Id), inCall.Contains(card.Id), isAway, card.ChosenStatus);
 
             await officeNotifier.PresenceChangedAsync(companyId, card.Id, status);
         }

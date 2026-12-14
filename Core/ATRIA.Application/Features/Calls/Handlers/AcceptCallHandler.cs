@@ -12,8 +12,8 @@ using Microsoft.AspNetCore.Identity;
 
 namespace ATRIA.Application.Features.Calls.Handlers;
 
-// "Aç": arama sürmeye başlar, aranan odaya girer. İki tarafa CallAccepted (arananın diğer sekmelerinde çalma durur).
-// Arayan aynı anda vazgeçtiyse ya da 45 sn işi çalıştıysa: aramanın satırı xmin ile korunur, ikinci yazan 409 alır.
+// "Aç": arama sürmeye başlar, aranan odaya girer. İki tarafa CallAccepted (arananın diğer sekmelerinde çalma durur),
+// ikisi de ofiste "Görüşmede" görünür.
 public class AcceptCallHandler(
     UserManager<AppUser> userManager,
     IRepository<Call> callRepository,
@@ -51,6 +51,8 @@ public class AcceptCallHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         await notifications.AcceptedAsync(call);
+
+        await notifications.PresenceChangedAsync(call);   // İkisi de "Görüşmede"
 
         string roomName = CallRoomNames.For(call.Id);
         LiveKitJoinInfo joinInfo = liveKit.CreateJoinInfo(roomName, callee.Id, callee.FullName);

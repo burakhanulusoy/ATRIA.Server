@@ -1,5 +1,6 @@
 ﻿using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Realtime;
+using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -11,6 +12,7 @@ namespace ATRIA.Application.Features.Calls.Services;
 public class CallNotificationService(
     ICallNotifier notifier,
     IImageStorage imageStorage,
+    PresenceService presenceService,
     ILogger<CallNotificationService> logger)
 {
     // Arananın bütün sekmelerinde çalar
@@ -37,6 +39,19 @@ public class CallNotificationService(
         catch (Exception exception)
         {
             logger.LogError(exception, "Arama açıldı bildirimi gönderilemedi. Arama: {CallId}", call.Id);
+        }
+    }
+
+    // İki tarafın ofisteki durumu: görüşme açılınca "Görüşmede", bitince eski hâline döner
+    public async Task PresenceChangedAsync(Call call)
+    {
+        try
+        {
+            await presenceService.BroadcastAsync(call.CompanyId, [call.CallerId, call.CalleeId]);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Görüşme durumu yayınlanamadı. Arama: {CallId}", call.Id);
         }
     }
 

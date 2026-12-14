@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.Calls.Services;
 using ATRIA.Application.Features.Meetings.Commands;
 using ATRIA.Application.Features.Meetings.Helpers;
 using ATRIA.Application.Features.Meetings.Results;
@@ -22,6 +23,7 @@ public class JoinMeetingHandler(
     IRepository<MeetingParticipant> participantRepository,
     ILiveKitService liveKit,
     MeetingNotificationService notifications,
+    CallFinisher callFinisher,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser) : IRequestHandler<JoinMeetingCommand, BaseResult<MeetingJoinResult>>
 {
@@ -81,6 +83,9 @@ public class JoinMeetingHandler(
                 await unitOfWork.SaveChangesAsync(cancellationToken);
             }
 
+            // Toplantı görüşmeden önemli (14 Aralık 2026 kararı): giriş biletini alan kişinin birebir araması varsa
+            // kendiliğinden biter (davetle katılma ve bekleme odasından kabul sonrası "Katıl" buradan geçer)
+            await callFinisher.EndOpenCallForUserAsync(viewer.UserId, CallEndReason.JoinedMeeting, cancellationToken);
             string roomName = MeetingRoomNames.For(meeting.Id);
             LiveKitJoinInfo joinInfo = liveKit.CreateJoinInfo(roomName, viewer.UserId, viewer.FullName);
 

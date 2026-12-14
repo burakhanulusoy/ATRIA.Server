@@ -15,9 +15,13 @@ namespace ATRIA.Application.Features.Calls.Services;
 //   Arayan vazgeçti / 30 sn doldu (CancelCallHandler) -> Missed
 //   Biri kapattı (EndCallHandler)                     -> Completed
 //   45 sn yedek kontrolü (CallRingTimeoutJob)         -> Missed
+//   Biri odadan gerçekten ayrıldı (CallWebhookProcessor) -> açıldıysa Completed, çalıyorsa Missed
+//   Biri toplantıya katıldı (EndOpenCallForUserAsync)  -> açıldıysa Completed, çalıyorsa Missed
 // Hepsinde aynı şeyler olur: kayıt bitti olarak işaretlenir, sohbete not düşer (okunmamış sayısı ve liste önizlemesi
-// buradan), LiveKit odası kapanır, iki tarafa CallEnded ve yeni not (MessageCreated) gider.
+// buradan), LiveKit odası kapanır, iki tarafa CallEnded ve yeni not (MessageCreated) gider; görüşme açılmışsa
+// iki tarafın durumu "Görüşmede"den eski hâline döner.
 public class CallFinisher(
+    IRepository<Call> callRepository,
     IRepository<Conversation> conversationRepository,
     IRepository<Message> messageRepository,
     MessageResultBuilder messageResultBuilder,
@@ -37,9 +41,10 @@ public class CallFinisher(
         }
 
         DateTime endedAt = DateTime.UtcNow;
+        bool wasAnswered = call.Status == CallStatus.Active;
         call.Status = CallStatus.Ended;
         call.EndedAt = endedAt;
-        call.Outcome = CallRules.OutcomeFor(reason);
+        call.Outcome = CallRules.OutcomeFor(reason, wasAnswered);
         call.DurationSeconds = call.AnsweredAt is null ? 0 : Math.Max(0, (int)(endedAt - call.AnsweredAt.Value).TotalSeconds);
 
         // ---------- Sohbete not ----------
@@ -80,8 +85,23 @@ public class CallFinisher(
 
         await notifications.EndedAsync(call, reason, endedById);
         await PublishNoteAsync(call, message.Id, cancellationToken);
+        if (wasAnswered)
+        {
+            await notifications.PresenceChangedAsync(call);   // "Görüşmede" bitti
+        }
 
         return true;
+    }
+
+    // Kişinin çalan ya da süren araması varsa bitirir (toplantıya katıldı: toplantı görüşmeden önemli).
+    // Araması yoksa hiçbir şey yapmaz.
+    public async Task EndOpenCallForUserAsync(Guid userId, CallEndReason reason, CancellationToken cancellationToken = default)
+    {
+        Call? call = await callRepository.GetFirstAsync(c => c.Status != CallStatus.Ended && (c.CallerId == userId || c.CalleeId == userId));
+        if (call is not null)
+        {
+            await FinishAsync(call, reason, userId, cancellationToken);
+        }
     }
 
     // Notu iki tarafın sohbet ekranına ekle (normal mesajla aynı şekil ve aynı yayın)

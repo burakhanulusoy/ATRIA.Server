@@ -40,7 +40,9 @@ public interface ILiveKitService
     Task<IReadOnlyDictionary<string, IReadOnlySet<Guid>>> GetActiveRoomsAsync(CancellationToken cancellationToken = default);
 
 
-
+    // Kişi şu an odaya bağlı mı? (Aynı kişinin yeni bağlantısı varken eski bağlantının "ayrıldı" olayını ayırt etmek için.)
+    // Oda ya da kişi yoksa false.
+    Task<bool> IsInRoomAsync(string roomName, Guid userId, CancellationToken cancellationToken = default);
 
 }
 

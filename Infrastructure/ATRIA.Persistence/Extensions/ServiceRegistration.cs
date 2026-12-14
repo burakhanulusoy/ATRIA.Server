@@ -74,11 +74,9 @@ public static class ServiceRegistration
         services.AddScoped<IWorkTaskReadService, WorkTaskReadService>();    // Görevlerim listesi, takvimi ve sayıları
 
 
-
-
         services.AddScoped<IMeetingReadService, MeetingReadService>();      // Süren toplantılar ve katılımcılar
         services.AddScoped<IMeetingMessageStore, MeetingMessageStore>();    // Gizli toplantı sohbetinin kalıcı silinmesi
-
+        services.AddScoped<ICallReadService, CallReadService>();            // Birebir aramalar ("Görüşmede" durumu, webhook)
 
 
         return services;

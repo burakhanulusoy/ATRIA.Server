@@ -46,6 +46,20 @@ public class LiveKitService : ILiveKitService
         });
     }
 
+    public async Task<bool> IsInRoomAsync(string roomName, Guid userId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await roomClient.GetParticipant(new RoomParticipantIdentity { Room = roomName, Identity = userId.ToString() });
+            return true;
+        }
+        catch (TwirpException exception) when (exception.Type == global::Twirp.ErrorCode.Not_Found)
+        {
+            // Oda kapanmış ya da kişi odada değil
+            return false;
+        }
+    }
+
     public LiveKitJoinInfo CreateJoinInfo(string roomName, Guid userId, string displayName)
     {
         // Sadece BU odaya girebilen bilet. Yayın (kamera, mikrofon, ekran) ve izleme izni var;

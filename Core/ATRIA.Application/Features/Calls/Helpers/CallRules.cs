@@ -13,15 +13,18 @@ public static class CallRules
 
     public const int MaxParticipants = 2;
 
-    // Neden bittiyse sonucu: sohbetteki not buna göre yazılır
-    public static CallOutcome OutcomeFor(CallEndReason reason)
+
+    // Neden bittiyse sonucu: sohbetteki not buna göre yazılır.
+    // wasAnswered: arama açılmış mıydı? Açılmış görüşme nasıl biterse bitsin (kapattı, koptu, toplantıya geçti) "Tamamlandı";
+    // çalarken biten arama reddedilmediyse "Cevapsız".
+    public static CallOutcome OutcomeFor(CallEndReason reason, bool wasAnswered)
     {
-        switch (reason)
+        if (reason == CallEndReason.Declined)
         {
-            case CallEndReason.HungUp: return CallOutcome.Completed;
-            case CallEndReason.Declined: return CallOutcome.Declined;
-            default: return CallOutcome.Missed;    // Cancelled, NoAnswer
+            return CallOutcome.Declined;
         }
+
+        return wasAnswered ? CallOutcome.Completed : CallOutcome.Missed;
     }
 
     // Nottaki süre: dakika, en az 1 ("Görüntülü görüşme · 1 dk")

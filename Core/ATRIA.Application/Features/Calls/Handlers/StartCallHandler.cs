@@ -5,6 +5,7 @@ using ATRIA.Application.Features.Calls.Commands;
 using ATRIA.Application.Features.Calls.Helpers;
 using ATRIA.Application.Features.Calls.Results;
 using ATRIA.Application.Features.Calls.Services;
+using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
@@ -14,8 +15,9 @@ namespace ATRIA.Application.Features.Calls.Handlers;
 
 // "Görüntülü ara" (özel sohbetten). Arayan hemen LiveKit odasına girer; arananın bütün sekmelerinde çalar.
 // 30 saniye sayacını Angular tutar; sekme kapanırsa diye 45. saniyede sunucu kontrol eder (CallRingTimeoutJob).
-// Bu adımda (8a) sadece "ikisinden birinin zaten açık bir araması var mı?" bakılır. Çevrimdışı, izinli ve toplantıdaki
-// kişi kontrolleri ile "Görüşmede" durumu 8b'de.
+// Kim aranamaz (14 Aralık 2026 kararları): çevrimdışı, bugün izinli, toplantıda ya da başka bir görüşmede olan.
+// Meşgul ve Uzakta görünen aranabilir (Meşgul'de "yine de aransın mı?" sorusunu Angular sorar).
+// Arayan da görüşmedeyken ya da toplantıdayken arayamaz (toplantı görüşmeden önemli).
 public class StartCallHandler(
     UserManager<AppUser> userManager,
     IRepository<Conversation> conversationRepository,
@@ -23,6 +25,8 @@ public class StartCallHandler(
     ILiveKitService liveKit,
     ICallJobScheduler jobScheduler,
     CallNotificationService notifications,
+    PresenceService presenceService,
+    IPresenceStore presenceStore,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser) : IRequestHandler<StartCallCommand, BaseResult<CallJoinResult>>
 {
@@ -53,15 +57,10 @@ public class StartCallHandler(
             return BaseResult<CallJoinResult>.Conflict("Bu kişinin hesabı kapatıldığı için arama yapılamaz.");
         }
 
-        // Aynı anda tek arama: çalan ya da süren
-        if (await HasOpenCallAsync(userId))
+        string? reason = await WhyCannotCallAsync(companyId, userId, callee, cancellationToken);
+        if (reason is not null)
         {
-            return BaseResult<CallJoinResult>.Conflict("Zaten bir görüşmedesiniz.");
-        }
-
-        if (await HasOpenCallAsync(calleeId))
-        {
-            return BaseResult<CallJoinResult>.Conflict($"{callee.FirstName} şu an başka bir görüşmede.");
+            return BaseResult<CallJoinResult>.Conflict(reason);
         }
 
         var call = new Call
@@ -96,6 +95,48 @@ public class StartCallHandler(
         });
     }
 
+    // Arama yapılamıyorsa kullanıcıya gösterilecek neden; yapılabiliyorsa null. Önce arayanın, sonra arananın durumu.
+    private async Task<string?> WhyCannotCallAsync(Guid companyId, Guid callerId, AppUser callee, CancellationToken cancellationToken)
+    {
+        // ---------- Arayan ----------
+        if (await HasOpenCallAsync(callerId))
+        {
+            return "Zaten bir görüşmedesiniz.";
+        }
+
+        IReadOnlySet<Guid> inMeeting = await presenceService.GetUsersInMeetingAsync(companyId, [callerId, callee.Id], cancellationToken);
+        if (inMeeting.Contains(callerId))
+        {
+            return "Toplantıdayken arama yapamazsınız.";
+        }
+
+        // ---------- Aranan ----------
+        IReadOnlySet<Guid> onLeave = await presenceService.GetUsersOnLeaveTodayAsync(companyId, [callee.Id], cancellationToken);
+        if (onLeave.Contains(callee.Id))
+        {
+            return $"{callee.FirstName} bugün izinli.";
+        }
+
+        UserPresence presence = await presenceStore.GetUserPresenceAsync(callee.Id);
+        if (!presence.IsOnline)
+        {
+            return $"{callee.FirstName} şu an çevrimiçi değil.";
+        }
+
+        if (inMeeting.Contains(callee.Id))
+        {
+            return $"{callee.FirstName} şu an toplantıda.";
+        }
+
+        if (await HasOpenCallAsync(callee.Id))
+        {
+            return $"{callee.FirstName} şu an başka bir görüşmede.";
+        }
+
+        return null;
+    }
+
+    // Çalan ya da süren araması var mı?
     private async Task<bool> HasOpenCallAsync(Guid userId)
     {
         return await callRepository.AnyAsync(c => c.Status != CallStatus.Ended && (c.CallerId == userId || c.CalleeId == userId));

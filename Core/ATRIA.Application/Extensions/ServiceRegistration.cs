@@ -109,6 +109,9 @@ public static class ServiceRegistration
         services.AddScoped<CallNotificationService>();
         services.AddScoped<CallRingTimeoutJob>();
 
+        services.AddScoped<CallWebhookProcessor>();   // Arama odalarının LiveKit olayları (ayrıldı, oda kapandı)
+
+
         return services;
     }
 }
