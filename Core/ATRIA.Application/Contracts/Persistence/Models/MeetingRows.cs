@@ -36,3 +36,8 @@ public record MeetingMessageRow(
     string SenderLastName,
     string Content,
     DateTime CreatedAt);
+
+
+
+// Süren bir toplantının kimliği ve şirketi (temizlik işi için)
+public record LiveMeetingRef(Guid MeetingId, Guid CompanyId, DateTime StartedAt);

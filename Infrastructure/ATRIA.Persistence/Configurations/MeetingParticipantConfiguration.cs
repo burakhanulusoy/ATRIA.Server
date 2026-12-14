@@ -9,6 +9,7 @@ public class MeetingParticipantConfiguration : IEntityTypeConfiguration<MeetingP
     public void Configure(EntityTypeBuilder<MeetingParticipant> builder)
     {
         builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.LiveKitSessionId).HasMaxLength(64);   // LiveKit'in "PA_xxxxxxxx" biçimindeki numarası
 
         // Bir kişi bir toplantıda tek satır (tekrar bağlanınca aynı satır güncellenir)
         builder.HasIndex(p => new { p.MeetingId, p.UserId }).IsUnique();

@@ -25,4 +25,11 @@ public interface IMeetingReadService
     // Şu an süren bir toplantının odasına BAĞLI olanlar ("Toplantıda" durumu). userIds null ise şirketin tamamı.
     // Şirket ELLE verilir (ILeaveReadService.GetUsersOnLeaveAsync gibi): arka plan işlerinden de çağrılır.
     Task<IReadOnlySet<Guid>> GetUsersInMeetingAsync(Guid companyId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default);
+
+
+    // BÜTÜN şirketlerin süren toplantıları (şirket filtresi KAPALI). Sadece temizlik işi kullanır; her toplantıyı
+    // kendi şirketinin kapsamında ayrıca açar.
+    Task<IReadOnlyList<LiveMeetingRef>> GetAllLiveMeetingsAsync(CancellationToken cancellationToken = default);
+
+
 }

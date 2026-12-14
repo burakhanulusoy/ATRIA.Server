@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Features.Leaves.Jobs;
+using ATRIA.Application.Features.Meetings.Jobs;
 using ATRIA.Application.Features.Office.Jobs;
 using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,5 +34,15 @@ public static class RecurringJobRegistration
             job => job.RunAsync(CancellationToken.None),
             "0 3 1 12 *",
             options);
+
+
+
+        // 10 dakikada bir: süren toplantıları LiveKit'le eşitle (kaçan webhook'lar, hayalet toplantılar)
+        jobs.AddOrUpdate<MeetingReconcileJob>(
+            "meeting-reconcile",
+            job => job.RunAsync(CancellationToken.None),
+            "*/10 * * * *",
+            options);
+
     }
 }

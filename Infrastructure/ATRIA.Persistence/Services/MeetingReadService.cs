@@ -104,5 +104,17 @@ public class MeetingReadService(AppDbContext context) : IMeetingReadService
         return ids.ToHashSet();
     }
 
+    public async Task<IReadOnlyList<LiveMeetingRef>> GetAllLiveMeetingsAsync(CancellationToken cancellationToken = default)
+    {
+        // Şirket filtresi kapalı: temizlik işi token'sız ve bütün şirketler için çalışır (soft delete filtresi çalışır)
+        return await context.Meetings
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(m => m.Status == MeetingStatus.Live)
+            .Select(m => new LiveMeetingRef(m.Id, m.CompanyId, m.StartedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+
+
 
 }

@@ -95,7 +95,7 @@ public class LiveKitService : ILiveKitService
             ? DateTimeOffset.FromUnixTimeSeconds(webhookEvent.CreatedAt).UtcDateTime
             : DateTime.UtcNow;
 
-        return new LiveKitWebhookEvent(webhookEvent.Id, webhookEvent.Event, webhookEvent.Room?.Name, userId, occurredAt);
+        return new LiveKitWebhookEvent(webhookEvent.Id, webhookEvent.Event, webhookEvent.Room?.Name, userId, occurredAt, webhookEvent.Participant?.Sid);
     }
 
     // =====================================================================
@@ -186,6 +186,37 @@ public class LiveKitService : ILiveKitService
         {
             // Odada değil: kaldırılacak el yok
         }
+    }
+
+    public async Task<IReadOnlyDictionary<string, IReadOnlySet<Guid>>> GetActiveRoomsAsync(CancellationToken cancellationToken = default)
+    {
+        // Hata yakalanmaz: LiveKit'e ulaşılamıyorsa temizlik işi hiçbir şeye dokunmadan başarısız olmalı
+        ListRoomsResponse rooms = await roomClient.ListRooms(new ListRoomsRequest());
+
+        var result = new Dictionary<string, IReadOnlySet<Guid>>();
+        foreach (Room room in rooms.Rooms)
+        {
+            var userIds = new HashSet<Guid>();
+            try
+            {
+                ListParticipantsResponse participants = await roomClient.ListParticipants(new ListParticipantsRequest { Room = room.Name });
+                foreach (ParticipantInfo participant in participants.Participants)
+                {
+                    if (Guid.TryParse(participant.Identity, out Guid userId))
+                    {
+                        userIds.Add(userId);
+                    }
+                }
+            }
+            catch (TwirpException exception) when (exception.Type == global::Twirp.ErrorCode.Not_Found)
+            {
+                continue;   // Oda listelendikten hemen sonra kapandı
+            }
+
+            result[room.Name] = userIds;
+        }
+
+        return result;
     }
 
     // ---------- yardımcılar ----------

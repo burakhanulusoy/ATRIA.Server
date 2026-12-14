@@ -1,5 +1,4 @@
 ﻿using ATRIA.Application.Base;
-using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Meetings.Commands;
 using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Domain.Entities;
@@ -12,8 +11,7 @@ namespace ATRIA.Application.Features.Meetings.Handlers;
 // Açan kişi (CreatedById) değişmez; tutanakta "açan" ve "son yönetici" ayrı görünür.
 public class TransferOwnershipHandler(
     MeetingAccessService meetingAccess,
-    MeetingNotificationService notifications,
-    IUnitOfWork unitOfWork) : IRequestHandler<TransferOwnershipCommand, BaseResult<bool>>
+    MeetingOwnershipService ownership) : IRequestHandler<TransferOwnershipCommand, BaseResult<bool>>
 {
     public async Task<BaseResult<bool>> Handle(TransferOwnershipCommand request, CancellationToken cancellationToken)
     {
@@ -34,11 +32,8 @@ public class TransferOwnershipHandler(
             return BaseResult<bool>.Conflict("Yöneticilik sadece şu an odada olan birine devredilebilir.");
         }
 
-        access.Meeting.OwnerId = request.UserId;
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        // Herkesin ekranında yönetici değişsin; yeni yöneticiye yönetim düğmeleri gelsin
-        await notifications.MeetingsChangedAsync(access.Meeting);
+        // Herkesin ekranında yönetici değişir; yeni yöneticiye yönetim düğmeleri gelir
+        await ownership.TransferAsync(access.Meeting, request.UserId, MeetingOwnerChangeReason.Transferred, cancellationToken);
 
         return BaseResult<bool>.Success(true);
     }

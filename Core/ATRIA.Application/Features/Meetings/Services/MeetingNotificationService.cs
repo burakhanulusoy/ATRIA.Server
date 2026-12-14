@@ -164,6 +164,25 @@ public class MeetingNotificationService(
         }
     }
 
+    // Yönetici değişti: içeridekilere (meeting.Participants yüklü olmalı)
+    public async Task OwnerChangedAsync(Meeting meeting, string newOwnerName, string previousOwnerName, MeetingOwnerChangeReason reason)
+    {
+        try
+        {
+            List<Guid> userIds = meeting.Participants
+                .Where(p => p.Status == MeetingParticipantStatus.Admitted)
+                .Select(p => p.UserId)
+                .ToList();
+
+            await notifier.OwnerChangedAsync(userIds, new MeetingOwnerChangedMessage(
+                meeting.Id, meeting.OwnerId, newOwnerName, previousOwnerName, reason));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Yönetici değişikliği bildirimi gönderilemedi. Toplantı: {MeetingId}", meeting.Id);
+        }
+    }
+
     // Kişiler odaya girdi/çıktı: ofisteki "Toplantıda" durumları güncellensin
     public async Task PresenceChangedAsync(Guid companyId, IReadOnlyCollection<Guid> userIds)
     {

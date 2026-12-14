@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Behaviors;
 using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.Leaves.Services;
+using ATRIA.Application.Features.Meetings.Jobs;
 using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.Office.Jobs;
@@ -77,9 +78,10 @@ public static class ServiceRegistration
         services.AddScoped<MeetingAccessService>();   // Toplantı içi işlemlerin ortak yetki kontrolü
         services.AddScoped<MeetingCloser>();          // Toplantıyı bitiren tek yer (yönetici ya da otomatik)
 
+        services.AddScoped<MeetingOwnershipService>();   // Yöneticiliğin el değiştirdiği tek yer
 
-
-
+        services.AddScoped<MeetingOwnerReturnJob>();   // Yönetici koptuktan 60 sn sonra: dönmediyse yöneticilik sıradakine
+        services.AddScoped<MeetingReconcileJob>();     // 10 dakikada bir: toplantıları LiveKit'le eşitle (kaçan webhook'lar)
 
         return services;
     }

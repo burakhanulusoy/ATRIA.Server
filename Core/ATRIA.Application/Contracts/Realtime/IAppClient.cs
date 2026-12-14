@@ -71,6 +71,12 @@ public interface IAppClient
     Task MeetingChatMessageCreated(MeetingChatMessage message);
 
 
+
+    // (İçeridekilere) Yönetici değişti: devredildi, eski yönetici ayrıldı ya da bağlantısı kopup 60 saniyede dönmedi.
+    // Angular: "Zeynep'in bağlantısı koptu, yönetici artık Ahmet" bildirimi; yeni yöneticiye yönetim düğmeleri gelir.
+    Task MeetingOwnerChanged(MeetingOwnerChangedMessage message);
+
+
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }
@@ -103,7 +109,7 @@ public record MeetingUnmuteRequestedMessage(Guid MeetingId, string RequestedByNa
 public record MeetingChatMessage(Guid MeetingId, Guid MessageId, Guid SenderId, string SenderName, string Content, DateTime SentAt);
 
 
-
+public record MeetingOwnerChangedMessage(Guid MeetingId, Guid NewOwnerId, string NewOwnerName, string PreviousOwnerName, MeetingOwnerChangeReason Reason);
 
 
 

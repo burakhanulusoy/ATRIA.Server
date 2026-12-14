@@ -3,7 +3,8 @@ using ATRIA.Domain.Enums;
 
 namespace ATRIA.Application.Features.Meetings.Helpers;
 
-// Toplantı yetki kuralları TEK yerde: kim açar, kim görür, kim istek gönderir, kim kabul eder, kim davet eder, kim yönetir.
+// // Toplantı yetki kuralları TEK yerde: kim açar, kim görür, kim istek gönderir, kim kabul eder, kim davet eder,
+// kim yönetir ve yönetici giderse kime geçer.
 // Handler'lar ve okuma sorgusu bu kurallara uyar (sorgudaki SQL karşılığı MeetingReadService'te, aynı kural).
 public static class MeetingPolicy
 {
@@ -100,5 +101,22 @@ public static class MeetingPolicy
     public static bool CanManage(Meeting meeting, MeetingViewer viewer)
     {
         return meeting.OwnerId == viewer.UserId;
+    }
+
+
+
+    // Yönetici ayrıldı ya da bağlantısı koptu: yöneticilik kime geçer? Sadece şu an ODADA olanlar arasından, sırayla:
+    //   1) müdür  2) departman toplantısında o departmanın yöneticisi  3) toplantıyı açan kişi  4) odada en uzun süredir olan
+    // Odada kimse yoksa null: yöneticilik değişmez (oda boş kalırsa 5 dakika kuralı devreye girer).
+    // meeting.Participants yüklü olmalı.
+    public static MeetingParticipant? PickNextOwner(Meeting meeting, IReadOnlySet<Guid> managerIds, Guid? departmentManagerId)
+    {
+        return meeting.Participants
+            .Where(p => p.UserId != meeting.OwnerId && p.Status == MeetingParticipantStatus.Admitted && p.IsConnected)
+            .OrderBy(p => managerIds.Contains(p.UserId) ? 0 : 1)
+            .ThenBy(p => meeting.Type == MeetingType.Department && p.UserId == departmentManagerId ? 0 : 1)
+            .ThenBy(p => p.UserId == meeting.CreatedById ? 0 : 1)
+            .ThenBy(p => p.LastJoinedAt ?? DateTime.MaxValue)   // Şu anki bağlantısı en eski olan
+            .FirstOrDefault();
     }
 }

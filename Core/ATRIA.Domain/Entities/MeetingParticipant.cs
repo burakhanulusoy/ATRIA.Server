@@ -23,4 +23,8 @@ public class MeetingParticipant : CompanyEntity
     public DateTime? LastJoinedAt { get; set; }       // Son bağlandığı an
     public DateTime? LastLeftAt { get; set; }         // Son ayrıldığı an
     public int ConnectedSeconds { get; set; }         // Toplam bağlı kaldığı süre: her ayrılışta eklenir (raporlar)
+
+    // LiveKit'in ŞU ANKİ bağlantıya verdiği numara (participant sid). Aynı kişi ikinci sekmeden girer ya da sayfayı
+    // yenilerse eski bağlantının "ayrıldı" olayı geç gelebilir; numarası tutmayan olay yok sayılır.
+    public string? LiveKitSessionId { get; set; }
 }

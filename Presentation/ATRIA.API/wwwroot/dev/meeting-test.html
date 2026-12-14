@@ -736,6 +736,17 @@
                         ]);
                     });
 
+                    // Yönetici değişti (devir, "Sadece ayrıl" ya da bağlantısı kopup 60 saniyede dönmedi)
+                    connection.on('MeetingOwnerChanged', m => {
+                        const reasons = {
+                            1: 'yöneticiliği devretti', 2: 'toplantıdan ayrıldı', 3: 'bağlantısı koptu ve dönmedi',
+                            Transferred: 'yöneticiliği devretti', OwnerLeft: 'toplantıdan ayrıldı', OwnerDisconnected: 'bağlantısı koptu ve dönmedi'
+                        };
+                        log(m.previousOwnerName + ' ' + reasons[m.reason] + '. Yönetici artık ' + (m.newOwnerId === myId ? 'sensin' : m.newOwnerName) + '.');
+                        if (currentMeetingId === m.meetingId) { loadPeople(); }
+                    });
+
+
                     connection.on('MeetingChatMessageCreated', m => {
                         if (currentMeetingId === m.meetingId) {
                             addChatMessage({ id: m.messageId, senderName: m.senderName, content: m.content, sentAt: m.sentAt });
@@ -778,11 +789,16 @@
                     if (capacity !== null) { log('Kapasite ' + capacity + ' oldu'); }
                 };
 
-                // Ayrıl: yöneticiyse Angular'da "Herkes için bitir / Sadece ayrıl" penceresi çıkacak; burada iki ayrı düğme var
-                document.getElementById('leave').onclick = async () => {
-                    if (isOwner) { log('Yöneticiydin: toplantı sürüyor. (4. adımda yöneticilik 60 saniye sonra odadaki birine geçecek)'); }
-                    await room.disconnect();
-                };
+// Ayrıl: önce API'ye haber ver (yöneticiysen yöneticilik hemen sıradakine geçer), sonra odadan çık.
+// Angular'da yöneticiye "Herkes için bitir / Sadece ayrıl" penceresi çıkacak; burada iki ayrı düğme var.
+document.getElementById('leave').onclick = async () => {
+    const meetingId = currentMeetingId;
+    if (meetingId) {
+        const newOwnerId = await api('POST', '/api/meetings/' + meetingId + '/leave');
+        if (isOwner && !newOwnerId) { log('Odada başka kimse yoktu: yöneticilik sende kaldı (oda 5 dakika boş kalırsa kapanır)'); }
+    }
+    await room.disconnect();
+};
                 document.getElementById('mic').onclick = async () => { await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled); getTile(room.localParticipant, false); };
                 document.getElementById('camera').onclick = async () => { await room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled); };
                 document.getElementById('screen').onclick = async () => { await room.localParticipant.setScreenShareEnabled(!room.localParticipant.isScreenShareEnabled); };

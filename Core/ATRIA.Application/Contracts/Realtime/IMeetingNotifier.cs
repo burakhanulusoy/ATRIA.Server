@@ -20,4 +20,8 @@ public interface IMeetingNotifier
     Task RemovedAsync(Guid userId, MeetingRemovedMessage message);
     Task UnmuteRequestedAsync(Guid userId, MeetingUnmuteRequestedMessage message);
     Task ChatMessageAsync(IReadOnlyCollection<Guid> userIds, MeetingChatMessage message);
+
+
+    Task OwnerChangedAsync(IReadOnlyCollection<Guid> userIds, MeetingOwnerChangedMessage message);
+
 }

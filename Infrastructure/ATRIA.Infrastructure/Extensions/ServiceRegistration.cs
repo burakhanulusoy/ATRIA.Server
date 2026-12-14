@@ -190,6 +190,8 @@ public static class ServiceRegistration
         services.Configure<LiveKitOptions>(configuration.GetSection(LiveKitOptions.SectionName));
         services.AddSingleton<ILiveKitService, LiveKitService>();
 
+        services.AddScoped<IMeetingJobScheduler, HangfireMeetingJobScheduler>();   // Toplantının gecikmeli işleri (yönetici 60 sn)
+
         return services;
     }
 }

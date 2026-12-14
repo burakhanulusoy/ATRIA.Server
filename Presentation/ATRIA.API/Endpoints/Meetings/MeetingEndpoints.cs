@@ -256,7 +256,17 @@ public static class MeetingEndpoints
         }).AllowAnonymous();
 
 
-
+        // POST /api/meetings/{id}/leave
+        // NE YAPAR: "Ayrıl". Yöneticiyse yöneticilik HEMEN sıradaki kişiye geçer (müdür > departman yöneticisi > açan >
+        //           odada en uzun süredir olan); cevap yeni yöneticinin Id'si. Değilse bir şey yapmaz (cevap null).
+        //           Odadan çıkışın kendisini tarayıcı yapar (LiveKit bağlantısını kapatır); süre ve durum webhook'la yazılır.
+        // KİM: İçerideki herkes.
+        // ANGULAR: "Ayrıl" ve yöneticinin penceresindeki "Sadece ayrıl": önce bu istek, sonra room.disconnect().
+        meetings.MapPost("/{id:guid}/leave", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new LeaveMeetingCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        });
 
 
 

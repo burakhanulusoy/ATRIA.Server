@@ -33,6 +33,15 @@ public interface ILiveKitService
 
     // El kaldırma: kişinin LiveKit'teki özelliği (attribute). Odadaki herkes ve sonradan girenler görür.
     Task SetHandRaisedAsync(string roomName, Guid userId, bool raised, CancellationToken cancellationToken = default);
+
+
+    // LiveKit'te şu an açık odalar ve her odada bağlı kişiler (oda adı -> kullanıcı Id'leri).
+    // Temizlik işi veritabanıyla karşılaştırır. LiveKit'e ulaşılamazsa hata fırlatır: "oda yok" sanılıp toplantı kapatılmasın.
+    Task<IReadOnlyDictionary<string, IReadOnlySet<Guid>>> GetActiveRoomsAsync(CancellationToken cancellationToken = default);
+
+
+
+
 }
 
 // Tarayıcıya verilen bağlantı bilgisi
@@ -41,4 +50,6 @@ public record LiveKitJoinInfo(string ServerUrl, string Token);
 // Webhook'tan bizim ihtiyacımız olan kısım.
 // EventType örnekleri: "room_started", "room_finished", "participant_joined", "participant_left".
 // UserId: olay bir katılımcıyla ilgiliyse ve kimlik bizim verdiğimiz Guid ise dolu.
-public record LiveKitWebhookEvent(string EventId, string EventType, string? RoomName, Guid? UserId, DateTime OccurredAt);
+
+// ParticipantSid: o bağlantının LiveKit'teki numarası (aynı kişinin eski ve yeni bağlantısını ayırmak için).
+public record LiveKitWebhookEvent(string EventId, string EventType, string? RoomName, Guid? UserId, DateTime OccurredAt, string? ParticipantSid);
