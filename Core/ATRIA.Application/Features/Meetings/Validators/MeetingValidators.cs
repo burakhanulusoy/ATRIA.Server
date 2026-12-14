@@ -1,4 +1,7 @@
-﻿using ATRIA.Application.Features.Meetings.Commands;
+﻿using ATRIA.Application.Constants;
+using ATRIA.Application.Features.Meetings.Commands;
+using ATRIA.Application.Features.Meetings.Helpers;
+using ATRIA.Application.Features.WorkTasks.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Enums;
 using FluentValidation;
@@ -66,5 +69,67 @@ public class SendMeetingMessageValidator : AbstractValidator<SendMeetingMessageC
         RuleFor(x => x.Content)
             .Must(content => !string.IsNullOrWhiteSpace(content)).WithMessage("Mesaj boş olamaz.")
             .MaximumLength(2000).WithMessage("Mesaj en fazla 2000 karakter olabilir.");
+    }
+}
+
+
+// ---------- TOPLANTI GÖREVLERİ ----------
+// Toplantıda verilen görev bugün ya da sonrası için (toplantı bugün; geçmiş tarihli görev anlamsız).
+
+public class AssignMeetingTaskValidator : AbstractValidator<AssignMeetingTaskCommand>
+{
+    public AssignMeetingTaskValidator()
+    {
+        RuleFor(x => x.Title)
+            .NotEmpty().WithMessage("Görevin başlığını yazın.")
+            .MaximumLength(WorkTaskRules.TitleMaxLength).WithMessage($"Başlık en fazla {WorkTaskRules.TitleMaxLength} karakter olabilir.");
+
+        RuleFor(x => x.Note)
+            .MaximumLength(WorkTaskRules.NoteMaxLength).WithMessage($"Not en fazla {WorkTaskRules.NoteMaxLength} karakter olabilir.");
+
+        RuleFor(x => x.DueDate)
+            .Must(date => date is null || (date >= AppTimeZone.TodayInTurkey() && date.Value.Year <= 2100))
+            .WithMessage("Bitiş tarihi bugün ya da sonrası olmalı.");
+    }
+}
+
+public class UpdateMeetingTaskValidator : AbstractValidator<UpdateMeetingTaskCommand>
+{
+    public UpdateMeetingTaskValidator()
+    {
+        RuleFor(x => x.Title)
+            .NotEmpty().WithMessage("Görevin başlığını yazın.")
+            .MaximumLength(WorkTaskRules.TitleMaxLength).WithMessage($"Başlık en fazla {WorkTaskRules.TitleMaxLength} karakter olabilir.");
+
+        RuleFor(x => x.Note)
+            .MaximumLength(WorkTaskRules.NoteMaxLength).WithMessage($"Not en fazla {WorkTaskRules.NoteMaxLength} karakter olabilir.");
+
+        RuleFor(x => x.DueDate)
+            .Must(date => date >= AppTimeZone.TodayInTurkey() && date.Year <= 2100)
+            .WithMessage("Bitiş tarihi bugün ya da sonrası olmalı.");
+    }
+}
+
+public class RespondToMeetingTaskValidator : AbstractValidator<RespondToMeetingTaskCommand>
+{
+    public RespondToMeetingTaskValidator()
+    {
+        // Reddederken gerekçe zorunlu (proje kuralı)
+        RuleFor(x => x.Reason)
+            .Must(reason => !string.IsNullOrWhiteSpace(reason)).WithMessage("Reddetme gerekçesini yazın.")
+            .When(x => !x.Accept);
+
+        RuleFor(x => x.Reason)
+            .MaximumLength(MeetingTaskRules.ReasonMaxLength).WithMessage($"Gerekçe en fazla {MeetingTaskRules.ReasonMaxLength} karakter olabilir.");
+    }
+}
+
+public class RequestMeetingTaskCancelValidator : AbstractValidator<RequestMeetingTaskCancelCommand>
+{
+    public RequestMeetingTaskCancelValidator()
+    {
+        RuleFor(x => x.Reason)
+            .Must(reason => !string.IsNullOrWhiteSpace(reason)).WithMessage("İptal isteğinin gerekçesini yazın.")
+            .MaximumLength(MeetingTaskRules.ReasonMaxLength).WithMessage($"Gerekçe en fazla {MeetingTaskRules.ReasonMaxLength} karakter olabilir.");
     }
 }

@@ -76,6 +76,14 @@ public interface IAppClient
     // Angular: "Zeynep'in bağlantısı koptu, yönetici artık Ahmet" bildirimi; yeni yöneticiye yönetim düğmeleri gelir.
     Task MeetingOwnerChanged(MeetingOwnerChangedMessage message);
 
+    // (İçeridekilere) Toplantının görev listesi değişti: verildi, onaylandı, reddedildi, düzenlendi, kaldırıldı, iptal istendi.
+    // Mesajda ayrıntı yok (red gerekçesi herkese gitmesin): Angular listeyi API'den yeniden ister. Listede kendisine ait
+    // yanıt bekleyen görev varsa "Onaylıyorum / Reddet" penceresini, yöneticiyse iptal isteği penceresini açar.
+    Task MeetingTasksChanged(MeetingTasksChangedMessage message);
+
+    // (Toplantının yöneticisine) Toplantı otomatik kapandı; yanıt alınamayan görevler iptal oldu.
+    // Şimdilik sadece canlı bildirim; Atria Asistan gelince kalıcı mesaj olacak.
+    Task MeetingTasksAutoCancelled(MeetingTasksAutoCancelledMessage message);
 
 }
 
@@ -113,4 +121,5 @@ public record MeetingOwnerChangedMessage(Guid MeetingId, Guid NewOwnerId, string
 
 
 
-
+public record MeetingTasksChangedMessage(Guid MeetingId);
+public record MeetingTasksAutoCancelledMessage(Guid MeetingId, string Title, int CancelledCount);

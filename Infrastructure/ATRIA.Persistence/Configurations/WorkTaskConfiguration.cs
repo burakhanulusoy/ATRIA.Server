@@ -15,6 +15,12 @@ public class WorkTaskConfiguration : IEntityTypeConfiguration<WorkTask>
         builder.Property(t => t.Title).HasMaxLength(200).IsRequired();
         builder.Property(t => t.Note).HasMaxLength(2000);
 
+        // Toplantı görevi
+        builder.Property(t => t.MeetingState).HasConversion<string>().HasMaxLength(20);
+        builder.Property(t => t.RejectionReason).HasMaxLength(500);
+        builder.Property(t => t.CancelRequestReason).HasMaxLength(500);
+        builder.HasIndex(t => t.MeetingId);   // Toplantının görev listesi
+
         // Görevlerim takvimi: kişinin görevleri bitiş tarihine göre
         builder.HasIndex(t => new { t.AssigneeId, t.DueDate });
         // Hatırlatmalar ve raporlar: şirketteki görevler duruma göre
@@ -29,6 +35,11 @@ public class WorkTaskConfiguration : IEntityTypeConfiguration<WorkTask>
             .WithMany()
             .HasForeignKey(t => t.AssignedById)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(t => t.Meeting)
+    .WithMany()
+    .HasForeignKey(t => t.MeetingId)
+    .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(t => t.Company)
             .WithMany()

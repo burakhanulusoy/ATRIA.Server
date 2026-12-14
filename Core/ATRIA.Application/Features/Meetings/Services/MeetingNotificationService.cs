@@ -183,6 +183,37 @@ public class MeetingNotificationService(
         }
     }
 
+    // Görev listesi değişti: içeridekilere (meeting.Participants yüklü olmalı)
+    public async Task TasksChangedAsync(Meeting meeting)
+    {
+        try
+        {
+            List<Guid> userIds = meeting.Participants
+                .Where(p => p.Status == MeetingParticipantStatus.Admitted)
+                .Select(p => p.UserId)
+                .ToList();
+
+            await notifier.TasksChangedAsync(userIds, new MeetingTasksChangedMessage(meeting.Id));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Görev listesi bildirimi gönderilemedi. Toplantı: {MeetingId}", meeting.Id);
+        }
+    }
+
+    public async Task TasksAutoCancelledAsync(Meeting meeting, int cancelledCount)
+    {
+        try
+        {
+            await notifier.TasksAutoCancelledAsync(meeting.OwnerId, new MeetingTasksAutoCancelledMessage(meeting.Id, meeting.Title, cancelledCount));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Görev iptali bildirimi gönderilemedi. Toplantı: {MeetingId}", meeting.Id);
+        }
+    }
+
+
     // Kişiler odaya girdi/çıktı: ofisteki "Toplantıda" durumları güncellensin
     public async Task PresenceChangedAsync(Guid companyId, IReadOnlyCollection<Guid> userIds)
     {

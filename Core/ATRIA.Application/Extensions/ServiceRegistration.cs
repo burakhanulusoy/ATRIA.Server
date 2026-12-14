@@ -83,6 +83,8 @@ public static class ServiceRegistration
         services.AddScoped<MeetingOwnerReturnJob>();   // Yönetici koptuktan 60 sn sonra: dönmediyse yöneticilik sıradakine
         services.AddScoped<MeetingReconcileJob>();     // 10 dakikada bir: toplantıları LiveKit'le eşitle (kaçan webhook'lar)
 
+        services.AddScoped<WorkTaskHistoryWriter>();     // Toplantı görevinin geçmişi (tutanak)
+
         return services;
     }
 }

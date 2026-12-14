@@ -119,7 +119,8 @@ public static class MeetingEndpoints
 
         // POST /api/meetings/{id}/end
         // NE YAPAR: Toplantıyı HERKES İÇİN bitirir: kayıt hemen "bitti" olur, LiveKit odası kapanır, içerideki herkes çıkar.
-        //           İçeridekilere SignalR MeetingEnded gider. Gizli toplantının sohbeti kalıcı silinir.
+        //           İçeridekilere SignalR MeetingEnded gider. Toplantı bitince sohbet kalıcı silinir (MeetingCloser).
+        //           Kabul edilmiş görevler kişilere düşer. Yanıt bekleyen, reddedilen ya da iptal isteği olan görev varsa 409.
         // KİM: Toplantının yöneticisi.
         // ANGULAR: Yönetici "Ayrıl"a basınca çıkan pencerede "Herkes için bitir" (diğer seçenek "Sadece ayrıl").
         meetings.MapPost("/{id:guid}/end", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
@@ -208,7 +209,7 @@ public static class MeetingEndpoints
 
         // POST /api/meetings/{id}/messages
         // NE YAPAR: Sohbete mesaj yazar; içerideki herkese (yazan dahil) SignalR ile gider.
-        //           Gizli toplantının sohbeti toplantı bitince kalıcı silinir.
+        //           Toplantı bitince sohbet kalıcı silinir (MeetingCloser).
         // KİM: İçerideki herkes.
         // ANGULAR: Sohbet panelindeki yazma kutusu.
         // GÖVDE: { "content": "Sunumu paylaşıyorum" }
@@ -229,6 +230,103 @@ public static class MeetingEndpoints
             var response = await mediator.Send(new SetHandRaisedCommand(id, body.Raised), cancellationToken);
             return response.ToHttpResult();
         });
+
+
+        // =====================================================================
+        // TOPLANTI GÖREVLERİ
+        // Görev toplantı sürerken sadece burada durur; toplantı bitince kabul edilenler kişinin Görevlerim'ine düşer.
+        // Değişikliklerde içeridekilere SignalR MeetingTasksChanged gider (ayrıntısız): ekran listeyi yeniden ister.
+        // Gizli toplantıda görev verilemez (409).
+        // =====================================================================
+
+        // GET /api/meetings/{id}/tasks
+        // NE YAPAR: Toplantının görev listesi (bekleyen, kabul edilen, reddedilen). Red ve gerekçesi ile iptal istekleri
+        //           sadece yöneticiye ve görevin sahibine görünür; başkalarına reddedilen görev "Pending" görünür.
+        //           canRespond: "Onaylıyorum / Reddet" penceresi. canRequestCancel: "İptal iste" düğmesi.
+        // KİM: İçerideki herkes.
+        // ANGULAR: Toplantı ekranının "Görev listesi" paneli; MeetingTasksChanged gelince yeniden istenir.
+
+        meetings.MapGet("/{id:guid}/tasks", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMeetingTasksQuery(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/tasks
+        // NE YAPAR: Görev verir. Kişi şu an odada olmalı (ya da yöneticinin kendisi: doğrudan kabul sayılır).
+        //           dueDate boşsa 5 iş günü sonrası (hafta sonu ve şirket tatilleri atlanır). Cevap: görevin Id'si.
+        // KİM: Toplantının yöneticisi.
+        // ANGULAR: Görev listesi panelinde kişinin altındaki "Görev ver" formu.
+        // GÖVDE: { "assigneeId": "...", "title": "Sunumu hazırla", "note": null, "dueDate": "2026-12-21" }
+        meetings.MapPost("/{id:guid}/tasks", async (Guid id, AssignTaskBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new AssignMeetingTaskCommand(id, body.AssigneeId, body.Title, body.Note, body.DueDate), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // PUT /api/meetings/{id}/tasks/{taskId}
+        // NE YAPAR: Görevi düzenler ya da başkasına verir; görev tekrar onaya düşer. Reddedilmiş görev aynen gönderilirse
+        //           "tekrar sor" demektir.
+        // KİM: Toplantının yöneticisi.
+        // ANGULAR: Görev kartındaki "Düzenle", "Başkasına ver" ve reddedilen görevdeki "Tekrar sor".
+        // GÖVDE: { "assigneeId": "...", "title": "...", "note": null, "dueDate": "2026-12-21" }
+        meetings.MapPut("/{id:guid}/tasks/{taskId:guid}", async (Guid id, Guid taskId, UpdateTaskBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new UpdateMeetingTaskCommand(id, taskId, body.AssigneeId, body.Title, body.Note, body.DueDate), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/tasks/{taskId}/accept
+        // NE YAPAR: "Onaylıyorum". KİM: Görevin sahibi. ANGULAR: Görev penceresi.
+        meetings.MapPost("/{id:guid}/tasks/{taskId:guid}/accept", async (Guid id, Guid taskId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new RespondToMeetingTaskCommand(id, taskId, true, null), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/tasks/{taskId}/reject
+        // NE YAPAR: "Reddet" (gerekçe zorunlu; sadece yönetici görür). KİM: Görevin sahibi. ANGULAR: Görev penceresi.
+        // GÖVDE: { "reason": "Bu hafta izindeyim" }
+        meetings.MapPost("/{id:guid}/tasks/{taskId:guid}/reject", async (Guid id, Guid taskId, ReasonBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new RespondToMeetingTaskCommand(id, taskId, false, body.Reason), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/tasks/{taskId}/withdraw
+        // NE YAPAR: Görevi kaldırır (bekleyen, kabul edilmiş ya da reddedilmiş). Silinmez, tutanakta "kaldırıldı" kalır.
+        // KİM: Toplantının yöneticisi. ANGULAR: Görev kartındaki "Kaldır".
+        meetings.MapPost("/{id:guid}/tasks/{taskId:guid}/withdraw", async (Guid id, Guid taskId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new WithdrawMeetingTaskCommand(id, taskId), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/tasks/{taskId}/cancel-request
+        // NE YAPAR: Kabul edilmiş görevin iptalini ister (gerekçe zorunlu). Yöneticiye pencere açılır.
+        // KİM: Görevin sahibi (yönetici değilse). ANGULAR: Kendi görev kartındaki "İptal iste".
+        // GÖVDE: { "reason": "Bu işi Ayşe zaten yapıyor" }
+        meetings.MapPost("/{id:guid}/tasks/{taskId:guid}/cancel-request", async (Guid id, Guid taskId, ReasonBody body, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new RequestMeetingTaskCancelCommand(id, taskId, body.Reason), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/meetings/{id}/tasks/{taskId}/cancel-request/approve   ve   .../decline
+        // NE YAPAR: İptal isteğine karar. Kabul: görev "kişinin isteğiyle kaldırıldı". Red: görev kişide kalır.
+        // KİM: Toplantının yöneticisi. ANGULAR: "Ahmet görevin iptalini istiyor" penceresi.
+        meetings.MapPost("/{id:guid}/tasks/{taskId:guid}/cancel-request/approve", async (Guid id, Guid taskId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new DecideMeetingTaskCancelCommand(id, taskId, true), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        meetings.MapPost("/{id:guid}/tasks/{taskId:guid}/cancel-request/decline", async (Guid id, Guid taskId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new DecideMeetingTaskCancelCommand(id, taskId, false), cancellationToken);
+            return response.ToHttpResult();
+        });
+
 
         // =====================================================================
         // LIVEKIT WEBHOOK
@@ -281,4 +379,8 @@ public static class MeetingEndpoints
     public record CapacityBody(int Capacity);
     public record MessageBody(string Content);
     public record HandBody(bool Raised);
+    public record AssignTaskBody(Guid AssigneeId, string Title, string? Note, DateOnly? DueDate);
+    public record UpdateTaskBody(Guid AssigneeId, string Title, string? Note, DateOnly DueDate);
+    public record ReasonBody(string Reason);
 }
+

@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214074428_mig_meeting_participant_session";
+    public override string LastMigrationId => "20261214152536_mig_meeting_tasks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1366,6 +1366,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("AssigneeId")
                     .HasColumnType("uuid");
 
+                b.Property<string>("CancelRequestReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
                 b.Property<Guid>("CompanyId")
                     .HasColumnType("uuid");
 
@@ -1389,9 +1393,23 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
 
+                b.Property<Guid?>("MeetingId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("MeetingState")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
                 b.Property<string>("Note")
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)");
+
+                b.Property<string>("RejectionReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<DateTime?>("ReleasedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("Status")
                     .IsRequired()
@@ -1410,11 +1428,65 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("AssignedById");
 
+                b.HasIndex("MeetingId");
+
                 b.HasIndex("AssigneeId", "DueDate");
 
                 b.HasIndex("CompanyId", "Status");
 
                 b.ToTable("WorkTasks");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.WorkTaskHistory", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<Guid?>("ActorId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ActorName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("WorkTaskId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ActorId");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("WorkTaskId");
+
+                b.ToTable("WorkTaskHistories");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -1980,11 +2052,44 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
+                b.HasOne("ATRIA.Domain.Entities.Meeting", "Meeting")
+                    .WithMany()
+                    .HasForeignKey("MeetingId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.Navigation("AssignedBy");
 
                 b.Navigation("Assignee");
 
                 b.Navigation("Company");
+
+                b.Navigation("Meeting");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.WorkTaskHistory", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "Actor")
+                    .WithMany()
+                    .HasForeignKey("ActorId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.WorkTask", "WorkTask")
+                    .WithMany("History")
+                    .HasForeignKey("WorkTaskId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Actor");
+
+                b.Navigation("Company");
+
+                b.Navigation("WorkTask");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -2086,6 +2191,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Attachments");
 
                 b.Navigation("Reactions");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.WorkTask", b =>
+            {
+                b.Navigation("History");
             });
 #pragma warning restore 612, 618
     }

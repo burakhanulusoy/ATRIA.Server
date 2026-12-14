@@ -41,3 +41,22 @@ public record MeetingMessageRow(
 
 // Süren bir toplantının kimliği ve şirketi (temizlik işi için)
 public record LiveMeetingRef(Guid MeetingId, Guid CompanyId, DateTime StartedAt);
+
+
+
+// Toplantının görev listesindeki bir görev (açık olanlar: bekleyen, kabul edilen, reddedilen) + kişinin adı.
+// Ret gerekçesi ve iptal isteği burada ham hâlde; kimin göreceğine MeetingTaskRules.ToResult karar verir.
+public record MeetingTaskRow(
+    Guid Id,
+    Guid AssigneeId,
+    string AssigneeFirstName,
+    string AssigneeLastName,
+    string Title,
+    string? Note,
+    DateOnly DueDate,
+    MeetingTaskState State,
+    string? RejectionReason,
+    string? CancelRequestReason);
+
+
+

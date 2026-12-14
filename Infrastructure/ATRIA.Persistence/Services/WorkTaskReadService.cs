@@ -8,12 +8,21 @@ using Microsoft.EntityFrameworkCore;
 namespace ATRIA.Persistence.Services;
 
 // WorkTask CompanyEntity: şirket ve soft delete filtreleri otomatik (GetToDoTasksDueBetweenAsync hariç, açıklaması orada)
+// Bütün sorgular sadece Görevlerim'de görünen görevleri okur: kişisel görevler + toplantı bittiğinde kişiye düşmüş
+// toplantı görevleri (InMyTasks). Toplantı sürerken verilen görevler sadece toplantının görev listesindedir.
 public class WorkTaskReadService(AppDbContext context) : IWorkTaskReadService
 {
+
+    // Görevlerim'de görünen görevler
+    private static IQueryable<WorkTask> InMyTasks(IQueryable<WorkTask> query)
+    {
+        return query.Where(t => t.Kind == WorkTaskKind.Personal || t.ReleasedAt != null);
+    }
+
     public async Task<(IReadOnlyList<WorkTask> Tasks, int TotalCount)> GetUserTasksPageAsync(
         Guid userId, WorkTaskFilter? filter, DateOnly today, int page, int pageSize, CancellationToken cancellationToken = default)
     {
-        IQueryable<WorkTask> query = context.WorkTasks.AsNoTracking().Where(t => t.AssigneeId == userId);
+        IQueryable<WorkTask> query = InMyTasks(context.WorkTasks.AsNoTracking()).Where(t => t.AssigneeId == userId);
 
         switch (filter)
         {
@@ -56,7 +65,7 @@ public class WorkTaskReadService(AppDbContext context) : IWorkTaskReadService
     public async Task<IReadOnlyList<WorkTask>> GetUserTasksDueBetweenAsync(
         Guid userId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
     {
-        return await context.WorkTasks.AsNoTracking()
+        return await InMyTasks(context.WorkTasks.AsNoTracking())
             .Where(t => t.AssigneeId == userId && t.DueDate >= from && t.DueDate <= to)
             .OrderBy(t => t.DueDate)
             .ThenBy(t => t.CreatedAt)
@@ -67,7 +76,7 @@ public class WorkTaskReadService(AppDbContext context) : IWorkTaskReadService
     {
         // Tek sorgu: durum + "gecikmiş mi" ikilisine göre gruplayıp say
         // (SQL: GROUP BY "Status", ("Status" = 'ToDo' AND "DueDate" < @today))
-        var groups = await context.WorkTasks
+        var groups = await InMyTasks(context.WorkTasks)
             .Where(t => t.AssigneeId == userId)
             .GroupBy(t => new { t.Status, IsOverdue = t.Status == WorkTaskStatus.ToDo && t.DueDate < today })
             .Select(g => new { g.Key.Status, g.Key.IsOverdue, Count = g.Count() })
@@ -85,9 +94,9 @@ public class WorkTaskReadService(AppDbContext context) : IWorkTaskReadService
         Guid companyId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
     {
         // Hangfire işinde token yok: şirket filtresi kapatılır, şirket ELLE verilir (soft delete filtresi çalışır)
-        return await context.WorkTasks.AsNoTracking()
-            .IgnoreQueryFilters([QueryFilterNames.Company])
-            .Where(t => t.CompanyId == companyId
+        return await InMyTasks(context.WorkTasks.AsNoTracking()
+                   .IgnoreQueryFilters([QueryFilterNames.Company]))
+              .Where(t => t.CompanyId == companyId
                         && t.Status == WorkTaskStatus.ToDo
                         && t.DueDate >= from
                         && t.DueDate <= to)

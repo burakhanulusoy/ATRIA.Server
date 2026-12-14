@@ -70,5 +70,14 @@ public class MeetingNotifier(IHubContext<AppHub, IAppClient> hubContext) : IMeet
 
 
 
+    public async Task TasksChangedAsync(IReadOnlyCollection<Guid> userIds, MeetingTasksChangedMessage message)
+    {
+        await hubContext.Clients.Users(ToIds(userIds)).MeetingTasksChanged(message);
+    }
+
+    public async Task TasksAutoCancelledAsync(Guid userId, MeetingTasksAutoCancelledMessage message)
+    {
+        await hubContext.Clients.User(userId.ToString()).MeetingTasksAutoCancelled(message);
+    }
 
 }

@@ -17,6 +17,8 @@ namespace ATRIA.Application.Features.Meetings.Handlers;
 public class RemoveParticipantHandler(
     MeetingAccessService meetingAccess,
     ILiveKitService liveKit,
+    IRepository<WorkTask> taskRepository,
+    WorkTaskHistoryWriter history,
     MeetingNotificationService notifications,
     IUnitOfWork unitOfWork,
     ILogger<RemoveParticipantHandler> logger) : IRequestHandler<RemoveParticipantCommand, BaseResult<bool>>
@@ -42,6 +44,22 @@ public class RemoveParticipantHandler(
         }
 
         target.Status = MeetingParticipantStatus.Removed;
+
+
+        // Çıkarılan kişinin yanıt bekleyen ve reddettiği görevler kaldırılır (artık cevap veremez).
+        // Kabul ettiği görevler kalır: toplantı bitince kendisine düşer; yönetici isterse ayrıca kaldırır.
+        List<WorkTask> unansweredTasks = await taskRepository.GetWhereAsync(t =>
+            t.MeetingId == access.Meeting.Id
+            && t.AssigneeId == request.UserId
+            && (t.MeetingState == MeetingTaskState.Pending || t.MeetingState == MeetingTaskState.Rejected));
+        foreach (WorkTask task in unansweredTasks)
+        {
+            task.MeetingState = MeetingTaskState.Withdrawn;
+            taskRepository.Update(task);   // Takip edilmeyen kayıt (GetWhereAsync): güncelleme açıkça bildirilir
+            history.Record(task, WorkTaskAction.Withdrawn, access.Viewer, "Kişi toplantıdan çıkarıldı");
+        }
+
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         // Odadaysa bağlantısı kesilir. Ayrılma kaydı (süre) her zamanki gibi LiveKit'in "ayrıldı" webhook'uyla yazılır.
@@ -61,6 +79,11 @@ public class RemoveParticipantHandler(
         await notifications.RemovedAsync(access.Meeting, request.UserId);
         // Gizli toplantı: çıkarılan kişinin listesinden de düşsün (artık davetli değil)
         await notifications.MeetingsChangedAsync(access.Meeting, [request.UserId]);
+
+        if (unansweredTasks.Count > 0)
+        {
+            await notifications.TasksChangedAsync(access.Meeting);
+        }
 
         return BaseResult<bool>.Success(true);
     }

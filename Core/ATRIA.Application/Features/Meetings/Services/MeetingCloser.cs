@@ -7,12 +7,14 @@ using Microsoft.Extensions.Logging;
 namespace ATRIA.Application.Features.Meetings.Services;
 
 // Toplantıyı bitiren TEK yer. İki yoldan çağrılır:
-//   Yönetici "Herkes için bitir" dedi (EndMeetingHandler)  -> EndedByOwner
-//   Oda 5 dakika boş kaldı, LiveKit kapattı (webhook)       -> AutoClosed
+//   Yönetici "Herkes için bitir" dedi (EndMeetingHandler)        -> EndedByOwner
+//   Oda 5 dakika boş kaldı, LiveKit kapattı (webhook, temizlik)   -> AutoClosed
 // İkisinde de aynı şeyler olur: kayıt bitti olarak işaretlenir, bağlı kalanların süresi kapatılır,
-// // toplantı sohbeti kalıcı silinir, ekranlar ve "Toplantıda" durumları güncellenir.
+// kabul edilmiş görevler kişilere düşer, toplantı sohbeti kalıcı silinir, ekranlar ve "Toplantıda" durumları güncellenir.
 public class MeetingCloser(
     IMeetingMessageStore messageStore,
+    IRepository<WorkTask> taskRepository,
+    WorkTaskHistoryWriter history,
     MeetingNotificationService notifications,
     IUnitOfWork unitOfWork,
     ILogger<MeetingCloser> logger)
@@ -41,7 +43,9 @@ public class MeetingCloser(
         }
 
         // Cevaplanmamış davetler ve bekleme odasındakiler olduğu gibi kalır: geçmişte "davet edildi, katılmadı" görünür.
-        // 5. adımda buraya: kabul edilmiş görevler kişilere düşer, cevaplanmamış ve reddedilmişler iptal olur.
+        int cancelledTaskCount = await SettleTasksAsync(meeting, endedAt);
+
+        // Görevler ve toplantı TEK kayıtta: biri yazılıp diğeri yarım kalmaz
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         // Toplantı sohbeti sadece toplantı sürerken yaşar (proje kuralı, 14 Aralık 2026): bitince HER türde kalıcı silinir,
@@ -58,7 +62,51 @@ public class MeetingCloser(
         await notifications.MeetingEndedAsync(meeting);
         await notifications.MeetingsChangedAsync(meeting);
         await notifications.PresenceChangedAsync(meeting.CompanyId, disconnectedIds);
+        if (cancelledTaskCount > 0)
+        {
+            await notifications.TasksAutoCancelledAsync(meeting, cancelledTaskCount);
+        }
 
         return true;
+    }
+
+    // Toplantı görevlerinin son hâli (14 Aralık 2026 kararları):
+    //   Kabul edilmiş -> kişiye düşer (ReleasedAt): Görevlerim'de görünür, artık değiştirilemez.
+    //                    Yanıtlanmamış iptal isteği varsa geçersiz olur, görev yine kişiye düşer.
+    //   Yanıt bekleyen ve reddedilmiş -> iptal ("toplantı otomatik kapandı, yanıt alınamadı").
+    //     Yöneticinin bitirmesinde bunlar zaten olamaz (EndMeetingHandler engeller); sadece otomatik kapanmada kalır.
+    // Cevap: iptal olan görev sayısı (yöneticiye bildirim için).
+    private async Task<int> SettleTasksAsync(Meeting meeting, DateTime endedAt)
+    {
+        List<WorkTask> openTasks = await taskRepository.GetWhereAsync(t =>
+            t.MeetingId == meeting.Id
+            && (t.MeetingState == MeetingTaskState.Pending
+                || t.MeetingState == MeetingTaskState.Accepted
+                || t.MeetingState == MeetingTaskState.Rejected));
+
+        int cancelledCount = 0;
+        foreach (WorkTask task in openTasks)
+        {
+            if (task.MeetingState == MeetingTaskState.Accepted)
+            {
+                if (task.CancelRequestReason is not null)
+                {
+                    task.CancelRequestReason = null;
+                    history.Record(task, WorkTaskAction.CancelDeclined, null, "Toplantı bitti, iptal isteği yanıtlanmadı");
+                }
+
+                task.ReleasedAt = endedAt;
+            }
+            else
+            {
+                task.MeetingState = MeetingTaskState.Cancelled;
+                history.Record(task, WorkTaskAction.AutoCancelled, null, "Toplantı otomatik kapandı, yanıt alınamadı");
+                cancelledCount++;
+            }
+
+            taskRepository.Update(task);   // Takip edilmeyen kayıt (GetWhereAsync): güncelleme açıkça bildirilir
+        }
+
+        return cancelledCount;
     }
 }

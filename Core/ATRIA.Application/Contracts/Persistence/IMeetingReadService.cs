@@ -32,4 +32,7 @@ public interface IMeetingReadService
     Task<IReadOnlyList<LiveMeetingRef>> GetAllLiveMeetingsAsync(CancellationToken cancellationToken = default);
 
 
+    // Toplantının görev listesi: açık görevler (bekleyen, kabul edilen, reddedilen), verilme sırasıyla.
+    // Kaldırılan ve iptal olanlar listede yok (tutanakta görünecek).
+    Task<IReadOnlyList<MeetingTaskRow>> GetMeetingTasksAsync(Guid meetingId, CancellationToken cancellationToken = default);
 }

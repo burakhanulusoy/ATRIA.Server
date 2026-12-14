@@ -79,3 +79,19 @@ public class MeetingMessageResult
 
 
 
+// Toplantının görev listesindeki bir görev, BAKAN KİŞİYE göre (kural: MeetingTaskRules.ToResult)
+public class MeetingTaskResult
+{
+    public Guid Id { get; set; }
+    public Guid AssigneeId { get; set; }
+    public string AssigneeName { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string? Note { get; set; }
+    public DateOnly DueDate { get; set; }
+    public MeetingTaskState State { get; set; }          // Başkalarına reddedilen görev "Pending" görünür
+    public string? RejectionReason { get; set; }         // Sadece yönetici ve görevin sahibi görür
+    public string? CancelRequestReason { get; set; }     // Doluysa yanıt bekleyen iptal isteği (yönetici ve sahibi görür)
+    public bool IsMine { get; set; }
+    public bool CanRespond { get; set; }                 // "Onaylıyorum / Reddet" penceresi
+    public bool CanRequestCancel { get; set; }           // "İptal iste" düğmesi
+}

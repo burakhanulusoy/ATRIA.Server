@@ -116,5 +116,26 @@ public class MeetingReadService(AppDbContext context) : IMeetingReadService
 
 
 
+    public async Task<IReadOnlyList<MeetingTaskRow>> GetMeetingTasksAsync(Guid meetingId, CancellationToken cancellationToken = default)
+    {
+        return await context.WorkTasks
+            .Where(t => t.MeetingId == meetingId
+                        && (t.MeetingState == MeetingTaskState.Pending
+                            || t.MeetingState == MeetingTaskState.Accepted
+                            || t.MeetingState == MeetingTaskState.Rejected))
+            .OrderBy(t => t.CreatedAt)
+            .Select(t => new MeetingTaskRow(
+                t.Id,
+                t.AssigneeId,
+                t.Assignee.FirstName,
+                t.Assignee.LastName,
+                t.Title,
+                t.Note,
+                t.DueDate,
+                t.MeetingState!.Value,
+                t.RejectionReason,
+                t.CancelRequestReason))
+            .ToListAsync(cancellationToken);
+    }
 
 }
