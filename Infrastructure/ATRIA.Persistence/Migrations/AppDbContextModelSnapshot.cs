@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215092452_mig_activity_tracking";
+    public override string LastMigrationId => "20261215102302_mig_activity_daily_summary";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,67 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.ActivityDailySummary", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<int>("ActiveSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<int>("AwaySeconds")
+                    .HasColumnType("integer");
+
+                b.Property<int>("CallSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("FirstOnlineAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime?>("LastOnlineAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("MeetingSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<int>("OnlineSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<int>("PlannedWorkSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "Date");
+
+                b.HasIndex("UserId", "Date")
+                    .IsUnique();
+
+                b.ToTable("ActivityDailySummaries");
+            });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.ActivityEvent", b =>
             {
@@ -314,6 +375,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("ActivityRetentionDays")
                     .HasColumnType("integer");
+
+                b.Property<DateOnly?>("ActivitySummarizedThrough")
+                    .HasColumnType("date");
 
                 b.Property<string>("Address")
                     .IsRequired()
@@ -1722,6 +1786,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "LoginProvider", "Name");
 
                 b.ToTable("UserTokens");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.ActivityDailySummary", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.ActivityEvent", b =>

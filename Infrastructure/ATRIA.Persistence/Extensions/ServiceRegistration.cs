@@ -80,6 +80,14 @@ public static class ServiceRegistration
 
         services.AddScoped<IActivityReadService, ActivityReadService>();    // Aktiflik: açık oturumlar, şirketlerin uzakta süresi
 
+
+        services.AddScoped<IReportReadService, ReportReadService>();        // Raporların ham veri sorguları (aktiflik, toplantı, görüşme, izin, tatil)
+        services.AddScoped<IActivitySummaryStore, ActivitySummaryStore>();  // Gece özeti: günü yaz, işaretle, süresi dolanları sil
+
+
+
+
+
         return services;
     }
 }

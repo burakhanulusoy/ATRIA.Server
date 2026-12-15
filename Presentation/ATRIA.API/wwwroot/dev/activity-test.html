@@ -10,6 +10,7 @@
         2) Bağlan: ActivityEvents tablosuna "Active" yazılır. Hareket etmezsen (geliştirmede 1 dk) "Away",
            "Hareket et" ile yine "Active", bağlantıyı kesince "Offline".
         3) Müdür ya da İK ile rapor ayarlarını oku / kaydet.
+        4) Bugünün akışı: kendi bugünkü mesain, şu ana kadar (GET /api/reports/me/today).
     -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
     <style>
@@ -74,6 +75,24 @@
             margin: 8px 0;
         }
 
+        #timeline {
+            display: flex;
+            height: 22px;
+            border-radius: 6px;
+            overflow: hidden;
+            background: #EAECF0;
+            margin: 8px 0;
+        }
+
+            #timeline div {
+                height: 100%;
+            }
+
+        #segments {
+            font-family: Consolas, monospace;
+            font-size: 12px;
+        }
+
         #log {
             margin-top: 16px;
             padding: 12px;
@@ -118,168 +137,237 @@
         <button class="primary" id="saveSettings">Kaydet</button>
     </div>
 
+    <h2>4) Bugünün akışı (kendi raporun)</h2>
+    <div class="row">
+        <button class="primary" id="loadToday">Bugünün akışını getir</button>
+        <span id="todayInfo"></span>
+    </div>
+    <div id="timeline"></div>
+    <div id="segments"></div>
+
     <div id="log"></div>
 
     <script>
-                const statusNames = { 1: 'Müsait', 2: 'Meşgul', 3: 'Toplantıda', 4: 'Uzakta', 5: 'İzinli', 6: 'Sahada', 7: 'Çevrimdışı', 8: 'Görüşmede' };
-                let connection = null;
-                let lastAutoActivity = 0;
+                        const statusNames = { 1: 'Müsait', 2: 'Meşgul', 3: 'Toplantıda', 4: 'Uzakta', 5: 'İzinli', 6: 'Sahada', 7: 'Çevrimdışı', 8: 'Görüşmede' };
+                        let connection = null;
+                        let lastAutoActivity = 0;
 
-                // ---------- yardımcılar ----------
-                function log(text) {
-                    const line = document.createElement('div');
-                    line.textContent = new Date().toLocaleTimeString('tr-TR') + '  ' + text;
-                    document.getElementById('log').prepend(line);
-                }
-
-                function token() {
-                    return document.getElementById('token').value.trim();
-                }
-
-                async function api(method, url, body) {
-                    const response = await fetch(url, {
-                        method,
-                        headers: { 'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json' },
-                        body: body ? JSON.stringify(body) : undefined
-                    });
-                    const text = await response.text();
-                    const json = text ? JSON.parse(text) : null;
-                    if (!response.ok) {
-                        const message = json && json.errors ? json.errors.map(e => e.errorMessage || e).join(' ') : text;
-                        log('HATA ' + response.status + ' ' + url + ': ' + message);
-                        return undefined;
-                    }
-                    return json ? json.data : null;
-                }
-
-                // Giriş ya da KVKK cevabını ekrana yansıtır: token'ı yazar, KVKK gerekiyorsa onay kutusunu gösterir
-                function showLoginResult(result) {
-                    document.getElementById('token').value = result.accessToken;
-                    log('Token alındı. requiresKvkkConsent=' + result.requiresKvkkConsent
-                        + ', kvkkNoticeVersion=' + result.kvkkNoticeVersion
-                        + ', isKvkkNoticeUpdated=' + result.isKvkkNoticeUpdated
-                        + ', requiresPasswordChange=' + result.requiresPasswordChange);
-
-                    const box = document.getElementById('kvkk');
-                    box.innerHTML = '';
-                    if (!result.requiresKvkkConsent) {
-                        return;
-                    }
-
-                    const title = result.isKvkkNoticeUpdated ? 'Aydınlatma metni güncellendi' : 'KVKK aydınlatma metni';
-                    box.innerHTML = '<div class="box"><b>' + title + ' (sürüm ' + result.kvkkNoticeVersion + ')</b><br>'
-                        + 'Mesai saatlerinde uygulamada aktif ve uzakta geçen süren raporlanır. (Metnin tamamı Angular\'da.)'
-                        + '<div class="row"><button class="primary" id="acceptKvkk">Okudum, onaylıyorum</button></div></div>';
-
-                    document.getElementById('acceptKvkk').onclick = async () => {
-                        const accepted = await api('POST', '/api/auth/kvkk-consent');
-                        if (accepted) {
-                            log('KVKK onaylandı. Yeni token yazıldı.');
-                            showLoginResult(accepted);
+                        // ---------- yardımcılar ----------
+                        function log(text) {
+                            const line = document.createElement('div');
+                            line.textContent = new Date().toLocaleTimeString('tr-TR') + '  ' + text;
+                            document.getElementById('log').prepend(line);
                         }
-                    };
-                }
 
-                // ---------- 1) GİRİŞ ----------
-                document.getElementById('login').onclick = async () => {
-                    const response = await fetch('/api/auth/login', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            companyCode: document.getElementById('companyCode').value.trim(),
-                            loginName: document.getElementById('loginName').value.trim(),
-                            password: document.getElementById('password').value,
-                            rememberMe: false
-                        })
-                    });
-                    const json = await response.json();
-                    if (!response.ok) {
-                        log('Giriş başarısız: ' + response.status + ' ' + JSON.stringify(json.errors));
-                        return;
-                    }
-                    showLoginResult(json.data);
-                };
+                        function token() {
+                            return document.getElementById('token').value.trim();
+                        }
 
-                // ---------- 2) BAĞLAN / KES / HAREKET ----------
-                document.getElementById('connect').onclick = async () => {
-                    // Sayfada tek bağlantı: önceki varsa kapat (yoksa her yayın birden çok kez görünür)
-                    if (connection) {
-                        await connection.stop();
-                        log('Önceki bağlantı kapatıldı.');
-                    }
+                        async function api(method, url, body) {
+                            const response = await fetch(url, {
+                                method,
+                                headers: { 'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json' },
+                                body: body ? JSON.stringify(body) : undefined
+                            });
+                            const text = await response.text();
+                            const json = text ? JSON.parse(text) : null;
+                            if (!response.ok) {
+                                const message = json && json.errors ? json.errors.map(e => e.errorMessage || e).join(' ') : text;
+                                log('HATA ' + response.status + ' ' + url + ': ' + message);
+                                return undefined;
+                            }
+                            return json ? json.data : null;
+                        }
 
-                    connection = new signalR.HubConnectionBuilder()
-                        .withUrl('/hubs/app', { accessTokenFactory: () => token() })
-                        .withAutomaticReconnect()
-                        .build();
+                        // Giriş ya da KVKK cevabını ekrana yansıtır: token'ı yazar, KVKK gerekiyorsa onay kutusunu gösterir
+                        function showLoginResult(result) {
+                            document.getElementById('token').value = result.accessToken;
+                            log('Token alındı. requiresKvkkConsent=' + result.requiresKvkkConsent
+                                + ', kvkkNoticeVersion=' + result.kvkkNoticeVersion
+                                + ', isKvkkNoticeUpdated=' + result.isKvkkNoticeUpdated
+                                + ', requiresPasswordChange=' + result.requiresPasswordChange);
 
-                    connection.on('PresenceChanged', message => {
-                        log('Durum değişti → kişi ' + message.userId + ' : ' + statusNames[message.status]);
-                    });
+                            const box = document.getElementById('kvkk');
+                            box.innerHTML = '';
+                            if (!result.requiresKvkkConsent) {
+                                return;
+                            }
 
-                    try {
-                        await connection.start();
-                        log('Bağlandı. (ActivityEvents: Active)');
-                    } catch (error) {
-                        log('Bağlanamadı: ' + error + ' (KVKK onaylanmadıysa sınırlı token hub\'a giremez)');
-                    }
-                };
+                            const title = result.isKvkkNoticeUpdated ? 'Aydınlatma metni güncellendi' : 'KVKK aydınlatma metni';
+                            box.innerHTML = '<div class="box"><b>' + title + ' (sürüm ' + result.kvkkNoticeVersion + ')</b><br>'
+                                + 'Mesai saatlerinde uygulamada aktif ve uzakta geçen süren raporlanır. (Metnin tamamı Angular\'da.)'
+                                + '<div class="row"><button class="primary" id="acceptKvkk">Okudum, onaylıyorum</button></div></div>';
 
-                document.getElementById('disconnect').onclick = async () => {
-                    if (connection) {
-                        await connection.stop();
-                        log('Bağlantı kesildi. (ActivityEvents: Offline)');
-                    }
-                };
+                            document.getElementById('acceptKvkk').onclick = async () => {
+                                const accepted = await api('POST', '/api/auth/kvkk-consent');
+                                if (accepted) {
+                                    log('KVKK onaylandı. Yeni token yazıldı.');
+                                    showLoginResult(accepted);
+                                }
+                            };
+                        }
 
-                async function reportActivity(source) {
-                    if (!connection || connection.state !== 'Connected') {
-                        return;
-                    }
-                    await connection.invoke('ReportActivity');
-                    log('Hareket bildirildi (' + source + '). Uzaktaysan: ActivityEvents: Active');
-                }
+                        // ---------- 1) GİRİŞ ----------
+                        document.getElementById('login').onclick = async () => {
+                            const response = await fetch('/api/auth/login', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    companyCode: document.getElementById('companyCode').value.trim(),
+                                    loginName: document.getElementById('loginName').value.trim(),
+                                    password: document.getElementById('password').value,
+                                    rememberMe: false
+                                })
+                            });
+                            const json = await response.json();
+                            if (!response.ok) {
+                                log('Giriş başarısız: ' + response.status + ' ' + JSON.stringify(json.errors));
+                                return;
+                            }
+                            showLoginResult(json.data);
+                        };
 
-                document.getElementById('activity').onclick = () => reportActivity('düğme');
+                        // ---------- 2) BAĞLAN / KES / HAREKET ----------
+                        document.getElementById('connect').onclick = async () => {
+                            // Sayfada tek bağlantı: önceki varsa kapat (yoksa her yayın birden çok kez görünür)
+                            if (connection) {
+                                await connection.stop();
+                                log('Önceki bağlantı kapatıldı.');
+                            }
 
-                // Angular'da Idle Detection API yapacak; burada sadece bu sekmedeki fare hareketi
-                document.addEventListener('mousemove', () => {
-                    if (!document.getElementById('auto').checked) {
-                        return;
-                    }
-                    const now = Date.now();
-                    if (now - lastAutoActivity < 60000) {
-                        return;
-                    }
-                    lastAutoActivity = now;
-                    reportActivity('otomatik');
-                });
+                            connection = new signalR.HubConnectionBuilder()
+                                .withUrl('/hubs/app', { accessTokenFactory: () => token() })
+                                .withAutomaticReconnect()
+                                .build();
 
-                // ---------- 3) RAPOR AYARLARI ----------
-                const settingFields = ['awayAfterMinutes', 'activityRetentionDays', 'dailySummaryRetentionMonths'];
+                            connection.on('PresenceChanged', message => {
+                                log('Durum değişti → kişi ' + message.userId + ' : ' + statusNames[message.status]);
+                            });
 
-                document.getElementById('loadSettings').onclick = async () => {
-                    const settings = await api('GET', '/api/company/settings');
-                    if (!settings) {
-                        return;
-                    }
-                    for (const field of settingFields) {
-                        document.getElementById(field).value = settings[field];
-                    }
-                    log('Rapor ayarları: uzakta ' + settings.awayAfterMinutes + ' dk, ham kayıt '
-                        + settings.activityRetentionDays + ' gün, özet ' + settings.dailySummaryRetentionMonths + ' ay');
-                };
+                            try {
+                                await connection.start();
+                                log('Bağlandı. (ActivityEvents: Active)');
+                            } catch (error) {
+                                log('Bağlanamadı: ' + error + ' (KVKK onaylanmadıysa sınırlı token hub\'a giremez)');
+                            }
+                        };
 
-                document.getElementById('saveSettings').onclick = async () => {
-                    const body = {};
-                    for (const field of settingFields) {
-                        body[field] = Number(document.getElementById(field).value);
-                    }
-                    const result = await api('PUT', '/api/company/report-settings', body);
-                    if (result !== undefined) {
-                        log('Rapor ayarları kaydedildi.');
-                    }
-                };
+                        document.getElementById('disconnect').onclick = async () => {
+                            if (connection) {
+                                await connection.stop();
+                                log('Bağlantı kesildi. (ActivityEvents: Offline)');
+                            }
+                        };
+
+                        async function reportActivity(source) {
+                            if (!connection || connection.state !== 'Connected') {
+                                return;
+                            }
+                            await connection.invoke('ReportActivity');
+                            log('Hareket bildirildi (' + source + '). Uzaktaysan: ActivityEvents: Active');
+                        }
+
+                        document.getElementById('activity').onclick = () => reportActivity('düğme');
+
+                        // Angular'da Idle Detection API yapacak; burada sadece bu sekmedeki fare hareketi
+                        document.addEventListener('mousemove', () => {
+                            if (!document.getElementById('auto').checked) {
+                                return;
+                            }
+                            const now = Date.now();
+                            if (now - lastAutoActivity < 60000) {
+                                return;
+                            }
+                            lastAutoActivity = now;
+                            reportActivity('otomatik');
+                        });
+
+                        // ---------- 3) RAPOR AYARLARI ----------
+                        const settingFields = ['awayAfterMinutes', 'activityRetentionDays', 'dailySummaryRetentionMonths'];
+
+                        document.getElementById('loadSettings').onclick = async () => {
+                            const settings = await api('GET', '/api/company/settings');
+                            if (!settings) {
+                                return;
+                            }
+                            for (const field of settingFields) {
+                                document.getElementById(field).value = settings[field];
+                            }
+                            log('Rapor ayarları: uzakta ' + settings.awayAfterMinutes + ' dk, ham kayıt '
+                                + settings.activityRetentionDays + ' gün, özet ' + settings.dailySummaryRetentionMonths + ' ay');
+                        };
+
+                        document.getElementById('saveSettings').onclick = async () => {
+                            const body = {};
+                            for (const field of settingFields) {
+                                body[field] = Number(document.getElementById(field).value);
+                            }
+                            const result = await api('PUT', '/api/company/report-settings', body);
+                            if (result !== undefined) {
+                                log('Rapor ayarları kaydedildi.');
+                            }
+                        };
+
+                        // ---------- 4) BUGÜNÜN AKIŞI ----------
+                        // Angular'da çubuk grafik olacak; burada renkli şerit + liste
+                        // API enum'ları metin olarak döner (JsonStringEnumConverter)
+                        const segmentNames = { Active: 'Aktif', Away: 'Uzakta', InMeeting: 'Toplantıda', InCall: 'Görüşmede', Offline: 'Çevrimdışı' };
+                        const segmentColors = { Active: '#12B76A', Away: '#F79009', InMeeting: '#3443C9', InCall: '#7A5AF8', Offline: '#D0D5DD' };
+                        const dayOffNames = { NotWorkDay: 'Çalışma günü değil', Holiday: 'Tatil', OnLeave: 'İzinli' };
+
+                        function minutes(seconds) {
+                            const total = Math.round(seconds / 60);
+                            return Math.floor(total / 60) + ' sa ' + (total % 60) + ' dk';
+                        }
+
+                        function clock(utc) {
+                            return new Date(utc).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                        }
+
+                        document.getElementById('loadToday').onclick = async () => {
+                            const today = await api('GET', '/api/reports/me/today');
+                            if (!today) {
+                                return;
+                            }
+
+                            const info = document.getElementById('todayInfo');
+                            const timeline = document.getElementById('timeline');
+                            const list = document.getElementById('segments');
+                            timeline.innerHTML = '';
+                            list.innerHTML = '';
+
+                            if (!today.isWorkDay) {
+                                info.textContent = today.date + ': ' + dayOffNames[today.dayOffReason] + (today.holidayName ? ' (' + today.holidayName + ')' : '');
+                                return;
+                            }
+
+                            const t = today.totals;
+                            info.textContent = today.date + ' mesai ' + today.workStart.substring(0, 5) + '-' + today.workEnd.substring(0, 5)
+                                + (today.holidayName ? ' (' + today.holidayName + ')' : '')
+                                + ' | çevrimiçi ' + minutes(t.onlineSeconds) + ', aktif ' + minutes(t.activeSeconds)
+                                + ', uzakta ' + minutes(t.awaySeconds) + ', toplantı ' + minutes(t.meetingSeconds) + ', görüşme ' + minutes(t.callSeconds);
+
+                            // Şerit: dilimin genişliği planlanan mesaiye oranı (kalan kısım gri boşluk)
+                            for (const segment of today.segments) {
+                                const bar = document.createElement('div');
+                                bar.style.width = (segment.seconds / today.plannedWorkSeconds * 100) + '%';
+                                bar.style.background = segmentColors[segment.state];
+                                bar.title = segmentNames[segment.state] + ' ' + clock(segment.startAt) + '-' + clock(segment.endAt);
+                                timeline.appendChild(bar);
+
+                                const line = document.createElement('div');
+                                line.textContent = clock(segment.startAt) + ' - ' + clock(segment.endAt) + '  ' + segmentNames[segment.state] + '  (' + minutes(segment.seconds) + ')';
+                                list.appendChild(line);
+                            }
+
+                            if (today.segments.length === 0) {
+                                info.textContent += ' | mesai henüz başlamadı';
+                            }
+                            log('Bugünün akışı alındı: ' + today.segments.length + ' dilim.');
+                        };
     </script>
 </body>
 </html>
+
+
+

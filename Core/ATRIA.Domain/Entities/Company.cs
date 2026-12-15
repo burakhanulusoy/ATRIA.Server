@@ -84,6 +84,10 @@ public class Company : BaseEntity
     public int DailySummaryRetentionMonths { get; set; } = 24;
 
 
+    // Gece işinin özetlediği son gün (Türkiye takvimi). Boşsa hiç özetlenmedi. Sunucu kapalı kaldıysa gece işi
+    // bu günden sonrasını (en fazla 31 gün geriye) tamamlar. Kullanıcı ayarı değil, sadece gece işi yazar.
+    public DateOnly? ActivitySummarizedThrough { get; set; }
+
 
 
 

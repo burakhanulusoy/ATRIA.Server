@@ -7,6 +7,7 @@ using ATRIA.API.Endpoints.Meetings;
 using ATRIA.API.Endpoints.Messaging;
 using ATRIA.API.Endpoints.Office;
 using ATRIA.API.Endpoints.People;
+using ATRIA.API.Endpoints.Reports;
 using ATRIA.API.Endpoints.WorkTasks;
 
 namespace ATRIA.API.Registrations;
@@ -27,7 +28,7 @@ public static class EndpointRegistrations
         app.MapWorkTaskEndpoints();
         app.MapMeetingEndpoints();
         app.MapCallEndpoints();
-
+        app.MapReportEndpoints();
 
 
 

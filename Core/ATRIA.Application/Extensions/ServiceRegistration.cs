@@ -9,6 +9,7 @@ using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Office.Services;
+using ATRIA.Application.Features.Reports.Jobs;
 using ATRIA.Application.Features.Reports.Services;
 using ATRIA.Application.Features.WorkTasks.Services;
 using FluentValidation;
@@ -114,6 +115,9 @@ public static class ServiceRegistration
 
         // Raporlar: aktiflik değişimlerini (aktif / uzakta / çıktı) yazan tek yer
         services.AddScoped<ActivityRecorder>();
+
+        services.AddScoped<ActivityDaySummarizer>();   // Bir şirketin bir gününü özetler
+        services.AddScoped<ActivitySummaryJob>();      // Her gece 00:30: dünü özetle, süresi dolanları sil
 
         return services;
     }

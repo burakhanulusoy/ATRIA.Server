@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.Meetings.Jobs;
 using ATRIA.Application.Features.Office.Jobs;
+using ATRIA.Application.Features.Reports.Jobs;
 using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,7 +36,12 @@ public static class RecurringJobRegistration
             "0 3 1 12 *",
             options);
 
-
+        // Her gece 00:30: dünün aktiflik özetini çıkar, saklama süresi dolan kayıtları sil (raporlar)
+        jobs.AddOrUpdate<ActivitySummaryJob>(
+            "activity-summary-nightly",
+            job => job.RunAsync(CancellationToken.None),
+            "30 0 * * *",
+            options);
 
         // 10 dakikada bir: süren toplantıları LiveKit'le eşitle (kaçan webhook'lar, hayalet toplantılar)
         jobs.AddOrUpdate<MeetingReconcileJob>(

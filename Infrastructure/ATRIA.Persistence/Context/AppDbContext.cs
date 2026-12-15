@@ -60,7 +60,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
 
 
     public DbSet<ActivityEvent> ActivityEvents { get { return Set<ActivityEvent>(); } }
-
+    public DbSet<ActivityDailySummary> ActivityDailySummaries { get { return Set<ActivityDailySummary>(); } }
 
 
 
