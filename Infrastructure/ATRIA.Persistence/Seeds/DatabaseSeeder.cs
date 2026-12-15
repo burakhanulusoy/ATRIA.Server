@@ -251,7 +251,9 @@ public static class DatabaseSeeder
             DepartmentId = department?.Id,
             // İlk giriş bekleyen test kullanıcısı (Emre) geçici şifreyle başlar, KVKK'yı henüz onaylamamıştır.
             Status = isFirstLoginPending ? AccountStatus.PendingFirstLogin : AccountStatus.Active,
-            KvkkAcceptedAt = isFirstLoginPending ? null : DateTime.UtcNow
+            KvkkAcceptedAt = isFirstLoginPending ? null : DateTime.UtcNow,
+            KvkkAcceptedVersion = isFirstLoginPending ? null : KvkkNotice.CurrentVersion,
+            KvkkVersionAcceptedAt = isFirstLoginPending ? null : DateTime.UtcNow
         };
 
         // CreateAsync: şifreyi kurallara göre kontrol eder, hash'ler ve kaydeder.

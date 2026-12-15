@@ -44,6 +44,15 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
 
     // İlk girişte KVKK aydınlatma metnine "Okudum, onaylıyorum" dediği an (UTC). Kanıt olarak saklanır.
     public DateTime? KvkkAcceptedAt { get; set; }
+
+
+    // Onayladığı en son KVKK metninin sürümü ve onay anı (UTC). Güncel sürümden eskiyse girişte metni tekrar görür
+    // (KvkkNotice). KvkkAcceptedAt ilk onay olarak kalır; bu ikisi en son onayı tutar.
+    public int? KvkkAcceptedVersion { get; set; }
+    public DateTime? KvkkVersionAcceptedAt { get; set; }
+
+
+
     // Kişinin KENDİ seçtiği durum (Müsait / Meşgul / Sahada). Veritabanında durur: sunucu yeniden başlasa da kaybolmaz.
     // Ekranda görünen durum bundan ve canlı bilgilerden hesaplanır (bağlı değilse Çevrimdışı, toplantıdaysa Toplantıda...).
     public PresenceStatus ChosenStatus { get; set; } = PresenceStatus.Available;

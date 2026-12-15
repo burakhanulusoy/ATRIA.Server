@@ -1,6 +1,10 @@
 ﻿using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Office.Services;
+using ATRIA.Application.Features.Reports.Services;
 using ATRIA.Application.Options;
+using ATRIA.Domain.Constants;
+using ATRIA.Domain.Enums;
 using Microsoft.Extensions.Options;
 
 namespace ATRIA.API.BackgroundServices;
@@ -8,7 +12,14 @@ namespace ATRIA.API.BackgroundServices;
 // API çalıştığı sürece arka planda dönen görev: her 30 saniyede hareketsiz kişileri "Uzakta" yapar.
 // BackgroundService: .NET'in "uygulamayla birlikte başlayan, uygulamayla birlikte duran" görev sınıfı.
 // Singleton olarak çalışır; bu yüzden sadece singleton servisler alır (presence store ve scope factory singleton).
-// Durumu PresenceService hesaplar. O scoped (veritabanına bakar), bu yüzden her tur için bir kapsam açılır.
+// Veritabanına bakan servisler scoped; bu yüzden her tur için bir kapsam açılır.
+//
+// Uzakta süresi ŞİRKET AYARI (rapor ayarları, 10-60 dk). Her turda yeniden okunur: müdür değiştirince en geç
+// 30 saniyede devreye girer. Geliştirmede Presence:AwayAfterMinutesOverride doluysa herkese o uygulanır.
+//
+// Raporlar: yeni uzaklaşanlara "uzakta" kaydı yazılır. Kaydın anı, kişinin SON HAREKETİDİR (tespit anı değil):
+// 15 dakikalık bekleme süresi de uzakta geçmiştir; yoksa her uzaklaşmada raporda 15 dakika fazladan "aktif" görünürdü.
+// Ofis ekranında "Uzakta" yine süre dolunca görünür (o kural değişmedi).
 public class AwayDetectionService(
     IPresenceStore presenceStore,
     IServiceScopeFactory scopeFactory,
@@ -26,18 +37,26 @@ public class AwayDetectionService(
         {
             try
             {
-                TimeSpan awayAfter = TimeSpan.FromMinutes(presenceOptions.Value.AwayAfterMinutes);
-                IReadOnlyList<IdleUser> idleUsers = await presenceStore.MarkIdleUsersAsAwayAsync(awayAfter);
+                await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
+                IServiceProvider services = scope.ServiceProvider;
+
+                (IReadOnlyDictionary<Guid, TimeSpan> byCompany, TimeSpan defaultAwayAfter) = await GetAwayThresholdsAsync(services, stoppingToken);
+                IReadOnlyList<IdleUser> idleUsers = await presenceStore.MarkIdleUsersAsAwayAsync(byCompany, defaultAwayAfter);
 
                 if (idleUsers.Count == 0)
                 {
                     continue;
                 }
 
-                // Şirket şirket yayınla. Çoğu kişi "Uzakta" görünür; bugün izinli olan "İzinli" kalır
-                // (eskiden doğrudan Away yayınlanıyordu; izinli kişi yanlışlıkla Uzakta görünürdü).
-                await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
-                PresenceService presenceService = scope.ServiceProvider.GetRequiredService<PresenceService>();
+                // Rapor kaydı (hata olursa ActivityRecorder kayda yazar, yayın yine yapılır)
+                ActivityRecorder activityRecorder = services.GetRequiredService<ActivityRecorder>();
+                List<ActivityChange> changes = idleUsers
+                    .Select(u => new ActivityChange(u.CompanyId, u.UserId, ActivityState.Away, u.IdleSince))
+                    .ToList();
+                await activityRecorder.RecordManyAsync(changes, stoppingToken);
+
+                // Şirket şirket yayınla. Çoğu kişi "Uzakta" görünür; bugün izinli olan "İzinli" kalır.
+                PresenceService presenceService = services.GetRequiredService<PresenceService>();
 
                 foreach (IGrouping<Guid, IdleUser> company in idleUsers.GroupBy(u => u.CompanyId))
                 {
@@ -51,5 +70,23 @@ public class AwayDetectionService(
                 logger.LogError(exception, "Uzakta kontrolü sırasında hata oluştu.");
             }
         }
+    }
+
+    // Geliştirme ayarı doluysa herkese o; değilse şirketlerin kendi ayarı (listede olmayan şirkete varsayılan 15 dk)
+    private async Task<(IReadOnlyDictionary<Guid, TimeSpan> ByCompany, TimeSpan Default)> GetAwayThresholdsAsync(
+        IServiceProvider services,
+        CancellationToken cancellationToken)
+    {
+        int? overrideMinutes = presenceOptions.Value.AwayAfterMinutesOverride;
+        if (overrideMinutes is > 0)
+        {
+            return (new Dictionary<Guid, TimeSpan>(), TimeSpan.FromMinutes(overrideMinutes.Value));
+        }
+
+        IActivityReadService activityReadService = services.GetRequiredService<IActivityReadService>();
+        IReadOnlyDictionary<Guid, int> minutesByCompany = await activityReadService.GetAwayAfterMinutesByCompanyAsync(cancellationToken);
+
+        Dictionary<Guid, TimeSpan> byCompany = minutesByCompany.ToDictionary(pair => pair.Key, pair => TimeSpan.FromMinutes(pair.Value));
+        return (byCompany, TimeSpan.FromMinutes(ReportLimits.DefaultAwayAfterMinutes));
     }
 }

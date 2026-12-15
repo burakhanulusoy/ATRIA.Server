@@ -15,5 +15,6 @@ public class CompanySettingsProfile : Profile
         // Güncelleme: komutlarda Id yok; sadece komuttaki alanlar şirkete yazılır
         CreateMap<UpdateCompanySettingsCommand, Company>();
         CreateMap<UpdateLeaveSettingsCommand, Company>();
+        CreateMap<UpdateReportSettingsCommand, Company>();
     }
 }

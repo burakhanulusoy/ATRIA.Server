@@ -4,6 +4,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Auth.Commands;
 using ATRIA.Application.Features.Auth.Helpers;
 using ATRIA.Application.Features.Auth.Results;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
@@ -36,7 +37,7 @@ public class SetInitialPasswordCommandHandler(
         }
 
         // 3) Sıra: önce KVKK, sonra şifre (filmdeki akış).
-        if (user.KvkkAcceptedAt == null)
+        if (!KvkkNotice.IsAcceptedBy(user))
         {
             return BaseResult<LoginResult>.Fail("Önce KVKK aydınlatma metnini onaylamalısın.");
         }

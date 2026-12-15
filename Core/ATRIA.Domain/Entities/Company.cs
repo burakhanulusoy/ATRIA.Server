@@ -1,4 +1,5 @@
-﻿using ATRIA.Domain.Entities.Common;
+﻿using ATRIA.Domain.Constants;
+using ATRIA.Domain.Entities.Common;
 using ATRIA.Domain.Enums;
 
 namespace ATRIA.Domain.Entities;
@@ -69,6 +70,23 @@ public class Company : BaseEntity
     public int MaxPendingLeaveRequests { get; set; } = 3;
     // Mazeret izni yıllık üst sınırı (gün). İK değiştirebilir.
     public int ExcuseLeaveDaysPerYear { get; set; } = 5;
+
+
+    // ---------- RAPOR AYARLARI (müdür ve İK; sınırlar UpdateReportSettingsValidator'da) ----------
+
+    // Bu kadar dakika hareket olmazsa "Uzakta" (ofis ekranı ve raporlar). Varsayılan 15, 10-60.
+    public int AwayAfterMinutes { get; set; } = ReportLimits.DefaultAwayAfterMinutes;
+
+    // Ham aktiflik kayıtları kaç gün tutulur (sonra gece işi siler, KVKK). Varsayılan 90, 30-365.
+    public int ActivityRetentionDays { get; set; } = 90;
+
+    // Günlük rapor özetleri kaç ay tutulur. Varsayılan 24, 12-60.
+    public int DailySummaryRetentionMonths { get; set; } = 24;
+
+
+
+
+
 
     // ---------- TOPLANTI ----------
 

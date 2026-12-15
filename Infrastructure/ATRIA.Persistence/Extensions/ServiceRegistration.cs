@@ -78,6 +78,7 @@ public static class ServiceRegistration
         services.AddScoped<IMeetingMessageStore, MeetingMessageStore>();    // Gizli toplantı sohbetinin kalıcı silinmesi
         services.AddScoped<ICallReadService, CallReadService>();            // Birebir aramalar ("Görüşmede" durumu, webhook)
 
+        services.AddScoped<IActivityReadService, ActivityReadService>();    // Aktiflik: açık oturumlar, şirketlerin uzakta süresi
 
         return services;
     }

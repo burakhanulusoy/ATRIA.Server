@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Auth.Results;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
@@ -41,7 +42,9 @@ public static class LoginResultBuilder
             CompanyName = companyName,
             Roles = roles.ToList(),
             RequiresPasswordChange = user.Status == AccountStatus.PendingFirstLogin,
-            RequiresKvkkConsent = user.KvkkAcceptedAt == null
+            RequiresKvkkConsent = !KvkkNotice.IsAcceptedBy(user),
+            KvkkNoticeVersion = KvkkNotice.CurrentVersion,
+            IsKvkkNoticeUpdated = user.KvkkAcceptedAt != null && !KvkkNotice.IsAcceptedBy(user)
         };
     }
 }

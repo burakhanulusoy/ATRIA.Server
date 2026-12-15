@@ -68,20 +68,23 @@ public class InMemoryPresenceStore : IPresenceStore
         }
     }
 
-    public Task<IReadOnlyList<IdleUser>> MarkIdleUsersAsAwayAsync(TimeSpan idleFor)
+    public Task<IReadOnlyList<IdleUser>> MarkIdleUsersAsAwayAsync(IReadOnlyDictionary<Guid, TimeSpan> idleForByCompany, TimeSpan defaultIdleFor)
     {
         lock (gate)
         {
-            DateTime threshold = DateTime.UtcNow - idleFor;
+            DateTime now = DateTime.UtcNow;
             var newlyAway = new List<IdleUser>();
 
             foreach (var (userId, entry) in users)
             {
+                // Her kişi kendi şirketinin süresiyle ölçülür
+                TimeSpan idleFor = idleForByCompany.GetValueOrDefault(entry.CompanyId, defaultIdleFor);
+
                 // Zaten uzaktaysa tekrar yayın yapılmaz
-                if (!entry.IsAway && entry.LastActivityAt < threshold)
+                if (!entry.IsAway && entry.LastActivityAt < now - idleFor)
                 {
                     entry.IsAway = true;
-                    newlyAway.Add(new IdleUser(userId, entry.CompanyId));
+                    newlyAway.Add(new IdleUser(userId, entry.CompanyId, entry.LastActivityAt));
                 }
             }
 
@@ -112,6 +115,18 @@ public class InMemoryPresenceStore : IPresenceStore
             }
 
             return Task.FromResult(new UserPresence(false, false));
+        }
+    }
+
+    public Task<IReadOnlyList<OnlineUser>> GetAllOnlineUsersAsync()
+    {
+        lock (gate)
+        {
+            IReadOnlyList<OnlineUser> online = users
+                .Select(pair => new OnlineUser(pair.Key, pair.Value.CompanyId))
+                .ToList();
+
+            return Task.FromResult(online);
         }
     }
 

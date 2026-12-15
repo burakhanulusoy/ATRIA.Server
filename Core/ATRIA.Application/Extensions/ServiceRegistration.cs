@@ -9,6 +9,7 @@ using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Office.Services;
+using ATRIA.Application.Features.Reports.Services;
 using ATRIA.Application.Features.WorkTasks.Services;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
@@ -111,6 +112,8 @@ public static class ServiceRegistration
 
         services.AddScoped<CallWebhookProcessor>();   // Arama odalarının LiveKit olayları (ayrıldı, oda kapandı)
 
+        // Raporlar: aktiflik değişimlerini (aktif / uzakta / çıktı) yazan tek yer
+        services.AddScoped<ActivityRecorder>();
 
         return services;
     }

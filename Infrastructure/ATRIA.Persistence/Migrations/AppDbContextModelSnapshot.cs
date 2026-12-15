@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214191911_mig_calls";
+    public override string LastMigrationId => "20261215092452_mig_activity_tracking";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,47 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.ActivityEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime>("OccurredAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "OccurredAt");
+
+                b.HasIndex("UserId", "OccurredAt");
+
+                b.ToTable("ActivityEvents");
+            });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.AppRole", b =>
             {
@@ -107,6 +148,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)");
 
                 b.Property<DateTime?>("KvkkAcceptedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int?>("KvkkAcceptedVersion")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("KvkkVersionAcceptedAt")
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTime?>("LastLoginAt")
@@ -265,6 +312,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<int>("ActivityRetentionDays")
+                    .HasColumnType("integer");
+
                 b.Property<string>("Address")
                     .IsRequired()
                     .HasMaxLength(500)
@@ -273,6 +323,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("AutoAddPublicHolidays")
                     .HasColumnType("boolean");
 
+                b.Property<int>("AwayAfterMinutes")
+                    .HasColumnType("integer");
+
                 b.Property<string>("Code")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -280,6 +333,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("DailySummaryRetentionMonths")
+                    .HasColumnType("integer");
 
                 b.Property<int>("DefaultAnnualLeaveDays")
                     .HasColumnType("integer");
@@ -1666,6 +1722,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "LoginProvider", "Name");
 
                 b.ToTable("UserTokens");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.ActivityEvent", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.AppUser", b =>

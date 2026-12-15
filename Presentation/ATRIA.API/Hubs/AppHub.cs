@@ -3,6 +3,7 @@ using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Realtime;
 using ATRIA.Application.Features.Office.Services;
+using ATRIA.Application.Features.Reports.Services;
 using ATRIA.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -11,10 +12,13 @@ namespace ATRIA.API.Hubs;
 
 // Atria'nın TEK canlı santrali (ofis, mesajlar, ileride bildirimler). Adres: /hubs/app
 // Tek hub = tarayıcıda tek WebSocket bağlantısı. Her özellik ayrı hub olsaydı her biri ayrı bağlantı açardı.
+// Raporlar: çevrimiçi olma, çevrimdışı olma ve uzaktan geri dönme aktiflik kaydına yazılır (ActivityRecorder).
+// Kayıt sadece DEĞİŞİMDE yazılır (ilk sekme açıldı, son sekme kapandı, uzaktan döndü); her hareket yazılmaz.
 [Authorize(Policy = Policies.CompanyUser)]
 public class AppHub(
     IPresenceStore presenceStore,
-    PresenceService presenceService) : Hub<IAppClient>
+    PresenceService presenceService,
+    ActivityRecorder activityRecorder) : Hub<IAppClient>
 {
     public override async Task OnConnectedAsync()
     {
@@ -25,8 +29,8 @@ public class AppHub(
         bool cameOnline = await presenceStore.AddConnectionAsync(companyId, userId, Context.ConnectionId);
         if (cameOnline)
         {
-            PresenceStatus status = await GetEffectiveStatusAsync(userId);
-            await Clients.Group(CompanyGroup(companyId)).PresenceChanged(new PresenceChangedMessage(userId, status));
+
+            await activityRecorder.RecordAsync(companyId, userId, ActivityState.Active);
         }
 
         await base.OnConnectedAsync();
@@ -39,9 +43,8 @@ public class AppHub(
         bool wentOffline = await presenceStore.RemoveConnectionAsync(userId, Context.ConnectionId);
         if (wentOffline)
         {
-            // Çoğu zaman Çevrimdışı; bugün izinliyse İzinli kalır (izinli kişi çevrimdışıyken de İzinli görünür)
-            PresenceStatus status = await GetEffectiveStatusAsync(userId);
-            await Clients.Group(CompanyGroup(companyId)).PresenceChanged(new PresenceChangedMessage(userId, status));
+
+            await activityRecorder.RecordAsync(companyId, userId, ActivityState.Offline);
         }
 
         await base.OnDisconnectedAsync(exception);
@@ -57,8 +60,8 @@ public class AppHub(
         bool cameBack = await presenceStore.RecordActivityAsync(userId);
         if (cameBack)
         {
-            PresenceStatus status = await GetEffectiveStatusAsync(userId);
-            await Clients.Group(CompanyGroup(companyId)).PresenceChanged(new PresenceChangedMessage(userId, status));
+
+            await activityRecorder.RecordAsync(companyId, userId, ActivityState.Active);
         }
     }
 

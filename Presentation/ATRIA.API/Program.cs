@@ -48,7 +48,7 @@ builder.Services.AddSingleton<ILeaveNotifier, LeaveNotifier>();   // (YENİ) İz
 builder.Services.AddSingleton<IWorkTaskNotifier, WorkTaskNotifier>();   // Görev onayı: onay listesi ve onay/iade sonucu
 builder.Services.AddHostedService<AwayDetectionService>();   // Hareketsizleri "Uzakta" yapan arka plan görevi
 builder.Services.AddSingleton<ICallNotifier, CallNotifier>();   // Birebir arama: çalıyor, açıldı, bitti
-
+builder.Services.AddHostedService<ActivitySessionService>(); // Raporlar: açılışta ve kapanışta açık aktiflik oturumlarını kapatır
 
 
 

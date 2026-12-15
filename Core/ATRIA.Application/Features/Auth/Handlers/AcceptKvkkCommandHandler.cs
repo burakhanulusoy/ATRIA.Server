@@ -4,6 +4,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Auth.Commands;
 using ATRIA.Application.Features.Auth.Helpers;
 using ATRIA.Application.Features.Auth.Results;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
@@ -27,13 +28,16 @@ public class AcceptKvkkCommandHandler(
             return BaseResult<LoginResult>.Unauthorized("Oturum bulunamadı. Lütfen tekrar giriş yapın.");
         }
 
-        // Daha önce onaylamadıysa onay zamanını kaydet. (Onaylamışsa tarihini ezmiyoruz; ilk onay kanıt olarak kalır.)
-        if (user.KvkkAcceptedAt == null)
+        // Güncel metni henüz onaylamadıysa kaydet. İlk onayın tarihi (KvkkAcceptedAt) ezilmez, kanıt olarak kalır;
+        // en son onaylanan sürüm ve anı ayrıca tutulur. Zaten onaylamışsa hiçbir şey yazılmaz (çift tıklama).
+        if (!KvkkNotice.IsAcceptedBy(user))
         {
-            user.KvkkAcceptedAt = DateTime.UtcNow;
+            DateTime now = DateTime.UtcNow;
+            user.KvkkAcceptedAt ??= now;
+            user.KvkkAcceptedVersion = KvkkNotice.CurrentVersion;
+            user.KvkkVersionAcceptedAt = now;
             await userManager.UpdateAsync(user);
         }
-
         // Güncel durumla yeni token. Şifre de belirlenmişse artık tam token; değilse hâlâ sınırlı.
         LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository, imageStorage);
         return BaseResult<LoginResult>.Success(result);

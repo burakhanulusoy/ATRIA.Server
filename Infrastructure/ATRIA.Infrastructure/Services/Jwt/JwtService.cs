@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Options;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using Microsoft.Extensions.Options;
@@ -48,10 +49,10 @@ public class JwtService(IOptions<JwtOptions> jwtOptions) : IJwtService
             claims.Add(new Claim(ClaimTypes.Role, role));
         }
 
-
-        // YENİ: İlk giriş tamamlanmadıysa (KVKK onaylanmadı ya da geçici şifre değiştirilmedi) token'ı işaretle.
+        // İlk giriş tamamlanmadıysa (güncel KVKK metni onaylanmadı ya da geçici şifre değiştirilmedi) token'ı işaretle.
         // Yetki kuralları bu işareti gören token'ı ilk giriş endpoint'leri dışında hiçbir yere sokmaz.
-        bool setupRequired = user.Status == AccountStatus.PendingFirstLogin || user.KvkkAcceptedAt == null;
+        // KVKK metni güncellenince (KvkkNotice.CurrentVersion) eski kullanıcılar da yeni metni onaylayana kadar buraya düşer.
+        bool setupRequired = user.Status == AccountStatus.PendingFirstLogin || !KvkkNotice.IsAcceptedBy(user);
         if (setupRequired)
         {
             claims.Add(new Claim(ClaimNames.SetupRequired, "true"));

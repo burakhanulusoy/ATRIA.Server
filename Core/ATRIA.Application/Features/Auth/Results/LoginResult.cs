@@ -21,4 +21,9 @@ public class LoginResult
     // Angular bunlara bakıp kullanıcıyı doğru ekrana yönlendirir:
     public bool RequiresPasswordChange { get; set; }   // true → "Yeni şifre belirleme" ekranı (geçici şifreyle girdi)
     public bool RequiresKvkkConsent { get; set; }      // true → KVKK onay ekranı
+
+    // Angular bu sürümün metnini gösterir (metin Angular'da, sürüm numarasıyla eşleşir)
+    public int KvkkNoticeVersion { get; set; }
+    // true → daha önce onaylamış, metin değişti: ekranda "Aydınlatma metni güncellendi" başlığı
+    public bool IsKvkkNoticeUpdated { get; set; }
 }

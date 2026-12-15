@@ -29,6 +29,13 @@ public class CompanySettingsResult
 
     public int ExcuseLeaveDaysPerYear { get; set; }    // Mazeret izni yıllık üst sınırı (gün)
     public int MaxPendingLeaveRequests { get; set; }   // Aynı anda en fazla kaç bekleyen talep
+
+
+    // --- Rapor ayarları (müdür ve İK düzenler; CanEditLeaveSettings ile aynı kişiler) ---
+    public int AwayAfterMinutes { get; set; }              // Bu kadar dakika hareket yoksa "Uzakta"
+    public int ActivityRetentionDays { get; set; }         // Ham aktiflik kayıtları (gün)
+    public int DailySummaryRetentionMonths { get; set; }   // Günlük özetler (ay)
+
     // --- Toplantılar ---
     public int MeetingCapacity { get; set; }
 
