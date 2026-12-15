@@ -30,7 +30,8 @@ public class AppHub(
         if (cameOnline)
         {
 
-            await activityRecorder.RecordAsync(companyId, userId, ActivityState.Active);
+            PresenceStatus status = await GetEffectiveStatusAsync(userId);
+            await Clients.Group(CompanyGroup(companyId)).PresenceChanged(new PresenceChangedMessage(userId, status));
         }
 
         await base.OnConnectedAsync();
@@ -44,7 +45,9 @@ public class AppHub(
         if (wentOffline)
         {
 
-            await activityRecorder.RecordAsync(companyId, userId, ActivityState.Offline);
+            // Çoğu zaman Çevrimdışı; bugün izinliyse İzinli kalır (izinli kişi çevrimdışıyken de İzinli görünür)
+            PresenceStatus status = await GetEffectiveStatusAsync(userId);
+            await Clients.Group(CompanyGroup(companyId)).PresenceChanged(new PresenceChangedMessage(userId, status));
         }
 
         await base.OnDisconnectedAsync(exception);
@@ -61,7 +64,8 @@ public class AppHub(
         if (cameBack)
         {
 
-            await activityRecorder.RecordAsync(companyId, userId, ActivityState.Active);
+            PresenceStatus status = await GetEffectiveStatusAsync(userId);
+            await Clients.Group(CompanyGroup(companyId)).PresenceChanged(new PresenceChangedMessage(userId, status));
         }
     }
 
