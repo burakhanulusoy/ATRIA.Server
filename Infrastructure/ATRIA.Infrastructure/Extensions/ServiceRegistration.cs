@@ -201,6 +201,19 @@ public static class ServiceRegistration
 
         services.AddScoped<ICallJobScheduler, HangfireCallJobScheduler>();   // Aramanın 45 saniye yedek kontrolü
 
+
+        services.AddSingleton<IPersonalReportPdfRenderer, PersonalReportPdfRenderer>();   // Raporum PDF'i
+
+
+
+
+
+
+
+
+
+
+
         return services;
     }
 }

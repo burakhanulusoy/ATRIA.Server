@@ -48,6 +48,10 @@ public interface IReportReadService
     // Bundan önceki günler "kayıt yok" (modül açılmadan önce).
     Task<DateOnly?> GetFirstReportDateAsync(Guid companyId, CancellationToken cancellationToken = default);
 
+
+    // Raporun başlığındaki kişi bilgisi (ad, soyad, unvan, departman). Kişi bu şirkette değilse null.
+    Task<ReportPersonRow?> GetReportPersonAsync(Guid companyId, Guid userId, CancellationToken cancellationToken = default);
+
     // Kişinin işe başlama tarihi (yoksa null). Bundan önceki günler "kayıt yok".
     Task<DateOnly?> GetEmploymentStartDateAsync(Guid companyId, Guid userId, CancellationToken cancellationToken = default);
 
@@ -81,3 +85,5 @@ public record PresenceInterval(Guid UserId, DateTime StartAt, DateTime EndAt, Gu
 public record UserLeaveDay(Guid UserId, HalfDayPart? HalfDay, LeaveType Type);   // HalfDay boşsa tam gün
 
 public record HolidayDay(string Name, bool IsHalfDay);
+
+public record ReportPersonRow(string FirstName, string LastName, string Title, string? DepartmentName);

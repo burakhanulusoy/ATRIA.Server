@@ -17,4 +17,8 @@
     <ProjectReference Include="..\ATRIA.Domain\ATRIA.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Features\Reports\Validators\" />
+  </ItemGroup>
+
 </Project>

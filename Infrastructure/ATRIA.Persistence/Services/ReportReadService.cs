@@ -233,6 +233,15 @@ public class ReportReadService(AppDbContext context) : IReportReadService
         return firstEventDate < firstSummaryDate ? firstEventDate : firstSummaryDate;
     }
 
+    public async Task<ReportPersonRow?> GetReportPersonAsync(Guid companyId, Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await context.Users
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(u => u.Id == userId && u.CompanyId == companyId)
+            .Select(u => new ReportPersonRow(u.FirstName, u.LastName, u.Title, u.Department != null ? u.Department.Name : null))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<DateOnly?> GetEmploymentStartDateAsync(Guid companyId, Guid userId, CancellationToken cancellationToken = default)
     {
         return await context.EmployeeProfiles

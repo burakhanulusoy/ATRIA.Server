@@ -41,5 +41,30 @@ public static class ReportEndpoints
             var response = await mediator.Send(new GetMyTodayActivityQuery(), cancellationToken);
             return response.ToHttpResult();
         });
+
+
+
+        // GET /api/reports/me/pdf?from=2026-12-01&to=2026-12-31
+        // NE YAPAR: Raporum'un PDF'i ("Kişisel Çalışma Raporu"). 1. sayfa: kişi bilgisi, kartlar ve grafik;
+        //           sonraki sayfalar: döküm tablosu, toplantılar, görevler. Bugünün akışı girmez.
+        //           31 güne kadar günlük, 6 aya kadar haftalık, daha uzun dönemde aylık (grafik ve tablo).
+        // DÖNEM: Raporum ile aynı kurallar. Dosya adı: Raporum_Ad_Soyad_baslangic_bitis.pdf
+        // KİM: Sadece kişinin kendisi.
+        // ANGULAR: Raporum sayfasındaki "PDF indir" (ekranda seçili dönemle).
+        reports.MapGet("/me/pdf", async (DateOnly? from, DateOnly? to, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMyReportPdfQuery(from, to), cancellationToken);
+            return response.ToFileResult();
+        });
+
+
+
+
+
+
+
+
+
+
     }
 }
