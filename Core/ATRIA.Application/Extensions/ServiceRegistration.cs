@@ -121,6 +121,11 @@ public static class ServiceRegistration
         services.AddScoped<ActivityPeriodLoader>();    // Bir dönemin aktiflik verisi (kişi kişi günler); raporların ortak hesabı
         services.AddScoped<PersonalReportBuilder>();   // Kişinin dönem raporu (Raporum, yöneticinin kişi raporu)
         services.AddScoped<CompanyReportBuilder>();    // Şirket raporu (müdür bütün şirket, departman yöneticisi kendi departmanı)
+        services.AddScoped<PersonReportAccess>();      // Yöneticinin kişi raporunda kim kimi görür (rapor, PDF, kişi arama)
+
+
+
+
 
         return services;
     }

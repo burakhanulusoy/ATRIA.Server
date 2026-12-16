@@ -13,6 +13,7 @@
         4) Bugünün akışı: kendi bugünkü mesain, şu ana kadar (GET /api/reports/me/today).
         5) Raporum: dönem raporu (GET /api/reports/me?from=&to=).
         6) Şirket raporu: müdür ya da departman yöneticisi (GET /api/reports/company?from=&to=&departmentId=). Dönem 5. bölümdeki tarihler.
+        7) Kişi raporu: kişi ara (GET /api/reports/people?search=), seçilen kişinin raporu (GET /api/reports/people/{id}) ve PDF'i.
     -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
     <style>
@@ -191,406 +192,489 @@
     </div>
     <div id="company"></div>
 
+    <h2>7) Kişi raporu (müdür ve departman yöneticisi; dönem 5. bölümden)</h2>
+    <div class="row">
+        <input id="personSearch" placeholder="Ad, soyad ya da ünvan" />
+        <button id="searchPeople">Kişi ara</button>
+        <select id="personSelect" style="height: 32px; border-radius: 8px; border: 1px solid #D0D5DD"></select>
+        <button class="primary" id="loadPerson">Kişi raporunu getir</button>
+        <button id="downloadPersonPdf">PDF indir</button>
+    </div>
+    <div id="person"></div>
+
     <div id="log"></div>
 
     <script>
-                                                const statusNames = { 1: 'Müsait', 2: 'Meşgul', 3: 'Toplantıda', 4: 'Uzakta', 5: 'İzinli', 6: 'Sahada', 7: 'Çevrimdışı', 8: 'Görüşmede' };
-                                                let connection = null;
-                                                let lastAutoActivity = 0;
+                                                        const statusNames = { 1: 'Müsait', 2: 'Meşgul', 3: 'Toplantıda', 4: 'Uzakta', 5: 'İzinli', 6: 'Sahada', 7: 'Çevrimdışı', 8: 'Görüşmede' };
+                                                        let connection = null;
+                                                        let lastAutoActivity = 0;
 
-                                                // ---------- yardımcılar ----------
-                                                function log(text) {
-                                                    const line = document.createElement('div');
-                                                    line.textContent = new Date().toLocaleTimeString('tr-TR') + '  ' + text;
-                                                    document.getElementById('log').prepend(line);
-                                                }
-
-                                                function token() {
-                                                    return document.getElementById('token').value.trim();
-                                                }
-
-                                                async function api(method, url, body) {
-                                                    const response = await fetch(url, {
-                                                        method,
-                                                        headers: { 'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json' },
-                                                        body: body ? JSON.stringify(body) : undefined
-                                                    });
-                                                    const text = await response.text();
-                                                    const json = text ? JSON.parse(text) : null;
-                                                    if (!response.ok) {
-                                                        const message = json && json.errors ? json.errors.map(e => e.errorMessage || e).join(' ') : text;
-                                                        log('HATA ' + response.status + ' ' + url + ': ' + message);
-                                                        return undefined;
-                                                    }
-                                                    return json ? json.data : null;
-                                                }
-
-                                                // Giriş ya da KVKK cevabını ekrana yansıtır: token'ı yazar, KVKK gerekiyorsa onay kutusunu gösterir
-                                                function showLoginResult(result) {
-                                                    document.getElementById('token').value = result.accessToken;
-                                                    log('Token alındı. requiresKvkkConsent=' + result.requiresKvkkConsent
-                                                        + ', kvkkNoticeVersion=' + result.kvkkNoticeVersion
-                                                        + ', isKvkkNoticeUpdated=' + result.isKvkkNoticeUpdated
-                                                        + ', requiresPasswordChange=' + result.requiresPasswordChange);
-
-                                                    const box = document.getElementById('kvkk');
-                                                    box.innerHTML = '';
-                                                    if (!result.requiresKvkkConsent) {
-                                                        return;
-                                                    }
-
-                                                    const title = result.isKvkkNoticeUpdated ? 'Aydınlatma metni güncellendi' : 'KVKK aydınlatma metni';
-                                                    box.innerHTML = '<div class="box"><b>' + title + ' (sürüm ' + result.kvkkNoticeVersion + ')</b><br>'
-                                                        + 'Mesai saatlerinde uygulamada aktif ve uzakta geçen süren raporlanır. (Metnin tamamı Angular\'da.)'
-                                                        + '<div class="row"><button class="primary" id="acceptKvkk">Okudum, onaylıyorum</button></div></div>';
-
-                                                    document.getElementById('acceptKvkk').onclick = async () => {
-                                                        const accepted = await api('POST', '/api/auth/kvkk-consent');
-                                                        if (accepted) {
-                                                            log('KVKK onaylandı. Yeni token yazıldı.');
-                                                            showLoginResult(accepted);
+                                                        // ---------- yardımcılar ----------
+                                                        function log(text) {
+                                                            const line = document.createElement('div');
+                                                            line.textContent = new Date().toLocaleTimeString('tr-TR') + '  ' + text;
+                                                            document.getElementById('log').prepend(line);
                                                         }
-                                                    };
-                                                }
 
-                                                // ---------- 1) GİRİŞ ----------
-                                                document.getElementById('login').onclick = async () => {
-                                                    const response = await fetch('/api/auth/login', {
-                                                        method: 'POST',
-                                                        headers: { 'Content-Type': 'application/json' },
-                                                        body: JSON.stringify({
-                                                            companyCode: document.getElementById('companyCode').value.trim(),
-                                                            loginName: document.getElementById('loginName').value.trim(),
-                                                            password: document.getElementById('password').value,
-                                                            rememberMe: false
-                                                        })
-                                                    });
-                                                    const json = await response.json();
-                                                    if (!response.ok) {
-                                                        log('Giriş başarısız: ' + response.status + ' ' + JSON.stringify(json.errors));
-                                                        return;
-                                                    }
-                                                    showLoginResult(json.data);
-                                                };
+                                                        function token() {
+                                                            return document.getElementById('token').value.trim();
+                                                        }
 
-                                                // ---------- 2) BAĞLAN / KES / HAREKET ----------
-                                                document.getElementById('connect').onclick = async () => {
-                                                    // Sayfada tek bağlantı: önceki varsa kapat (yoksa her yayın birden çok kez görünür)
-                                                    if (connection) {
-                                                        await connection.stop();
-                                                        log('Önceki bağlantı kapatıldı.');
-                                                    }
+                                                        async function api(method, url, body) {
+                                                            const response = await fetch(url, {
+                                                                method,
+                                                                headers: { 'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json' },
+                                                                body: body ? JSON.stringify(body) : undefined
+                                                            });
+                                                            const text = await response.text();
+                                                            const json = text ? JSON.parse(text) : null;
+                                                            if (!response.ok) {
+                                                                const message = json && json.errors ? json.errors.map(e => e.errorMessage || e).join(' ') : text;
+                                                                log('HATA ' + response.status + ' ' + url + ': ' + message);
+                                                                return undefined;
+                                                            }
+                                                            return json ? json.data : null;
+                                                        }
 
-                                                    connection = new signalR.HubConnectionBuilder()
-                                                        .withUrl('/hubs/app', { accessTokenFactory: () => token() })
-                                                        .withAutomaticReconnect()
-                                                        .build();
+                                                        // Giriş ya da KVKK cevabını ekrana yansıtır: token'ı yazar, KVKK gerekiyorsa onay kutusunu gösterir
+                                                        function showLoginResult(result) {
+                                                            document.getElementById('token').value = result.accessToken;
+                                                            log('Token alındı. requiresKvkkConsent=' + result.requiresKvkkConsent
+                                                                + ', kvkkNoticeVersion=' + result.kvkkNoticeVersion
+                                                                + ', isKvkkNoticeUpdated=' + result.isKvkkNoticeUpdated
+                                                                + ', requiresPasswordChange=' + result.requiresPasswordChange);
 
-                                                    connection.on('PresenceChanged', message => {
-                                                        log('Durum değişti → kişi ' + message.userId + ' : ' + statusNames[message.status]);
-                                                    });
+                                                            const box = document.getElementById('kvkk');
+                                                            box.innerHTML = '';
+                                                            if (!result.requiresKvkkConsent) {
+                                                                return;
+                                                            }
 
-                                                    try {
-                                                        await connection.start();
-                                                        log('Bağlandı. (ActivityEvents: Active)');
-                                                    } catch (error) {
-                                                        log('Bağlanamadı: ' + error + ' (KVKK onaylanmadıysa sınırlı token hub\'a giremez)');
-                                                    }
-                                                };
+                                                            const title = result.isKvkkNoticeUpdated ? 'Aydınlatma metni güncellendi' : 'KVKK aydınlatma metni';
+                                                            box.innerHTML = '<div class="box"><b>' + title + ' (sürüm ' + result.kvkkNoticeVersion + ')</b><br>'
+                                                                + 'Mesai saatlerinde uygulamada aktif ve uzakta geçen süren raporlanır. (Metnin tamamı Angular\'da.)'
+                                                                + '<div class="row"><button class="primary" id="acceptKvkk">Okudum, onaylıyorum</button></div></div>';
 
-                                                document.getElementById('disconnect').onclick = async () => {
-                                                    if (connection) {
-                                                        await connection.stop();
-                                                        log('Bağlantı kesildi. (ActivityEvents: Offline)');
-                                                    }
-                                                };
+                                                            document.getElementById('acceptKvkk').onclick = async () => {
+                                                                const accepted = await api('POST', '/api/auth/kvkk-consent');
+                                                                if (accepted) {
+                                                                    log('KVKK onaylandı. Yeni token yazıldı.');
+                                                                    showLoginResult(accepted);
+                                                                }
+                                                            };
+                                                        }
 
-                                                async function reportActivity(source) {
-                                                    if (!connection || connection.state !== 'Connected') {
-                                                        return;
-                                                    }
-                                                    await connection.invoke('ReportActivity');
-                                                    log('Hareket bildirildi (' + source + '). Uzaktaysan: ActivityEvents: Active');
-                                                }
+                                                        // ---------- 1) GİRİŞ ----------
+                                                        document.getElementById('login').onclick = async () => {
+                                                            const response = await fetch('/api/auth/login', {
+                                                                method: 'POST',
+                                                                headers: { 'Content-Type': 'application/json' },
+                                                                body: JSON.stringify({
+                                                                    companyCode: document.getElementById('companyCode').value.trim(),
+                                                                    loginName: document.getElementById('loginName').value.trim(),
+                                                                    password: document.getElementById('password').value,
+                                                                    rememberMe: false
+                                                                })
+                                                            });
+                                                            const json = await response.json();
+                                                            if (!response.ok) {
+                                                                log('Giriş başarısız: ' + response.status + ' ' + JSON.stringify(json.errors));
+                                                                return;
+                                                            }
+                                                            showLoginResult(json.data);
+                                                        };
 
-                                                document.getElementById('activity').onclick = () => reportActivity('düğme');
+                                                        // ---------- 2) BAĞLAN / KES / HAREKET ----------
+                                                        document.getElementById('connect').onclick = async () => {
+                                                            // Sayfada tek bağlantı: önceki varsa kapat (yoksa her yayın birden çok kez görünür)
+                                                            if (connection) {
+                                                                await connection.stop();
+                                                                log('Önceki bağlantı kapatıldı.');
+                                                            }
 
-                                                // Angular'da Idle Detection API yapacak; burada sadece bu sekmedeki fare hareketi
-                                                document.addEventListener('mousemove', () => {
-                                                    if (!document.getElementById('auto').checked) {
-                                                        return;
-                                                    }
-                                                    const now = Date.now();
-                                                    if (now - lastAutoActivity < 60000) {
-                                                        return;
-                                                    }
-                                                    lastAutoActivity = now;
-                                                    reportActivity('otomatik');
-                                                });
+                                                            connection = new signalR.HubConnectionBuilder()
+                                                                .withUrl('/hubs/app', { accessTokenFactory: () => token() })
+                                                                .withAutomaticReconnect()
+                                                                .build();
 
-                                                // ---------- 3) RAPOR AYARLARI ----------
-                                                const settingFields = ['awayAfterMinutes', 'activityRetentionDays', 'dailySummaryRetentionMonths'];
+                                                            connection.on('PresenceChanged', message => {
+                                                                log('Durum değişti → kişi ' + message.userId + ' : ' + statusNames[message.status]);
+                                                            });
 
-                                                document.getElementById('loadSettings').onclick = async () => {
-                                                    const settings = await api('GET', '/api/company/settings');
-                                                    if (!settings) {
-                                                        return;
-                                                    }
-                                                    for (const field of settingFields) {
-                                                        document.getElementById(field).value = settings[field];
-                                                    }
-                                                    log('Rapor ayarları: uzakta ' + settings.awayAfterMinutes + ' dk, ham kayıt '
-                                                        + settings.activityRetentionDays + ' gün, özet ' + settings.dailySummaryRetentionMonths + ' ay');
-                                                };
+                                                            try {
+                                                                await connection.start();
+                                                                log('Bağlandı. (ActivityEvents: Active)');
+                                                            } catch (error) {
+                                                                log('Bağlanamadı: ' + error + ' (KVKK onaylanmadıysa sınırlı token hub\'a giremez)');
+                                                            }
+                                                        };
 
-                                                document.getElementById('saveSettings').onclick = async () => {
-                                                    const body = {};
-                                                    for (const field of settingFields) {
-                                                        body[field] = Number(document.getElementById(field).value);
-                                                    }
-                                                    const result = await api('PUT', '/api/company/report-settings', body);
-                                                    if (result !== undefined) {
-                                                        log('Rapor ayarları kaydedildi.');
-                                                    }
-                                                };
+                                                        document.getElementById('disconnect').onclick = async () => {
+                                                            if (connection) {
+                                                                await connection.stop();
+                                                                log('Bağlantı kesildi. (ActivityEvents: Offline)');
+                                                            }
+                                                        };
 
-                                                // ---------- 4) BUGÜNÜN AKIŞI ----------
-                                                // Angular'da çubuk grafik olacak; burada renkli şerit + liste
-                                                // API enum'ları metin olarak döner (JsonStringEnumConverter)
-                                                const segmentNames = { Active: 'Aktif', Away: 'Uzakta', InMeeting: 'Toplantıda', InCall: 'Görüşmede', Offline: 'Çevrimdışı', LunchBreak: 'Öğle arası' };
-                                                const segmentColors = { Active: '#12B76A', Away: '#F79009', InMeeting: '#3443C9', InCall: '#7A5AF8', Offline: '#D0D5DD', LunchBreak: '#98A2B3' };
+                                                        async function reportActivity(source) {
+                                                            if (!connection || connection.state !== 'Connected') {
+                                                                return;
+                                                            }
+                                                            await connection.invoke('ReportActivity');
+                                                            log('Hareket bildirildi (' + source + '). Uzaktaysan: ActivityEvents: Active');
+                                                        }
 
-                                                // "09:00:00" -> saniye
-                                                function secondsOfDay(time) {
-                                                    const parts = time.split(':').map(Number);
-                                                    return parts[0] * 3600 + parts[1] * 60 + (parts[2] || 0);
-                                                }
-                                                const dayOffNames = { NotWorkDay: 'Çalışma günü değil', Holiday: 'Tatil', OnLeave: 'İzinli' };
+                                                        document.getElementById('activity').onclick = () => reportActivity('düğme');
 
-                                                function minutes(seconds) {
-                                                    const total = Math.round(seconds / 60);
-                                                    return Math.floor(total / 60) + ' sa ' + (total % 60) + ' dk';
-                                                }
+                                                        // Angular'da Idle Detection API yapacak; burada sadece bu sekmedeki fare hareketi
+                                                        document.addEventListener('mousemove', () => {
+                                                            if (!document.getElementById('auto').checked) {
+                                                                return;
+                                                            }
+                                                            const now = Date.now();
+                                                            if (now - lastAutoActivity < 60000) {
+                                                                return;
+                                                            }
+                                                            lastAutoActivity = now;
+                                                            reportActivity('otomatik');
+                                                        });
 
-                                                function clock(utc) {
-                                                    return new Date(utc).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                                                }
+                                                        // ---------- 3) RAPOR AYARLARI ----------
+                                                        const settingFields = ['awayAfterMinutes', 'activityRetentionDays', 'dailySummaryRetentionMonths'];
 
-                                                document.getElementById('loadToday').onclick = async () => {
-                                                    const today = await api('GET', '/api/reports/me/today');
-                                                    if (!today) {
-                                                        return;
-                                                    }
+                                                        document.getElementById('loadSettings').onclick = async () => {
+                                                            const settings = await api('GET', '/api/company/settings');
+                                                            if (!settings) {
+                                                                return;
+                                                            }
+                                                            for (const field of settingFields) {
+                                                                document.getElementById(field).value = settings[field];
+                                                            }
+                                                            log('Rapor ayarları: uzakta ' + settings.awayAfterMinutes + ' dk, ham kayıt '
+                                                                + settings.activityRetentionDays + ' gün, özet ' + settings.dailySummaryRetentionMonths + ' ay');
+                                                        };
 
-                                                    const info = document.getElementById('todayInfo');
-                                                    const timeline = document.getElementById('timeline');
-                                                    const list = document.getElementById('segments');
-                                                    timeline.innerHTML = '';
-                                                    list.innerHTML = '';
+                                                        document.getElementById('saveSettings').onclick = async () => {
+                                                            const body = {};
+                                                            for (const field of settingFields) {
+                                                                body[field] = Number(document.getElementById(field).value);
+                                                            }
+                                                            const result = await api('PUT', '/api/company/report-settings', body);
+                                                            if (result !== undefined) {
+                                                                log('Rapor ayarları kaydedildi.');
+                                                            }
+                                                        };
 
-                                                    if (!today.isWorkDay) {
-                                                        info.textContent = today.date + ': ' + dayOffNames[today.dayOffReason] + (today.holidayName ? ' (' + today.holidayName + ')' : '');
-                                                        return;
-                                                    }
+                                                        // ---------- 4) BUGÜNÜN AKIŞI ----------
+                                                        // Angular'da çubuk grafik olacak; burada renkli şerit + liste
+                                                        // API enum'ları metin olarak döner (JsonStringEnumConverter)
+                                                        const segmentNames = { Active: 'Aktif', Away: 'Uzakta', InMeeting: 'Toplantıda', InCall: 'Görüşmede', Offline: 'Çevrimdışı', LunchBreak: 'Öğle arası' };
+                                                        const segmentColors = { Active: '#12B76A', Away: '#F79009', InMeeting: '#3443C9', InCall: '#7A5AF8', Offline: '#D0D5DD', LunchBreak: '#98A2B3' };
 
-                                                    const t = today.totals;
-                                                    info.textContent = today.date + ' mesai ' + today.workStart.substring(0, 5) + '-' + today.workEnd.substring(0, 5)
-                                                        + (today.lunchStart ? ', öğle arası ' + today.lunchStart.substring(0, 5) + '-' + today.lunchEnd.substring(0, 5) : '')
-                                                        + ' (planlanan ' + minutes(today.plannedWorkSeconds) + ')'
-                                                        + (today.holidayName ? ' (' + today.holidayName + ')' : '')
-                                                        + ' | çevrimiçi ' + minutes(t.onlineSeconds) + ', aktif ' + minutes(t.activeSeconds)
-                                                        + ', uzakta ' + minutes(t.awaySeconds) + ', toplantı ' + minutes(t.meetingSeconds) + ', görüşme ' + minutes(t.callSeconds);
+                                                        // "09:00:00" -> saniye
+                                                        function secondsOfDay(time) {
+                                                            const parts = time.split(':').map(Number);
+                                                            return parts[0] * 3600 + parts[1] * 60 + (parts[2] || 0);
+                                                        }
+                                                        const dayOffNames = { NotWorkDay: 'Çalışma günü değil', Holiday: 'Tatil', OnLeave: 'İzinli' };
 
-                                                    // Şerit: dilimin genişliği mesai başından sonuna olan süreye oranı (öğle arası da şeritte; kalan kısım gri boşluk)
-                                                    const windowSeconds = secondsOfDay(today.workEnd) - secondsOfDay(today.workStart);
-                                                    for (const segment of today.segments) {
-                                                        const bar = document.createElement('div');
-                                                        bar.style.width = (segment.seconds / windowSeconds * 100) + '%';
-                                                        bar.style.background = segmentColors[segment.state];
-                                                        bar.title = segmentNames[segment.state] + (segment.label ? ' · ' + segment.label : '') + ' ' + clock(segment.startAt) + '-' + clock(segment.endAt);
-                                                        timeline.appendChild(bar);
+                                                        function minutes(seconds) {
+                                                            const total = Math.round(seconds / 60);
+                                                            return Math.floor(total / 60) + ' sa ' + (total % 60) + ' dk';
+                                                        }
 
-                                                        const line = document.createElement('div');
-                                                        line.textContent = clock(segment.startAt) + ' - ' + clock(segment.endAt) + '  ' + segmentNames[segment.state]
-                                                            + (segment.label ? ' · ' + segment.label : '') + '  (' + minutes(segment.seconds) + ')';
-                                                        list.appendChild(line);
-                                                    }
+                                                        function clock(utc) {
+                                                            return new Date(utc).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                                                        }
 
-                                                    if (today.segments.length === 0) {
-                                                        info.textContent += ' | mesai henüz başlamadı';
-                                                    }
-                                                    log('Bugünün akışı alındı: ' + today.segments.length + ' dilim.');
-                                                };
+                                                        document.getElementById('loadToday').onclick = async () => {
+                                                            const today = await api('GET', '/api/reports/me/today');
+                                                            if (!today) {
+                                                                return;
+                                                            }
 
-                                                // ---------- 5) RAPORUM ----------
-                                                const dayKindNames = { WorkDay: 'İş günü', NotWorkDay: 'Hafta sonu', Holiday: 'Tatil', HalfDayHoliday: 'Arife', OnLeave: 'İzinli', HalfDayLeave: 'Yarım gün izin', NoData: 'Kayıt yok' };
-                                                const leaveTypeNames = { Annual: 'yıllık', Excuse: 'mazeret', Sick: 'hastalık' };
+                                                            const info = document.getElementById('todayInfo');
+                                                            const timeline = document.getElementById('timeline');
+                                                            const list = document.getElementById('segments');
+                                                            timeline.innerHTML = '';
+                                                            list.innerHTML = '';
 
-                                                function isoDate(date) {
-                                                    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
-                                                }
+                                                            if (!today.isWorkDay) {
+                                                                info.textContent = today.date + ': ' + dayOffNames[today.dayOffReason] + (today.holidayName ? ' (' + today.holidayName + ')' : '');
+                                                                return;
+                                                            }
 
-                                                function setPeriod(from, to) {
-                                                    document.getElementById('reportFrom').value = isoDate(from);
-                                                    document.getElementById('reportTo').value = isoDate(to);
-                                                }
+                                                            const t = today.totals;
+                                                            info.textContent = today.date + ' mesai ' + today.workStart.substring(0, 5) + '-' + today.workEnd.substring(0, 5)
+                                                                + (today.lunchStart ? ', öğle arası ' + today.lunchStart.substring(0, 5) + '-' + today.lunchEnd.substring(0, 5) : '')
+                                                                + ' (planlanan ' + minutes(today.plannedWorkSeconds) + ')'
+                                                                + (today.holidayName ? ' (' + today.holidayName + ')' : '')
+                                                                + ' | çevrimiçi ' + minutes(t.onlineSeconds) + ', aktif ' + minutes(t.activeSeconds)
+                                                                + ', uzakta ' + minutes(t.awaySeconds) + ', toplantı ' + minutes(t.meetingSeconds) + ', görüşme ' + minutes(t.callSeconds);
 
-                                                // Hafta Pazartesi başlar; dönem bitişi Pazar (rakamlar bugüne kadar, görevler haftanın tamamı)
-                                                document.getElementById('thisWeek').onclick = () => {
-                                                    const now = new Date();
-                                                    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
-                                                    setPeriod(monday, new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6));
-                                                };
-                                                document.getElementById('thisMonth').onclick = () => {
-                                                    const now = new Date();
-                                                    setPeriod(new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() + 1, 0));
-                                                };
-                                                document.getElementById('lastMonth').onclick = () => {
-                                                    const now = new Date();
-                                                    setPeriod(new Date(now.getFullYear(), now.getMonth() - 1, 1), new Date(now.getFullYear(), now.getMonth(), 0));
-                                                };
+                                                            // Şerit: dilimin genişliği mesai başından sonuna olan süreye oranı (öğle arası da şeritte; kalan kısım gri boşluk)
+                                                            const windowSeconds = secondsOfDay(today.workEnd) - secondsOfDay(today.workStart);
+                                                            for (const segment of today.segments) {
+                                                                const bar = document.createElement('div');
+                                                                bar.style.width = (segment.seconds / windowSeconds * 100) + '%';
+                                                                bar.style.background = segmentColors[segment.state];
+                                                                bar.title = segmentNames[segment.state] + (segment.label ? ' · ' + segment.label : '') + ' ' + clock(segment.startAt) + '-' + clock(segment.endAt);
+                                                                timeline.appendChild(bar);
 
-                                                function escapeHtml(text) {
-                                                    const div = document.createElement('div');
-                                                    div.textContent = text;
-                                                    return div.innerHTML;
-                                                }
+                                                                const line = document.createElement('div');
+                                                                line.textContent = clock(segment.startAt) + ' - ' + clock(segment.endAt) + '  ' + segmentNames[segment.state]
+                                                                    + (segment.label ? ' · ' + segment.label : '') + '  (' + minutes(segment.seconds) + ')';
+                                                                list.appendChild(line);
+                                                            }
 
-                                                document.getElementById('loadReport').onclick = async () => {
+                                                            if (today.segments.length === 0) {
+                                                                info.textContent += ' | mesai henüz başlamadı';
+                                                            }
+                                                            log('Bugünün akışı alındı: ' + today.segments.length + ' dilim.');
+                                                        };
+
+                                                        // ---------- 5) RAPORUM ----------
+                                                        const dayKindNames = { WorkDay: 'İş günü', NotWorkDay: 'Hafta sonu', Holiday: 'Tatil', HalfDayHoliday: 'Arife', OnLeave: 'İzinli', HalfDayLeave: 'Yarım gün izin', NoData: 'Kayıt yok' };
+                                                        const leaveTypeNames = { Annual: 'yıllık', Excuse: 'mazeret', Sick: 'hastalık' };
+
+                                                        function isoDate(date) {
+                                                            return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+                                                        }
+
+                                                        function setPeriod(from, to) {
+                                                            document.getElementById('reportFrom').value = isoDate(from);
+                                                            document.getElementById('reportTo').value = isoDate(to);
+                                                        }
+
+                                                        // Hafta Pazartesi başlar; dönem bitişi Pazar (rakamlar bugüne kadar, görevler haftanın tamamı)
+                                                        document.getElementById('thisWeek').onclick = () => {
+                                                            const now = new Date();
+                                                            const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+                                                            setPeriod(monday, new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6));
+                                                        };
+                                                        document.getElementById('thisMonth').onclick = () => {
+                                                            const now = new Date();
+                                                            setPeriod(new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() + 1, 0));
+                                                        };
+                                                        document.getElementById('lastMonth').onclick = () => {
+                                                            const now = new Date();
+                                                            setPeriod(new Date(now.getFullYear(), now.getMonth() - 1, 1), new Date(now.getFullYear(), now.getMonth(), 0));
+                                                        };
+
+                                                        function escapeHtml(text) {
+                                                            const div = document.createElement('div');
+                                                            div.textContent = text;
+                                                            return div.innerHTML;
+                                                        }
+
+                                                        document.getElementById('loadReport').onclick = async () => {
+                                                            const from = document.getElementById('reportFrom').value;
+                                                            const to = document.getElementById('reportTo').value;
+                                                            const query = (from ? 'from=' + from : '') + (to ? '&to=' + to : '');
+                                                            const r = await api('GET', '/api/reports/me?' + query);
+                                                            if (!r) {
+                                                                return;
+                                                            }
+
+                                                            const t = r.totals;
+                                                            const avg = s => s === null || s === undefined ? '-' : minutes(s);
+                                                            let html = '<p><b>' + r.from + ' – ' + r.to + '</b>' + (r.includesToday ? ' (bugün dahil, sürüyor)' : '')
+                                                                + ' · mesai ' + r.workStartTime.substring(0, 5) + '-' + r.workEndTime.substring(0, 5)
+                                                                + (r.lunchStartTime ? ', öğle arası ' + r.lunchStartTime.substring(0, 5) + '-' + r.lunchEndTime.substring(0, 5) : '') + '</p>';
+
+                                                            html += '<div class="cards">'
+                                                                + '<div><b>Aktif süre</b><br>' + minutes(t.activeSeconds) + '<br><small>'
+                                                                + (r.previous.hasData ? 'Önceki dönem (' + r.previous.from + ' – ' + r.previous.to + ') ' + minutes(r.previous.activeSeconds) : 'Önceki dönem: kayıt yok') + '</small></div>'
+                                                                + '<div><b>Toplantı</b><br>' + r.meetingCount + ' toplantı<br><small>Toplam ' + minutes(t.meetingSeconds) + '</small></div>'
+                                                                + '<div><b>Görüşme</b><br>' + r.callCount + ' görüşme<br><small>Toplam ' + minutes(t.callSeconds) + '</small></div>'
+                                                                + '<div><b>Uzakta</b><br>' + minutes(t.awaySeconds) + '<br><small>Günde ortalama ' + avg(t.averageAwaySeconds) + '</small></div>'
+                                                                + '<div><b>Çevrimiçi</b><br>' + minutes(t.onlineSeconds) + '<br><small>Planlanan ' + minutes(t.plannedWorkSeconds)
+                                                                + ' · ' + t.expectedWorkDays + ' iş günü · günde ort. aktif ' + avg(t.averageActiveSeconds) + '</small></div>'
+                                                                + '<div><b>İzin günleri</b><br>' + r.leaveDays.total + ' gün<br><small>yıllık ' + r.leaveDays.annual + ', mazeret '
+                                                                + r.leaveDays.excuse + ', hastalık ' + r.leaveDays.sick + '</small></div>'
+                                                                + '</div>';
+
+                                                            const k = r.tasks;
+                                                            html += '<p><b>Görevler:</b> ' + k.dueTotal + ' görevden ' + k.dueCompleted + "'i tamamlandı."
+                                                                + (k.dueRemaining.length ? ' Kalan: ' + k.dueRemaining.map(x => escapeHtml(x.title) + ' (' + x.dueDate + (x.isOverdue ? ', gecikti' : '')
+                                                                    + (x.status === 'AwaitingApproval' ? ', onay bekliyor' : '') + ')').join(', ') : '')
+                                                                + '<br><small>Dönemde tamamlanan ' + k.completedInPeriod + ' (zamanında ' + k.completedOnTime + ', geç ' + k.completedLate
+                                                                + ') · şu an açık ' + k.openNow + ', geciken ' + k.overdueNow + '</small></p>';
+
+                                                            html += '<p><b>Toplantıların (' + r.meetings.length + '):</b> '
+                                                                + (r.meetings.map(m => escapeHtml(m.title) + ' · ' + new Date(m.joinedAt).toLocaleString('tr-TR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+                                                                    + ' · ' + minutes(m.seconds)).join(' | ') || 'yok') + '</p>';
+
+                                                            html += '<table><tr><th>Gün</th><th>Tür</th><th>Planlanan</th><th>Çevrimiçi</th><th>Aktif</th><th>Uzakta</th>'
+                                                                + '<th>Toplantı</th><th>Görüşme</th><th>İlk</th><th>Son</th></tr>';
+                                                            for (const d of r.days) {
+                                                                const counted = ['WorkDay', 'HalfDayHoliday', 'HalfDayLeave'].includes(d.kind);
+                                                                html += '<tr><td>' + d.date + (d.isToday ? ' (bugün)' : '') + '</td><td>' + dayKindNames[d.kind]
+                                                                    + (d.holidayName ? ' · ' + escapeHtml(d.holidayName) : '') + (d.leaveType ? ' · ' + leaveTypeNames[d.leaveType] : '') + '</td>'
+                                                                    + (counted
+                                                                        ? '<td>' + minutes(d.plannedWorkSeconds) + '</td><td>' + minutes(d.onlineSeconds) + '</td><td>' + minutes(d.activeSeconds)
+                                                                          + '</td><td>' + minutes(d.awaySeconds) + '</td><td>' + minutes(d.meetingSeconds) + '</td><td>' + minutes(d.callSeconds)
+                                                                          + '</td><td>' + (d.firstOnlineAt ? clock(d.firstOnlineAt) : '-') + '</td><td>' + (d.lastOnlineAt ? clock(d.lastOnlineAt) : '-') + '</td>'
+                                                                        : '<td colspan="8"></td>')
+                                                                    + '</tr>';
+                                                            }
+                                                            html += '</table>';
+
+                                                            document.getElementById('report').innerHTML = html;
+                                                            log('Raporum alındı: ' + r.days.length + ' gün, ' + r.meetingCount + ' toplantı, ' + r.callCount + ' görüşme.');
+                                                        };
+
+                                                // PDF: aynı dönemle /api/reports/me/pdf, dosya adı sunucudan (Content-Disposition)
+                                                document.getElementById('downloadPdf').onclick = async () => {
                                                     const from = document.getElementById('reportFrom').value;
                                                     const to = document.getElementById('reportTo').value;
                                                     const query = (from ? 'from=' + from : '') + (to ? '&to=' + to : '');
-                                                    const r = await api('GET', '/api/reports/me?' + query);
-                                                    if (!r) {
+                                                    const response = await fetch('/api/reports/me/pdf?' + query, { headers: { 'Authorization': 'Bearer ' + token() } });
+                                                    if (!response.ok) {
+                                                        log('HATA ' + response.status + ' /api/reports/me/pdf: ' + await response.text());
                                                         return;
                                                     }
-
-                                                    const t = r.totals;
-                                                    const avg = s => s === null || s === undefined ? '-' : minutes(s);
-                                                    let html = '<p><b>' + r.from + ' – ' + r.to + '</b>' + (r.includesToday ? ' (bugün dahil, sürüyor)' : '')
-                                                        + ' · mesai ' + r.workStartTime.substring(0, 5) + '-' + r.workEndTime.substring(0, 5)
-                                                        + (r.lunchStartTime ? ', öğle arası ' + r.lunchStartTime.substring(0, 5) + '-' + r.lunchEndTime.substring(0, 5) : '') + '</p>';
-
-                                                    html += '<div class="cards">'
-                                                        + '<div><b>Aktif süre</b><br>' + minutes(t.activeSeconds) + '<br><small>'
-                                                        + (r.previous.hasData ? 'Önceki dönem (' + r.previous.from + ' – ' + r.previous.to + ') ' + minutes(r.previous.activeSeconds) : 'Önceki dönem: kayıt yok') + '</small></div>'
-                                                        + '<div><b>Toplantı</b><br>' + r.meetingCount + ' toplantı<br><small>Toplam ' + minutes(t.meetingSeconds) + '</small></div>'
-                                                        + '<div><b>Görüşme</b><br>' + r.callCount + ' görüşme<br><small>Toplam ' + minutes(t.callSeconds) + '</small></div>'
-                                                        + '<div><b>Uzakta</b><br>' + minutes(t.awaySeconds) + '<br><small>Günde ortalama ' + avg(t.averageAwaySeconds) + '</small></div>'
-                                                        + '<div><b>Çevrimiçi</b><br>' + minutes(t.onlineSeconds) + '<br><small>Planlanan ' + minutes(t.plannedWorkSeconds)
-                                                        + ' · ' + t.expectedWorkDays + ' iş günü · günde ort. aktif ' + avg(t.averageActiveSeconds) + '</small></div>'
-                                                        + '<div><b>İzin günleri</b><br>' + r.leaveDays.total + ' gün<br><small>yıllık ' + r.leaveDays.annual + ', mazeret '
-                                                        + r.leaveDays.excuse + ', hastalık ' + r.leaveDays.sick + '</small></div>'
-                                                        + '</div>';
-
-                                                    const k = r.tasks;
-                                                    html += '<p><b>Görevler:</b> ' + k.dueTotal + ' görevden ' + k.dueCompleted + "'i tamamlandı."
-                                                        + (k.dueRemaining.length ? ' Kalan: ' + k.dueRemaining.map(x => escapeHtml(x.title) + ' (' + x.dueDate + (x.isOverdue ? ', gecikti' : '')
-                                                            + (x.status === 'AwaitingApproval' ? ', onay bekliyor' : '') + ')').join(', ') : '')
-                                                        + '<br><small>Dönemde tamamlanan ' + k.completedInPeriod + ' (zamanında ' + k.completedOnTime + ', geç ' + k.completedLate
-                                                        + ') · şu an açık ' + k.openNow + ', geciken ' + k.overdueNow + '</small></p>';
-
-                                                    html += '<p><b>Toplantıların (' + r.meetings.length + '):</b> '
-                                                        + (r.meetings.map(m => escapeHtml(m.title) + ' · ' + new Date(m.joinedAt).toLocaleString('tr-TR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })
-                                                            + ' · ' + minutes(m.seconds)).join(' | ') || 'yok') + '</p>';
-
-                                                    html += '<table><tr><th>Gün</th><th>Tür</th><th>Planlanan</th><th>Çevrimiçi</th><th>Aktif</th><th>Uzakta</th>'
-                                                        + '<th>Toplantı</th><th>Görüşme</th><th>İlk</th><th>Son</th></tr>';
-                                                    for (const d of r.days) {
-                                                        const counted = ['WorkDay', 'HalfDayHoliday', 'HalfDayLeave'].includes(d.kind);
-                                                        html += '<tr><td>' + d.date + (d.isToday ? ' (bugün)' : '') + '</td><td>' + dayKindNames[d.kind]
-                                                            + (d.holidayName ? ' · ' + escapeHtml(d.holidayName) : '') + (d.leaveType ? ' · ' + leaveTypeNames[d.leaveType] : '') + '</td>'
-                                                            + (counted
-                                                                ? '<td>' + minutes(d.plannedWorkSeconds) + '</td><td>' + minutes(d.onlineSeconds) + '</td><td>' + minutes(d.activeSeconds)
-                                                                  + '</td><td>' + minutes(d.awaySeconds) + '</td><td>' + minutes(d.meetingSeconds) + '</td><td>' + minutes(d.callSeconds)
-                                                                  + '</td><td>' + (d.firstOnlineAt ? clock(d.firstOnlineAt) : '-') + '</td><td>' + (d.lastOnlineAt ? clock(d.lastOnlineAt) : '-') + '</td>'
-                                                                : '<td colspan="8"></td>')
-                                                            + '</tr>';
-                                                    }
-                                                    html += '</table>';
-
-                                                    document.getElementById('report').innerHTML = html;
-                                                    log('Raporum alındı: ' + r.days.length + ' gün, ' + r.meetingCount + ' toplantı, ' + r.callCount + ' görüşme.');
+                                                    const disposition = response.headers.get('Content-Disposition') || '';
+                                                    const match = /filename="?([^";]+)"?/.exec(disposition);
+                                                    const link = document.createElement('a');
+                                                    link.href = URL.createObjectURL(await response.blob());
+                                                    link.download = match ? match[1] : 'Raporum.pdf';
+                                                    link.click();
+                                                    log('PDF indirildi: ' + link.download);
                                                 };
 
-                                        // PDF: aynı dönemle /api/reports/me/pdf, dosya adı sunucudan (Content-Disposition)
-                                        document.getElementById('downloadPdf').onclick = async () => {
+                                        // ---------- 6) ŞİRKET RAPORU ----------
+                                        const presenceNames = { Available: 'Müsait', Busy: 'Meşgul', InMeeting: 'Toplantıda', Away: 'Uzakta', OnLeave: 'İzinli', InField: 'Sahada', Offline: 'Çevrimdışı', InCall: 'Görüşmede' };
+                                        const dayNames = { Monday: 'Pzt', Tuesday: 'Sal', Wednesday: 'Çar', Thursday: 'Per', Friday: 'Cum', Saturday: 'Cmt', Sunday: 'Paz' };
+
+                                        document.getElementById('loadCompany').onclick = async () => {
                                             const from = document.getElementById('reportFrom').value;
                                             const to = document.getElementById('reportTo').value;
-                                            const query = (from ? 'from=' + from : '') + (to ? '&to=' + to : '');
-                                            const response = await fetch('/api/reports/me/pdf?' + query, { headers: { 'Authorization': 'Bearer ' + token() } });
+                                            const departmentId = document.getElementById('companyDepartment').value;
+                                            const query = (from ? 'from=' + from : '') + (to ? '&to=' + to : '') + (departmentId ? '&departmentId=' + departmentId : '');
+                                            const r = await api('GET', '/api/reports/company?' + query);
+                                            if (!r) {
+                                                return;
+                                            }
+
+                                            // Süzgeç seçenekleri (müdürde seçilebilir, yöneticide kilitli)
+                                            const select = document.getElementById('companyDepartment');
+                                            const current = select.value;
+                                            select.innerHTML = r.canChooseDepartment ? '<option value="">Tümü</option>' : '';
+                                            for (const d of r.departmentOptions) {
+                                                select.innerHTML += '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>';
+                                            }
+                                            select.value = r.departmentId || current;
+                                            select.disabled = !r.canChooseDepartment;
+
+                                            const c = r.cards;
+                                            const avg = s => s === null || s === undefined ? '-' : minutes(s);
+                                            let html = '<p><b>' + r.from + ' – ' + r.to + '</b> · ' + r.departmentCount + ' departman, ' + r.peopleCount + ' kişi</p>';
+                                            html += '<div class="cards">'
+                                                + '<div><b>Ortalama aktif süre</b><br>' + avg(c.averageActiveSeconds) + '<br><small>Kişi başı, günde</small></div>'
+                                                + '<div><b>Toplantı</b><br>' + c.meetingCount + ' toplantı<br><small>Toplam ' + minutes(c.meetingSeconds) + '</small></div>'
+                                                + '<div><b>Bugün izinli</b><br>' + c.onLeaveToday.length + ' kişi<br><small>' + (c.onLeaveToday.map(escapeHtml).join(', ') || '-') + '</small></div>'
+                                                + '<div><b>İzin günleri</b><br>' + c.leaveDays + ' gün</div>'
+                                                + '<div><b>Bekleyen izinler</b><br>' + r.pendingLeaves.total + ' talep<br><small>İK ' + r.pendingLeaves.atHumanResources + ', yöneticiler ' + r.pendingLeaves.atManagers + '</small></div>'
+                                                + '</div>';
+
+                                            html += '<table><tr><th>Departman</th><th>Yönetici</th><th>Kişi</th><th>Günlük süre</th><th>Aktif (saf)</th><th>Toplantı</th><th>Görüşme</th><th>Uzakta</th><th>Toplantı sayısı</th><th>İzin</th></tr>';
+                                            for (const d of r.departments) {
+                                                html += '<tr><td>' + escapeHtml(d.name) + '</td><td>' + escapeHtml(d.managerName || '-') + '</td><td>' + d.peopleCount + '</td><td>' + avg(d.averageOnlineSeconds)
+                                                    + '</td><td>' + avg(d.averagePureActiveSeconds) + '</td><td>' + avg(d.averageMeetingSeconds) + '</td><td>' + avg(d.averageCallSeconds)
+                                                    + '</td><td>' + avg(d.averageAwaySeconds) + '</td><td>' + d.meetingCount + '</td><td>' + d.leaveDays + ' gün</td></tr>';
+                                            }
+                                            html += '</table>';
+
+                                            html += '<p><b>Şu an ofiste (' + r.officeNow.peopleCount + ' kişi):</b> '
+                                                + r.officeNow.counts.map(x => presenceNames[x.status] + ' ' + x.count).join(' · ') + '</p>';
+
+                                            const o = r.occupancy;
+                                            const cell = x => x ? dayNames[x.dayOfWeek] + ' ' + String(x.hour).padStart(2, '0') + ':00 (%' + Math.round(x.ratio * 100)
+                                                + ', ' + x.averageOnlinePeople + ' / ' + x.averageExpectedPeople + ' kişi)' : '-';
+                                            html += '<p><b>Ofis doluluğu</b> (' + o.from + ' – ' + o.to + ', ' + o.cells.length + ' hücre): en dolu ' + cell(o.busiest) + ', en boş ' + cell(o.emptiest) + '</p>';
+
+                                            if (r.capacity) {
+                                                html += '<p><b>Toplantı kapasitesi:</b> sınır ' + r.capacity.capacity + ' kişi · en kalabalık ' + r.capacity.largestMeetingAttended
+                                                    + ' kişi (' + escapeHtml(r.capacity.largestMeetingTitle || '-') + ') · sınıra dayanan ' + r.capacity.meetingsAtCapacity + '</p>';
+                                            }
+
+                                            document.getElementById('company').innerHTML = html;
+                                            log('Şirket raporu alındı: ' + r.peopleCount + ' kişi.');
+                                        };
+
+                                        // ---------- 7) KİŞİ RAPORU ----------
+                                        function periodQuery() {
+                                            const from = document.getElementById('reportFrom').value;
+                                            const to = document.getElementById('reportTo').value;
+                                            return (from ? 'from=' + from : '') + (to ? '&to=' + to : '');
+                                        }
+
+                                        document.getElementById('searchPeople').onclick = async () => {
+                                            const search = document.getElementById('personSearch').value.trim();
+                                            const people = await api('GET', '/api/reports/people' + (search ? '?search=' + encodeURIComponent(search) : ''));
+                                            if (!people) {
+                                                return;
+                                            }
+                                            const select = document.getElementById('personSelect');
+                                            select.innerHTML = '';
+                                            for (const p of people) {
+                                                select.innerHTML += '<option value="' + p.userId + '">' + escapeHtml(p.fullName) + ' · ' + escapeHtml(p.title)
+                                                    + (p.departmentName ? ' · ' + escapeHtml(p.departmentName) : '') + (p.isClosed ? ' (Ayrıldı)' : '') + '</option>';
+                                            }
+                                            log('Kişi arama: ' + people.length + ' kişi.');
+                                        };
+
+                                        document.getElementById('loadPerson').onclick = async () => {
+                                            const id = document.getElementById('personSelect').value;
+                                            if (!id) {
+                                                log('Önce kişi ara ve seç.');
+                                                return;
+                                            }
+                                            const r = await api('GET', '/api/reports/people/' + id + '?' + periodQuery());
+                                            if (!r) {
+                                                return;
+                                            }
+                                            const t = r.totals;
+                                            const l = r.leaveDays;
+                                            const leaveText = l.annual === null
+                                                ? l.total + ' gün (türler gizli)'
+                                                : l.total + ' gün (yıllık ' + l.annual + ', mazeret ' + l.excuse + ', hastalık ' + l.sick + ')';
+                                            let html = '<p><b>' + r.from + ' – ' + r.to + '</b></p>';
+                                            html += '<div class="cards">'
+                                                + '<div><b>Aktif süre</b><br>' + minutes(t.activeSeconds) + '</div>'
+                                                + '<div><b>Toplantı</b><br>' + r.meetingCount + ' toplantı</div>'
+                                                + '<div><b>Görüşme</b><br>' + r.callCount + ' görüşme</div>'
+                                                + '<div><b>Uzakta</b><br>' + minutes(t.awaySeconds) + '</div>'
+                                                + '<div><b>İzin</b><br>' + leaveText + '</div>'
+                                                + '</div>';
+                                            const leaveDays = r.days.filter(d => d.kind === 'OnLeave' || d.kind === 'HalfDayLeave');
+                                            html += '<p><b>İzinli günler:</b> ' + (leaveDays.map(d => d.date + ' ' + dayKindNames[d.kind]
+                                                + (d.leaveType ? ' · ' + leaveTypeNames[d.leaveType] : '')).join(', ') || '-') + '</p>';
+                                            document.getElementById('person').innerHTML = html;
+                                            log('Kişi raporu alındı: ' + r.days.length + ' gün.');
+                                        };
+
+                                        document.getElementById('downloadPersonPdf').onclick = async () => {
+                                            const id = document.getElementById('personSelect').value;
+                                            if (!id) {
+                                                log('Önce kişi ara ve seç.');
+                                                return;
+                                            }
+                                            const url = '/api/reports/people/' + id + '/pdf?' + periodQuery();
+                                            const response = await fetch(url, { headers: { 'Authorization': 'Bearer ' + token() } });
                                             if (!response.ok) {
-                                                log('HATA ' + response.status + ' /api/reports/me/pdf: ' + await response.text());
+                                                log('HATA ' + response.status + ' ' + url + ': ' + await response.text());
                                                 return;
                                             }
                                             const disposition = response.headers.get('Content-Disposition') || '';
                                             const match = /filename="?([^";]+)"?/.exec(disposition);
                                             const link = document.createElement('a');
                                             link.href = URL.createObjectURL(await response.blob());
-                                            link.download = match ? match[1] : 'Raporum.pdf';
+                                            link.download = match ? match[1] : 'Rapor.pdf';
                                             link.click();
                                             log('PDF indirildi: ' + link.download);
                                         };
-
-                                // ---------- 6) ŞİRKET RAPORU ----------
-                                const presenceNames = { Available: 'Müsait', Busy: 'Meşgul', InMeeting: 'Toplantıda', Away: 'Uzakta', OnLeave: 'İzinli', InField: 'Sahada', Offline: 'Çevrimdışı', InCall: 'Görüşmede' };
-                                const dayNames = { Monday: 'Pzt', Tuesday: 'Sal', Wednesday: 'Çar', Thursday: 'Per', Friday: 'Cum', Saturday: 'Cmt', Sunday: 'Paz' };
-
-                                document.getElementById('loadCompany').onclick = async () => {
-                                    const from = document.getElementById('reportFrom').value;
-                                    const to = document.getElementById('reportTo').value;
-                                    const departmentId = document.getElementById('companyDepartment').value;
-                                    const query = (from ? 'from=' + from : '') + (to ? '&to=' + to : '') + (departmentId ? '&departmentId=' + departmentId : '');
-                                    const r = await api('GET', '/api/reports/company?' + query);
-                                    if (!r) {
-                                        return;
-                                    }
-
-                                    // Süzgeç seçenekleri (müdürde seçilebilir, yöneticide kilitli)
-                                    const select = document.getElementById('companyDepartment');
-                                    const current = select.value;
-                                    select.innerHTML = r.canChooseDepartment ? '<option value="">Tümü</option>' : '';
-                                    for (const d of r.departmentOptions) {
-                                        select.innerHTML += '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>';
-                                    }
-                                    select.value = r.departmentId || current;
-                                    select.disabled = !r.canChooseDepartment;
-
-                                    const c = r.cards;
-                                    const avg = s => s === null || s === undefined ? '-' : minutes(s);
-                                    let html = '<p><b>' + r.from + ' – ' + r.to + '</b> · ' + r.departmentCount + ' departman, ' + r.peopleCount + ' kişi</p>';
-                                    html += '<div class="cards">'
-                                        + '<div><b>Ortalama aktif süre</b><br>' + avg(c.averageActiveSeconds) + '<br><small>Kişi başı, günde</small></div>'
-                                        + '<div><b>Toplantı</b><br>' + c.meetingCount + ' toplantı<br><small>Toplam ' + minutes(c.meetingSeconds) + '</small></div>'
-                                        + '<div><b>Bugün izinli</b><br>' + c.onLeaveToday.length + ' kişi<br><small>' + (c.onLeaveToday.map(escapeHtml).join(', ') || '-') + '</small></div>'
-                                        + '<div><b>İzin günleri</b><br>' + c.leaveDays + ' gün</div>'
-                                        + '<div><b>Bekleyen izinler</b><br>' + r.pendingLeaves.total + ' talep<br><small>İK ' + r.pendingLeaves.atHumanResources + ', yöneticiler ' + r.pendingLeaves.atManagers + '</small></div>'
-                                        + '</div>';
-
-                                    html += '<table><tr><th>Departman</th><th>Yönetici</th><th>Kişi</th><th>Günlük süre</th><th>Aktif (saf)</th><th>Toplantı</th><th>Görüşme</th><th>Uzakta</th><th>Toplantı sayısı</th><th>İzin</th></tr>';
-                                    for (const d of r.departments) {
-                                        html += '<tr><td>' + escapeHtml(d.name) + '</td><td>' + escapeHtml(d.managerName || '-') + '</td><td>' + d.peopleCount + '</td><td>' + avg(d.averageOnlineSeconds)
-                                            + '</td><td>' + avg(d.averagePureActiveSeconds) + '</td><td>' + avg(d.averageMeetingSeconds) + '</td><td>' + avg(d.averageCallSeconds)
-                                            + '</td><td>' + avg(d.averageAwaySeconds) + '</td><td>' + d.meetingCount + '</td><td>' + d.leaveDays + ' gün</td></tr>';
-                                    }
-                                    html += '</table>';
-
-                                    html += '<p><b>Şu an ofiste (' + r.officeNow.peopleCount + ' kişi):</b> '
-                                        + r.officeNow.counts.map(x => presenceNames[x.status] + ' ' + x.count).join(' · ') + '</p>';
-
-                                    const o = r.occupancy;
-                                    const cell = x => x ? dayNames[x.dayOfWeek] + ' ' + String(x.hour).padStart(2, '0') + ':00 (%' + Math.round(x.ratio * 100)
-                                        + ', ' + x.averageOnlinePeople + ' / ' + x.averageExpectedPeople + ' kişi)' : '-';
-                                    html += '<p><b>Ofis doluluğu</b> (' + o.from + ' – ' + o.to + ', ' + o.cells.length + ' hücre): en dolu ' + cell(o.busiest) + ', en boş ' + cell(o.emptiest) + '</p>';
-
-                                    if (r.capacity) {
-                                        html += '<p><b>Toplantı kapasitesi:</b> sınır ' + r.capacity.capacity + ' kişi · en kalabalık ' + r.capacity.largestMeetingAttended
-                                            + ' kişi (' + escapeHtml(r.capacity.largestMeetingTitle || '-') + ') · sınıra dayanan ' + r.capacity.meetingsAtCapacity + '</p>';
-                                    }
-
-                                    document.getElementById('company').innerHTML = html;
-                                    log('Şirket raporu alındı: ' + r.peopleCount + ' kişi.');
-                                };
     </script>
 </body>
 </html>

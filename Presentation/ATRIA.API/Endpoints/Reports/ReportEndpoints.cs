@@ -76,6 +76,44 @@ public static class ReportEndpoints
 
 
 
+        // GET /api/reports/people?search=ahmet
+        // NE YAPAR: Şirket raporundaki "Kişisel raporlar, kişi ara". Sadece raporu açılabilecek kişiler (en fazla 50, ada göre):
+        //           id, ad, ünvan, departman, kapatılmış mı. search boşsa ilk 50 kişi.
+        // KİM: Müdür herkes (kapatılmış hesaplar dahil); departman yöneticisi yönettiği departmandaki açık hesaplar;
+        //      İK ve çalışan 403.
+        reports.MapGet("/people", async (string? search, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new SearchReportPeopleQuery(search), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+
+        // GET /api/reports/people/{id}?from=2026-12-01&to=2026-12-31
+        // NE YAPAR: Yöneticinin kişi raporu. Raporum ile aynı hesap ve aynı cevap; Bugünün akışı yok.
+        //           KVKK: izin türleri gizli (günlerde leaveType null, izin kartında sadece total).
+        // KİM: Müdür herkes (kapatılmış hesaplar dahil); departman yöneticisi bugün yönettiği departmandaki açık hesaplar
+        //      (değilse 403); İK ve çalışan 403. Kendi id'siyle herkes açabilir (izin türleri görünür). Taslak 404.
+        // DÖNEM: Raporum ile aynı kurallar.
+        reports.MapGet("/people/{id:guid}", async (Guid id, DateOnly? from, DateOnly? to, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetPersonReportQuery(id, from, to), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+
+        // GET /api/reports/people/{id}/pdf?from=2026-12-01&to=2026-12-31
+        // NE YAPAR: Kişi raporunun PDF'i ("Çalışma Raporu"; altta "Hazırlayan: ad (rol), tarih saat").
+        //           Sayfa düzeni Raporum PDF'iyle aynı. Dosya adı: Rapor_Ad_Soyad_baslangic_bitis.pdf
+        // KİM: Kişi raporuyla aynı kural; izin türleri aynı şekilde gizli.
+        reports.MapGet("/people/{id:guid}/pdf", async (Guid id, DateOnly? from, DateOnly? to, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetPersonReportPdfQuery(id, from, to), cancellationToken);
+            return response.ToFileResult();
+        });
+
+
 
 
 

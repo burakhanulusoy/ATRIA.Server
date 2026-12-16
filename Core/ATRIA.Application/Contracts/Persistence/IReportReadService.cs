@@ -49,8 +49,15 @@ public interface IReportReadService
     Task<DateOnly?> GetFirstReportDateAsync(Guid companyId, CancellationToken cancellationToken = default);
 
 
-    // Raporun başlığındaki kişi bilgisi (ad, soyad, unvan, departman). Kişi bu şirkette değilse null.
+    // Raporun başlığındaki kişi bilgisi (ad, soyad, unvan, departman) ve yetki kontrolü için hesap durumu.
+    // Kişi bu şirkette değilse null.
     Task<ReportPersonRow?> GetReportPersonAsync(Guid companyId, Guid userId, CancellationToken cancellationToken = default);
+
+    // Yöneticinin kişi raporu için kişi arama ("Kişisel raporlar, kişi ara"). Taslaklar hiç gelmez.
+    // departmentIds boşsa (null) şirketteki herkes; includeClosed: kapatılmış hesaplar da (sadece müdür).
+    Task<IReadOnlyList<ReportPersonOptionRow>> SearchReportPeopleAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? departmentIds, bool includeClosed, string? search, int limit,
+        CancellationToken cancellationToken = default);
 
     // Kişilerin işe başlama tarihleri (girilmemişse sözlükte yok). Bundan önceki günler "kayıt yok".
     Task<IReadOnlyDictionary<Guid, DateOnly>> GetEmploymentStartDatesAsync(
@@ -125,4 +132,18 @@ public record UserLeaveDay(Guid UserId, HalfDayPart? HalfDay, LeaveType Type);  
 
 public record HolidayDay(string Name, bool IsHalfDay);
 
-public record ReportPersonRow(string FirstName, string LastName, string Title, string? DepartmentName);
+public record ReportPersonRow(
+    string FirstName,
+    string LastName,
+    string Title,
+    Guid? DepartmentId,
+    string? DepartmentName,
+    AccountStatus Status);
+
+public record ReportPersonOptionRow(
+    Guid UserId,
+    string FirstName,
+    string LastName,
+    string Title,
+    string? DepartmentName,
+    AccountStatus Status);

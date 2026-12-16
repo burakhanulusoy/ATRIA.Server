@@ -105,7 +105,7 @@ public class ActivityPeriodLoader(IReportReadService reportReadService)
 
         foreach (ReportLeaveDaysResult days in result.Values)
         {
-            days.Total = days.Annual + days.Excuse + days.Sick;
+            days.Total = (days.Annual ?? 0m) + (days.Excuse ?? 0m) + (days.Sick ?? 0m);
         }
 
         return result;

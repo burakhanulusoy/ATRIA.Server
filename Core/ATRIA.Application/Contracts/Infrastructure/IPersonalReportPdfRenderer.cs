@@ -9,6 +9,8 @@ public interface IPersonalReportPdfRenderer
 }
 
 // GeneratedAt: Türkiye saatiyle oluşturulma zamanı. CompanyLogo: PNG/JPG; yoksa null.
+// ReportTitle: Raporum'da "Kişisel Çalışma Raporu", yöneticinin kişi raporunda "Çalışma Raporu".
+// PreparedBy: yöneticinin kişi raporunda "Ad Soyad (Rol)"; altta "Hazırlayan" satırı. Raporum'da null.
 public record PersonalReportDocument(
     string CompanyName,
     byte[]? CompanyLogo,
@@ -16,4 +18,8 @@ public record PersonalReportDocument(
     string PersonName,
     string PersonTitle,
     string? DepartmentName,
-    PersonalReportResult Report);
+    PersonalReportResult Report,
+    string ReportTitle = "Kişisel Çalışma Raporu",
+    string? PreparedBy = null);
+
+

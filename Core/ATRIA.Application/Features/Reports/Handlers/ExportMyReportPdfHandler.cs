@@ -3,7 +3,6 @@ using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.CompanySettings.Services;
-using ATRIA.Application.Features.People.Helpers;
 using ATRIA.Application.Features.Reports.Helpers;
 using ATRIA.Application.Features.Reports.Queries;
 using ATRIA.Application.Features.Reports.Results;
@@ -57,18 +56,10 @@ public class ExportMyReportPdfHandler(
             report));
 
         // Dosya adında Türkçe karakter yok (her sistemde sorunsuz): "Raporum_Ahmet_Yilmaz_2026-12-01_2026-12-31.pdf"
-        string fileName = $"Raporum_{FileNamePart(person.FirstName, person.LastName)}_{from:yyyy-MM-dd}_{to:yyyy-MM-dd}.pdf";
+        string fileName = $"Raporum_{ReportFileName.PersonPart(person.FirstName, person.LastName)}_{from:yyyy-MM-dd}_{to:yyyy-MM-dd}.pdf";
 
         return BaseResult<ExportFileResult>.Success(new ExportFileResult(content, fileName, FileContentTypes.Pdf));
     }
 
-    // "Ahmet Yılmaz" -> "Ahmet_Yilmaz" (kullanıcı adı kuralıyla sadeleştirip her parçanın baş harfi büyük)
-    private static string FileNamePart(string firstName, string lastName)
-    {
-        IEnumerable<string> parts = LoginNameGenerator.CreateBase(firstName, lastName)
-            .Split('.', StringSplitOptions.RemoveEmptyEntries)
-            .Select(part => char.ToUpperInvariant(part[0]) + part[1..]);
 
-        return string.Join('_', parts);
-    }
 }

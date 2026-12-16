@@ -66,11 +66,12 @@ public class ReportMeetingResult
     public int Seconds { get; set; }          // Kişinin toplantıda kaldığı süre (ilk katılıştan son ayrılışa)
 }
 
+// Türlere göre dağılım yöneticinin kişi raporunda gizli (KVKK): Annual, Excuse, Sick null; sadece Total dolu.
 public class ReportLeaveDaysResult
 {
-    public decimal Annual { get; set; }
-    public decimal Excuse { get; set; }
-    public decimal Sick { get; set; }
+    public decimal? Annual { get; set; } = 0m;
+    public decimal? Excuse { get; set; } = 0m;
+    public decimal? Sick { get; set; } = 0m;
     public decimal Total { get; set; }
 }
 

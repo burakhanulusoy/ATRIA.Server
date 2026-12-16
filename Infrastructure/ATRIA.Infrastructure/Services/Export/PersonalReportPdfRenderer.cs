@@ -81,7 +81,7 @@ public class PersonalReportPdfRenderer : IPersonalReportPdfRenderer
         })
             .WithMetadata(new DocumentMetadata
             {
-                Title = $"Kişisel Çalışma Raporu · {document.PersonName}",
+                Title = $"{document.ReportTitle} · {document.PersonName}",
                 Author = document.CompanyName
             })
             .GeneratePdf();
@@ -105,7 +105,7 @@ public class PersonalReportPdfRenderer : IPersonalReportPdfRenderer
                 row.RelativeItem().AlignRight().AlignMiddle().Column(text =>
                 {
                     text.Item().AlignRight().Text(document.CompanyName).SemiBold().FontSize(11);
-                    text.Item().AlignRight().Text("Kişisel Çalışma Raporu").FontSize(9).FontColor(Muted);
+                    text.Item().AlignRight().Text(document.ReportTitle).FontSize(9).FontColor(Muted);
                 });
             });
 
@@ -124,7 +124,9 @@ public class PersonalReportPdfRenderer : IPersonalReportPdfRenderer
                 {
                     text.DefaultTextStyle(style => style.FontSize(7.5f).FontColor(Muted));
                     text.Span("Bu belge kişiye özeldir. ").SemiBold();
-                    text.Span($"Oluşturulma: {document.GeneratedAt:dd.MM.yyyy HH:mm} · Atria");
+                    text.Span(document.PreparedBy is null
+      ? $"Oluşturulma: {document.GeneratedAt:dd.MM.yyyy HH:mm} · Atria"
+      : $"Hazırlayan: {document.PreparedBy}, {document.GeneratedAt:dd.MM.yyyy HH:mm} · Atria");
                 });
 
                 row.AutoItem().AlignRight().Text(text =>
@@ -195,9 +197,12 @@ public class PersonalReportPdfRenderer : IPersonalReportPdfRenderer
             ? $"Günde ortalama {Duration(averageAway)}"
             : "Günde ortalama -";
         ReportLeaveDaysResult leave = report.LeaveDays;
+        // Yöneticinin kişi raporunda türler gizli (null): sadece toplam
         string leaveText = leave.Total == 0
             ? "İzin yok"
-            : $"Yıllık {Days(leave.Annual)} · Mazeret {Days(leave.Excuse)} · Hastalık {Days(leave.Sick)}";
+            : leave.Annual is decimal annual && leave.Excuse is decimal excuse && leave.Sick is decimal sick
+                ? $"Yıllık {Days(annual)} · Mazeret {Days(excuse)} · Hastalık {Days(sick)}"
+                : "Onaylı izin günleri";
 
         container.Row(row =>
         {

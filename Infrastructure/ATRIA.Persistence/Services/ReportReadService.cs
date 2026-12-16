@@ -238,8 +238,54 @@ public class ReportReadService(AppDbContext context) : IReportReadService
         return await context.Users
             .IgnoreQueryFilters([QueryFilterNames.Company])
             .Where(u => u.Id == userId && u.CompanyId == companyId)
-            .Select(u => new ReportPersonRow(u.FirstName, u.LastName, u.Title, u.Department != null ? u.Department.Name : null))
+            .Select(u => new ReportPersonRow(
+                u.FirstName,
+                u.LastName,
+                u.Title,
+                u.DepartmentId,
+                u.Department != null ? u.Department.Name : null,
+                u.Status))
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ReportPersonOptionRow>> SearchReportPeopleAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? departmentIds, bool includeClosed, string? search, int limit,
+        CancellationToken cancellationToken = default)
+    {
+        var users = context.Users
+            .Where(u => u.CompanyId == companyId
+                        && (u.Status == AccountStatus.Active
+                            || u.Status == AccountStatus.PendingFirstLogin
+                            || (includeClosed && u.Status == AccountStatus.Closed)));
+
+        if (departmentIds is not null)
+        {
+            users = users.Where(u => u.DepartmentId != null && departmentIds.Contains(u.DepartmentId.Value));
+        }
+
+        // ILIKE: büyük/küçük harf duyarsız; "%" ve "_" joker gibi çalışmasın diye kaçış (Kişiler aramasıyla aynı)
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            string escaped = search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+            string pattern = $"%{escaped}%";
+
+            users = users.Where(u =>
+                EF.Functions.ILike(u.FirstName + " " + u.LastName, pattern, "\\") ||
+                EF.Functions.ILike(u.Title, pattern, "\\"));
+        }
+
+        return await users
+            .OrderBy(u => u.FirstName)
+            .ThenBy(u => u.LastName)
+            .Take(limit)
+            .Select(u => new ReportPersonOptionRow(
+                u.Id,
+                u.FirstName,
+                u.LastName,
+                u.Title,
+                u.Department != null ? u.Department.Name : null,
+                u.Status))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyDictionary<Guid, DateOnly>> GetEmploymentStartDatesAsync(
