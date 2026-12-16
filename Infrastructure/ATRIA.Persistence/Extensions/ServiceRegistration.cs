@@ -3,6 +3,7 @@ using ATRIA.Domain.Entities;
 using ATRIA.Persistence.Context;
 using ATRIA.Persistence.Interceptors;
 using ATRIA.Persistence.Repositories;
+using ATRIA.Persistence.Seeds;
 using ATRIA.Persistence.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -85,7 +86,7 @@ public static class ServiceRegistration
         services.AddScoped<IActivitySummaryStore, ActivitySummaryStore>();  // Gece özeti: günü yaz, işaretle, süresi dolanları sil
 
 
-
+        services.AddScoped<IDemoDataService, DemoDataService>();            // SADECE GELİŞTİRME: örnek veri (/api/dev/demo-activity)
 
 
         return services;

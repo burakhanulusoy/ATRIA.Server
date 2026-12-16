@@ -1,5 +1,4 @@
 ﻿using ATRIA.Application.Base;
-using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Domain.Constants;
@@ -66,14 +65,7 @@ public class PersonReportAccess(ICurrentUserService currentUser, IReportReadServ
         return new PersonReportScope(managed, IncludeClosed: false);
     }
 
-    // PDF'teki "Hazırlayan" satırı için rolün ekrandaki adı (en geniş yetkili rol)
-    public string GetCurrentRoleName()
-    {
-        string role = new[] { RoleNames.Manager, RoleNames.HumanResources, RoleNames.DepartmentManager }
-            .FirstOrDefault(currentUser.IsInRole) ?? RoleNames.Employee;
 
-        return DisplayNames.ForRole(role);
-    }
 }
 
 // DepartmentIds boşsa (null) şirketteki herkes
