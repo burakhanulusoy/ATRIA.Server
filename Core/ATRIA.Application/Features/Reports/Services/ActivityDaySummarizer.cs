@@ -58,7 +58,7 @@ public class ActivityDaySummarizer(
             }
 
             ActivityTimeline timeline = ActivityTimelineBuilder.Build(
-                userDay.StartUtc, userDay.EndUtc, userEvents, meetingsByUser[userId], callsByUser[userId]);
+                userDay.StartUtc, userDay.EndUtc, userEvents, meetingsByUser[userId], callsByUser[userId], userDay.LunchUtc);
 
             // Mesai içinde hiç çevrimiçi olmadıysa satır yok (raporda 0)
             if (timeline.OnlineSeconds <= 0)

@@ -58,6 +58,13 @@ public class Company : BaseEntity
     /// <summary>Çalışma günleri. Varsayılan hafta içi.</summary>
     public WorkDays WorkDays { get; set; } = WorkDays.Weekdays;
 
+
+    // Öğle arası (16 Aralık 2026 kararı). Raporlarda planlanan mesaiden ve bütün sürelerden düşülür
+    // (İş Kanunu 68: ara dinlenmesi çalışma süresinden sayılmaz). İkisi de boşsa öğle arası yok.
+    // Mesai saatlerinin içinde olmalı (UpdateCompanySettingsValidator). Varsayılan 12:00-13:00.
+    public TimeOnly? LunchStartTime { get; set; } = new(12, 0);
+    public TimeOnly? LunchEndTime { get; set; } = new(13, 0);
+
     // ---------- İZİN AYARLARI (müdür ve İK değiştirebilir) ----------
 
     /// <summary>Yeni eklenen kişilere verilen yıllık izin hakkı (iş günü). Kişiye özel hakkı İK profilden değiştirir.</summary>

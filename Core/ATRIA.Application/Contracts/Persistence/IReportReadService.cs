@@ -29,12 +29,55 @@ public interface IReportReadService
 
     // Şirketin ilk aktiflik kaydının anı (gece işinin ilk çalışmasında nereden başlayacağı). Kayıt yoksa null.
     Task<DateTime?> GetFirstActivityAtAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    // ---------- Dönem raporu (Raporum; 4. adımda yöneticinin kişi raporu) ----------
+
+    // [from, to] günlerinin özetleri (Türkiye takvimi)
+    Task<IReadOnlyList<DailySummaryRow>> GetDailySummariesAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
+    // [from, to] ile kesişen onaylı izinler
+    Task<IReadOnlyList<LeaveRangeRow>> GetApprovedLeavesBetweenAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
+    // [from, to] arasındaki şirket tatilleri: gün -> tatil
+    Task<IReadOnlyDictionary<DateOnly, HolidayDay>> GetHolidaysBetweenAsync(
+        Guid companyId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
+    // Şirkette raporun dayandığı en eski gün: ilk ham kaydın ya da ilk özetin günü (hangisi eskiyse). Hiç yoksa null.
+    // Bundan önceki günler "kayıt yok" (modül açılmadan önce).
+    Task<DateOnly?> GetFirstReportDateAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    // Kişinin işe başlama tarihi (yoksa null). Bundan önceki günler "kayıt yok".
+    Task<DateOnly?> GetEmploymentStartDateAsync(Guid companyId, Guid userId, CancellationToken cancellationToken = default);
+
+    // Görevlerim'de görünen görevlerden: bitiş tarihi [from, to] içinde olanlar ve tamamlanma anı [fromUtc, toUtc) içinde olanlar
+    Task<IReadOnlyList<ReportTaskRow>> GetTasksForReportAsync(
+        Guid companyId, Guid userId, DateOnly from, DateOnly to, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default);
 }
+
+public record DailySummaryRow(
+    Guid UserId,
+    DateOnly Date,
+    int PlannedWorkSeconds,
+    int OnlineSeconds,
+    int ActiveSeconds,
+    int AwaySeconds,
+    int MeetingSeconds,
+    int CallSeconds,
+    DateTime? FirstOnlineAt,
+    DateTime? LastOnlineAt);
+
+public record LeaveRangeRow(Guid UserId, DateOnly StartDate, DateOnly EndDate, HalfDayPart? HalfDay, LeaveType Type);
+
+public record ReportTaskRow(Guid Id, string Title, DateOnly DueDate, WorkTaskStatus Status, DateTime? CompletedAt);
 
 public record ActivityEventRow(Guid UserId, ActivityState State, DateTime OccurredAt);
 
-public record PresenceInterval(Guid UserId, DateTime StartAt, DateTime EndAt);
+// Toplantı ya da görüşme aralığı. SourceId: toplantı ya da görüşme Id'si (sayım için).
+// Label: toplantının adı ya da görüşülen kişinin adı (Bugünün akışı etiketleri).
+public record PresenceInterval(Guid UserId, DateTime StartAt, DateTime EndAt, Guid SourceId, string Label);
 
-public record UserLeaveDay(Guid UserId, HalfDayPart? HalfDay);   // HalfDay boşsa tam gün
+public record UserLeaveDay(Guid UserId, HalfDayPart? HalfDay, LeaveType Type);   // HalfDay boşsa tam gün
 
 public record HolidayDay(string Name, bool IsHalfDay);

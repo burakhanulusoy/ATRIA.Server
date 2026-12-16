@@ -1,4 +1,5 @@
-﻿using ATRIA.Application.Contracts.Persistence;
+﻿using ATRIA.Application.Constants;
+using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Domain.Enums;
 using ATRIA.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -57,7 +58,16 @@ public class ReportReadService(AppDbContext context) : IReportReadService
         }
 
         var rows = await participants
-            .Select(p => new { p.UserId, StartAt = p.FirstJoinedAt!.Value, p.IsConnected, p.LastLeftAt, MeetingEndedAt = p.Meeting.EndedAt })
+            .Select(p => new
+            {
+                p.UserId,
+                p.MeetingId,
+                p.Meeting.Title,
+                StartAt = p.FirstJoinedAt!.Value,
+                p.IsConnected,
+                p.LastLeftAt,
+                MeetingEndedAt = p.Meeting.EndedAt
+            })
             .ToListAsync(cancellationToken);
 
         // İlk katılıştan son ayrılışa (15 Aralık 2026 kararı: aradaki çıkışlar ayrıca tutulmaz).
@@ -68,7 +78,7 @@ public class ReportReadService(AppDbContext context) : IReportReadService
                 DateTime endAt = r.IsConnected
                     ? r.MeetingEndedAt ?? nowUtc
                     : r.LastLeftAt ?? r.MeetingEndedAt ?? nowUtc;
-                return new PresenceInterval(r.UserId, r.StartAt, endAt);
+                return new PresenceInterval(r.UserId, r.StartAt, endAt, r.MeetingId, r.Title);
             })
             .Where(i => i.EndAt > fromUtc && i.EndAt > i.StartAt)
             .ToList();
@@ -83,15 +93,24 @@ public class ReportReadService(AppDbContext context) : IReportReadService
                         && c.AnsweredAt != null
                         && c.AnsweredAt < toUtc
                         && (c.EndedAt == null || c.EndedAt > fromUtc))
-            .Select(c => new { c.CallerId, c.CalleeId, StartAt = c.AnsweredAt!.Value, c.EndedAt })
+            .Select(c => new
+            {
+                c.Id,
+                c.CallerId,
+                c.CalleeId,
+                CallerName = c.Caller.FirstName + " " + c.Caller.LastName,
+                CalleeName = c.Callee.FirstName + " " + c.Callee.LastName,
+                StartAt = c.AnsweredAt!.Value,
+                c.EndedAt
+            })
             .ToListAsync(cancellationToken);
 
-        // Her görüşmenin iki tarafı ayrı satır
+        // Her görüşmenin iki tarafı ayrı satır; etiket karşı tarafın adı (Angular "Elif Şahin ile görüşme" yazar)
         return rows
             .SelectMany(r => new[]
             {
-                new PresenceInterval(r.CallerId, r.StartAt, r.EndedAt ?? nowUtc),
-                new PresenceInterval(r.CalleeId, r.StartAt, r.EndedAt ?? nowUtc)
+                new PresenceInterval(r.CallerId, r.StartAt, r.EndedAt ?? nowUtc, r.Id, r.CalleeName),
+                new PresenceInterval(r.CalleeId, r.StartAt, r.EndedAt ?? nowUtc, r.Id, r.CallerName)
             })
             .Where(i => userIds is null || userIds.Contains(i.UserId))
             .ToList();
@@ -113,7 +132,7 @@ public class ReportReadService(AppDbContext context) : IReportReadService
         }
 
         return await leaves
-            .Select(l => new UserLeaveDay(l.UserId, l.HalfDay))
+            .Select(l => new UserLeaveDay(l.UserId, l.HalfDay, l.Type))
             .ToListAsync(cancellationToken);
     }
 
@@ -132,5 +151,110 @@ public class ReportReadService(AppDbContext context) : IReportReadService
             .IgnoreQueryFilters([QueryFilterNames.Company])
             .Where(e => e.CompanyId == companyId)
             .MinAsync(e => (DateTime?)e.OccurredAt, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DailySummaryRow>> GetDailySummariesAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        var summaries = context.ActivityDailySummaries
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(s => s.CompanyId == companyId && s.Date >= from && s.Date <= to);
+
+        if (userIds is not null)
+        {
+            summaries = summaries.Where(s => userIds.Contains(s.UserId));
+        }
+
+        return await summaries
+            .Select(s => new DailySummaryRow(
+                s.UserId, s.Date, s.PlannedWorkSeconds, s.OnlineSeconds, s.ActiveSeconds, s.AwaySeconds,
+                s.MeetingSeconds, s.CallSeconds, s.FirstOnlineAt, s.LastOnlineAt))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<LeaveRangeRow>> GetApprovedLeavesBetweenAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? userIds, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        var leaves = context.LeaveRequests
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(l => l.CompanyId == companyId
+                        && l.Status == LeaveStatus.Approved
+                        && l.StartDate <= to
+                        && l.EndDate >= from);
+
+        if (userIds is not null)
+        {
+            leaves = leaves.Where(l => userIds.Contains(l.UserId));
+        }
+
+        return await leaves
+            .Select(l => new LeaveRangeRow(l.UserId, l.StartDate, l.EndDate, l.HalfDay, l.Type))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<DateOnly, HolidayDay>> GetHolidaysBetweenAsync(
+        Guid companyId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        var holidays = await context.CompanyHolidays
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(h => h.CompanyId == companyId && h.Date >= from && h.Date <= to)
+            .Select(h => new { h.Date, h.Name, h.IsHalfDay })
+            .ToListAsync(cancellationToken);
+
+        // Aynı güne iki tatil girilmişse ilki
+        return holidays
+            .GroupBy(h => h.Date)
+            .ToDictionary(g => g.Key, g => new HolidayDay(g.First().Name, g.First().IsHalfDay));
+    }
+
+    public async Task<DateOnly?> GetFirstReportDateAsync(Guid companyId, CancellationToken cancellationToken = default)
+    {
+        DateTime? firstEventAt = await GetFirstActivityAtAsync(companyId, cancellationToken);
+
+        DateOnly? firstSummaryDate = await context.ActivityDailySummaries
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(s => s.CompanyId == companyId)
+            .MinAsync(s => (DateOnly?)s.Date, cancellationToken);
+
+        DateOnly? firstEventDate = firstEventAt is DateTime at
+            ? DateOnly.FromDateTime(AppTimeZone.ToTurkeyTime(at))
+            : null;
+
+        if (firstEventDate is null)
+        {
+            return firstSummaryDate;
+        }
+
+        if (firstSummaryDate is null)
+        {
+            return firstEventDate;
+        }
+
+        return firstEventDate < firstSummaryDate ? firstEventDate : firstSummaryDate;
+    }
+
+    public async Task<DateOnly?> GetEmploymentStartDateAsync(Guid companyId, Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await context.EmployeeProfiles
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(p => p.CompanyId == companyId && p.UserId == userId)
+            .Select(p => p.StartDate)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ReportTaskRow>> GetTasksForReportAsync(
+        Guid companyId, Guid userId, DateOnly from, DateOnly to, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default)
+    {
+        // Görevlerim'de görünenler: kişisel görevler ve toplantı bittikten sonra kişiye geçen toplantı görevleri
+        return await context.WorkTasks
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(t => t.CompanyId == companyId
+                        && t.AssigneeId == userId
+                        && (t.Kind == WorkTaskKind.Personal || t.ReleasedAt != null)
+                        && ((t.DueDate >= from && t.DueDate <= to)
+                            || (t.CompletedAt != null && t.CompletedAt >= fromUtc && t.CompletedAt < toUtc)))
+            .OrderBy(t => t.DueDate)
+            .Select(t => new ReportTaskRow(t.Id, t.Title, t.DueDate, t.Status, t.CompletedAt))
+            .ToListAsync(cancellationToken);
     }
 }

@@ -22,6 +22,8 @@ public class CompanySettingsResult
     public TimeOnly WorkStartTime { get; set; }
     public TimeOnly WorkEndTime { get; set; }
     public WorkDays WorkDays { get; set; }        // Bayrak: Pzt=1, Sal=2, Çar=4 ... Paz=64. Pzt-Cum = 31
+    public TimeOnly? LunchStartTime { get; set; } // Öğle arası (ikisi de boşsa yok); raporlarda mesaiden düşülür
+    public TimeOnly? LunchEndTime { get; set; }
 
     // --- İzin ayarları ---
     public int DefaultAnnualLeaveDays { get; set; }

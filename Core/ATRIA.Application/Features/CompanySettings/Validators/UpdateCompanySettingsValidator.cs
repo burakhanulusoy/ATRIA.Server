@@ -33,6 +33,23 @@ public class UpdateCompanySettingsValidator : AbstractValidator<UpdateCompanySet
             .Must(days => days != WorkDays.None && ((int)days & ~AllDaysMask) == 0)
             .WithMessage("En az bir çalışma günü seçin.");
 
+        // Öğle arası: ya ikisi de boş (öğle arası yok) ya ikisi de dolu, mesai saatlerinin içinde ve başlangıç < bitiş
+        RuleFor(x => x)
+            .Must(x => (x.LunchStartTime is null) == (x.LunchEndTime is null))
+            .OverridePropertyName("LunchStartTime")
+            .WithMessage("Öğle arasının başlangıcı ve bitişi birlikte girilmelidir.");
+
+        RuleFor(x => x.LunchEndTime)
+            .GreaterThan(x => x.LunchStartTime)
+            .When(x => x.LunchStartTime is not null && x.LunchEndTime is not null)
+            .WithMessage("Öğle arası bitişi, başlangıçtan sonra olmalıdır.");
+
+        RuleFor(x => x)
+            .Must(x => x.LunchStartTime >= x.WorkStartTime && x.LunchEndTime <= x.WorkEndTime)
+            .When(x => x.LunchStartTime is not null && x.LunchEndTime is not null)
+            .OverridePropertyName("LunchStartTime")
+            .WithMessage("Öğle arası mesai saatlerinin içinde olmalıdır.");
+
         RuleFor(x => x.DefaultAnnualLeaveDays)
             .InclusiveBetween(14, 60).WithMessage("Varsayılan yıllık izin 14 ile 60 iş günü arasında olmalıdır.");
 

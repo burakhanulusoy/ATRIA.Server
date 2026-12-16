@@ -53,6 +53,8 @@ public class GetMyTodayActivityHandler(
 
         result.WorkStart = day.Start;
         result.WorkEnd = day.End;
+        result.LunchStart = day.LunchStart;
+        result.LunchEnd = day.LunchEnd;
         result.PlannedWorkSeconds = day.PlannedSeconds;
 
         // Mesai başından şu ana kadar (mesai bittiyse mesai sonuna kadar)
@@ -67,12 +69,13 @@ public class GetMyTodayActivityHandler(
         IReadOnlyList<PresenceInterval> meetings = await reportReadService.GetMeetingIntervalsAsync(companyId, [userId], fromUtc, toUtc, nowUtc, cancellationToken);
         IReadOnlyList<PresenceInterval> calls = await reportReadService.GetCallIntervalsAsync(companyId, [userId], fromUtc, toUtc, nowUtc, cancellationToken);
 
-        ActivityTimeline timeline = ActivityTimelineBuilder.Build(fromUtc, toUtc, events, meetings, calls);
+        ActivityTimeline timeline = ActivityTimelineBuilder.Build(fromUtc, toUtc, events, meetings, calls, day.LunchUtc);
 
         result.Segments = timeline.Segments
             .Select(s => new ActivitySegmentResult
             {
                 State = s.State,
+                Label = s.Label,
                 StartAt = s.StartAt,
                 EndAt = s.EndAt,
                 Seconds = (int)Math.Round((s.EndAt - s.StartAt).TotalSeconds)

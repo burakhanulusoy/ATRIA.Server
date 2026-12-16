@@ -15,7 +15,9 @@ public class TodayActivityResult
     // Bugünkü mesai (arife ve yarım gün izin düşülmüş). Çalışma günü değilse boş.
     public TimeOnly? WorkStart { get; set; }
     public TimeOnly? WorkEnd { get; set; }
-    public int PlannedWorkSeconds { get; set; }
+    public TimeOnly? LunchStart { get; set; }     // Öğle arası (mesaiyle kesişen kısmı; yoksa boş)
+    public TimeOnly? LunchEnd { get; set; }
+    public int PlannedWorkSeconds { get; set; }   // Öğle arası düşülmüş
 
     // Mesai başından şu ana kadar (mesai bittiyse sonuna kadar). Mesai başlamadıysa boş.
     public List<ActivitySegmentResult> Segments { get; set; } = [];
@@ -24,7 +26,8 @@ public class TodayActivityResult
 
 public class ActivitySegmentResult
 {
-    public ActivityTimelineState State { get; set; }   // JSON'da metin: Active, Away, InMeeting, InCall, Offline
+    public ActivityTimelineState State { get; set; }   // JSON'da metin: Active, Away, InMeeting, InCall, Offline, LunchBreak
+    public string? Label { get; set; }                 // Toplantıda: toplantının adı; Görüşmede: görüşülen kişinin adı
     public DateTime StartAt { get; set; }
     public DateTime EndAt { get; set; }
     public int Seconds { get; set; }

@@ -16,6 +16,21 @@ public static class ReportEndpoints
             .WithTags("Reports")
             .RequireAuthorization(Policies.CompanyUser);
 
+
+        // GET /api/reports/me?from=2026-12-01&to=2026-12-31
+        // NE YAPAR: Raporum. Dönemin kartları (aktif, uzakta, toplantı, görüşme, önceki dönemle karşılaştırma),
+        //           günlük döküm (her gün, türüyle), katıldığı toplantılar, dönemdeki izin günleri ve görevler.
+        // DÖNEM: Boşsa bu ay. En fazla 12 ay. Bitiş bugünden sonraysa rakamlar bugüne kadar (görev cümlesi dönemin tamamı).
+        //        Tam takvim ayında "önceki dönem" bir önceki ay; diğerlerinde aynı uzunlukta hemen önceki dönem.
+        // KİM: Sadece kişinin kendisi (yönetici ve müdür kişinin raporunu 4. adımdaki uçtan görür).
+        // ANGULAR: Raporum sayfası (Haftalık / Aylık / Özel aralık). Yıllık izin kartı: /api/leaves/balance ve /mine/summary.
+        reports.MapGet("/me", async (DateOnly? from, DateOnly? to, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMyReportQuery(from, to), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
         // GET /api/reports/me/today
         // NE YAPAR: Bugünün akışı. Bugünkü mesai başından şu ana kadar dilimler (Aktif, Uzakta, Toplantıda,
         //           Görüşmede, Çevrimdışı) ve toplamlar. Hafta sonu, tatil ya da izinliyse isWorkDay false ve sebebi.

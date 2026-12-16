@@ -3,23 +3,26 @@ using ATRIA.Domain.Enums;
 
 namespace ATRIA.Application.Features.Reports.Helpers;
 
-// Bir kişinin bir zaman aralığındaki akışı: dilimler (Aktif, Uzakta, Toplantıda, Görüşmede, Çevrimdışı) ve toplamlar.
-// Hem gece özeti hem "Bugünün akışı" bunu kullanır; tek hesap, iki yerde aynı sonuç.
+// Bir kişinin bir zaman aralığındaki akışı: dilimler (Aktif, Uzakta, Toplantıda, Görüşmede, Çevrimdışı, Öğle arası)
+// ve toplamlar. Gece özeti, "Bugünün akışı" ve Raporum bunu kullanır; tek hesap, her yerde aynı sonuç.
 //
 // Kurallar:
 // - Bir andaki durum = o andan önceki SON aktiflik kaydı. Hiç kayıt yoksa Çevrimdışı.
+// - Öğle arası (şirket ayarı) her şeyden önce gelir ve hiçbir süreye sayılmaz (16 Aralık 2026 kararı).
 // - Çevrimiçiyken (aktif ya da uzakta) görüşmedeyse Görüşmede, toplantıdaysa Toplantıda. İkisi de AKTİF sayılır:
 //   toplantıda ve görüşmede geçen uzakta süre aktiftir (15 Aralık 2026 kararı).
 // - Çevrimdışıyken toplantı ya da görüşme dilimi açılmaz (Atria kapalı).
 public static class ActivityTimelineBuilder
 {
-    // events: SADECE bu kişinin kayıtları, aralık başlamadan önceki son kaydı da içerir (IReportReadService böyle verir)
+    // events: bu kişinin kayıtları; aralık başlamadan önceki son kaydı da içermeli (IReportReadService böyle verir).
+    // Aralığın dışındaki kayıtlar da verilebilir: öncekiler başlangıç durumunu belirler, sonrakiler yok sayılır.
     public static ActivityTimeline Build(
         DateTime fromUtc,
         DateTime toUtc,
         IEnumerable<ActivityEventRow> events,
         IEnumerable<PresenceInterval> meetings,
-        IEnumerable<PresenceInterval> calls)
+        IEnumerable<PresenceInterval> calls,
+        UtcRange? lunch = null)
     {
         var timeline = new ActivityTimeline();
         if (toUtc <= fromUtc)
@@ -31,7 +34,7 @@ public static class ActivityTimelineBuilder
         List<PresenceInterval> meetingList = meetings.ToList();
         List<PresenceInterval> callList = calls.ToList();
 
-        // Dilim sınırları: aralığın başı ve sonu, aradaki her durum değişimi, her toplantı ve görüşme başı/sonu
+        // Dilim sınırları: aralığın başı ve sonu, aradaki her durum değişimi, her toplantı ve görüşme başı/sonu, öğle arası
         var points = new SortedSet<DateTime> { fromUtc, toUtc };
         foreach (ActivityEventRow activityEvent in orderedEvents)
         {
@@ -41,6 +44,11 @@ public static class ActivityTimelineBuilder
         {
             AddIfInside(points, interval.StartAt, fromUtc, toUtc);
             AddIfInside(points, interval.EndAt, fromUtc, toUtc);
+        }
+        if (lunch is not null)
+        {
+            AddIfInside(points, lunch.Start, fromUtc, toUtc);
+            AddIfInside(points, lunch.End, fromUtc, toUtc);
         }
 
         DateTime[] boundaries = points.ToArray();
@@ -59,32 +67,39 @@ public static class ActivityTimelineBuilder
                 eventIndex++;
             }
 
-            ActivityTimelineState sliceState = Resolve(state, start, meetingList, callList);
-            timeline.Add(sliceState, start, end);
+            (ActivityTimelineState sliceState, string? label) = Resolve(state, start, meetingList, callList, lunch);
+            timeline.Add(sliceState, start, end, label);
         }
 
         return timeline;
     }
 
-    private static ActivityTimelineState Resolve(
-        ActivityState state, DateTime at, List<PresenceInterval> meetings, List<PresenceInterval> calls)
+    private static (ActivityTimelineState State, string? Label) Resolve(
+        ActivityState state, DateTime at, List<PresenceInterval> meetings, List<PresenceInterval> calls, UtcRange? lunch)
     {
+        if (lunch is not null && lunch.Start <= at && lunch.End > at)
+        {
+            return (ActivityTimelineState.LunchBreak, null);
+        }
+
         if (state == ActivityState.Offline)
         {
-            return ActivityTimelineState.Offline;
+            return (ActivityTimelineState.Offline, null);
         }
 
-        if (calls.Any(c => c.StartAt <= at && c.EndAt > at))
+        PresenceInterval? call = calls.FirstOrDefault(c => c.StartAt <= at && c.EndAt > at);
+        if (call is not null)
         {
-            return ActivityTimelineState.InCall;
+            return (ActivityTimelineState.InCall, call.Label);
         }
 
-        if (meetings.Any(m => m.StartAt <= at && m.EndAt > at))
+        PresenceInterval? meeting = meetings.FirstOrDefault(m => m.StartAt <= at && m.EndAt > at);
+        if (meeting is not null)
         {
-            return ActivityTimelineState.InMeeting;
+            return (ActivityTimelineState.InMeeting, meeting.Label);
         }
 
-        return state == ActivityState.Away ? ActivityTimelineState.Away : ActivityTimelineState.Active;
+        return (state == ActivityState.Away ? ActivityTimelineState.Away : ActivityTimelineState.Active, null);
     }
 
     private static void AddIfInside(SortedSet<DateTime> points, DateTime value, DateTime fromUtc, DateTime toUtc)
@@ -96,7 +111,7 @@ public static class ActivityTimelineBuilder
     }
 }
 
-// Akışın sonucu. Toplamlar saniye.
+// Akışın sonucu. Toplamlar saniye; öğle arası hiçbirine girmez.
 public class ActivityTimeline
 {
     private readonly List<ActivityTimelineSegment> segments = [];
@@ -113,11 +128,11 @@ public class ActivityTimeline
     public int MeetingSeconds => (int)Math.Round(meetingSeconds);
     public int CallSeconds => (int)Math.Round(callSeconds);
 
-    public DateTime? FirstOnlineAt => segments.FirstOrDefault(s => s.State != ActivityTimelineState.Offline)?.StartAt;
-    public DateTime? LastOnlineAt => segments.LastOrDefault(s => s.State != ActivityTimelineState.Offline)?.EndAt;
+    public DateTime? FirstOnlineAt => segments.FirstOrDefault(s => IsOnline(s.State))?.StartAt;
+    public DateTime? LastOnlineAt => segments.LastOrDefault(s => IsOnline(s.State))?.EndAt;
 
-    // Dilim ekler; bir önceki dilimle aynı türdeyse onu uzatır
-    internal void Add(ActivityTimelineState state, DateTime start, DateTime end)
+    // Dilim ekler; bir önceki dilimle aynı tür ve etiketteyse onu uzatır
+    internal void Add(ActivityTimelineState state, DateTime start, DateTime end, string? label)
     {
         double seconds = (end - start).TotalSeconds;
         switch (state)
@@ -128,14 +143,20 @@ public class ActivityTimeline
             case ActivityTimelineState.InCall: callSeconds += seconds; break;
         }
 
-        if (segments.Count > 0 && segments[^1].State == state && segments[^1].EndAt == start)
+        if (segments.Count > 0 && segments[^1].State == state && segments[^1].Label == label && segments[^1].EndAt == start)
         {
             segments[^1] = segments[^1] with { EndAt = end };
             return;
         }
 
-        segments.Add(new ActivityTimelineSegment(state, start, end));
+        segments.Add(new ActivityTimelineSegment(state, start, end, label));
+    }
+
+    private static bool IsOnline(ActivityTimelineState state)
+    {
+        return state is not (ActivityTimelineState.Offline or ActivityTimelineState.LunchBreak);
     }
 }
 
-public record ActivityTimelineSegment(ActivityTimelineState State, DateTime StartAt, DateTime EndAt);
+// Label: toplantı diliminde toplantının adı, görüşme diliminde görüşülen kişinin adı
+public record ActivityTimelineSegment(ActivityTimelineState State, DateTime StartAt, DateTime EndAt, string? Label);

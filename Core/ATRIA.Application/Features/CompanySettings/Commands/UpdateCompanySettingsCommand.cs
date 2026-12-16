@@ -12,6 +12,8 @@ public record UpdateCompanySettingsCommand(
     TimeOnly WorkStartTime,
     TimeOnly WorkEndTime,
     WorkDays WorkDays,
+    TimeOnly? LunchStartTime,       // Öğle arası; ikisi de boşsa öğle arası yok
+    TimeOnly? LunchEndTime,
     int DefaultAnnualLeaveDays,
     bool AutoAddPublicHolidays,
     int MeetingCapacity) : IRequest<BaseResult<bool>>;
