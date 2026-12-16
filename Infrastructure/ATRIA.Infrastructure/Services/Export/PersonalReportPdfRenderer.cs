@@ -5,8 +5,8 @@ using ATRIA.Domain.Enums;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
-using System.Globalization;
 using System.Text;
+using static ATRIA.Infrastructure.Services.Export.ReportPdfParts;
 
 namespace ATRIA.Infrastructure.Services.Export;
 
@@ -19,14 +19,7 @@ namespace ATRIA.Infrastructure.Services.Export;
 // Grafik SVG olarak çizilir (QuestPDF Svg; yazı tipi Lato, QuestPDF'in kendi yazı tiplerinden).
 public class PersonalReportPdfRenderer : IPersonalReportPdfRenderer
 {
-    // Atria renkleri (tutanak PDF'i ve Excel ile aynı)
-    private const string Navy = "#3443C9";
-    private const string Dark = "#101828";
-    private const string Muted = "#667085";
-    private const string Divider = "#E4E7EC";
-    private const string Stripe = "#F6F7F9";
-    private const string Warning = "#B54708";
-    private const string Danger = "#B42318";
+    // Atria renkleri, üst ve alt satır, kart ve yazı biçimleri: ReportPdfParts (şirket raporu PDF'iyle ortak)
 
     // Grafik renkleri (tasarımdaki Raporum ekranıyla aynı)
     private const string ActiveColor = "#12B76A";
@@ -36,16 +29,11 @@ public class PersonalReportPdfRenderer : IPersonalReportPdfRenderer
     private const string PlannedColor = "#98A2B3";
     private const string OffDayColor = "#EAECF0";
 
-    private const float LogoMaxWidth = 120;
-    private const float LogoHeight = 36;
     private const float ChartHeight = 290;
     private const float TableBarWidth = 90;
 
     private const int DailyMaxDays = 31;      // Bu kadar güne kadar günlük
     private const int WeeklyMaxDays = 183;    // Bu kadar güne kadar haftalık, sonrası aylık
-
-    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
-    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     public byte[] Render(PersonalReportDocument document)
     {
@@ -93,52 +81,12 @@ public class PersonalReportPdfRenderer : IPersonalReportPdfRenderer
 
     private static void ComposeHeader(IContainer container, PersonalReportDocument document)
     {
-        container.Column(column =>
-        {
-            column.Item().Row(row =>
-            {
-                if (document.CompanyLogo is not null)
-                {
-                    row.ConstantItem(LogoMaxWidth).Height(LogoHeight).AlignLeft().AlignMiddle().Image(document.CompanyLogo).FitArea();
-                }
-
-                row.RelativeItem().AlignRight().AlignMiddle().Column(text =>
-                {
-                    text.Item().AlignRight().Text(document.CompanyName).SemiBold().FontSize(11);
-                    text.Item().AlignRight().Text(document.ReportTitle).FontSize(9).FontColor(Muted);
-                });
-            });
-
-            column.Item().PaddingTop(8).LineHorizontal(0.75f).LineColor(Navy);
-        });
+        ComposeReportHeader(container, document.CompanyName, document.CompanyLogo, document.ReportTitle);
     }
 
     private static void ComposeFooter(IContainer container, PersonalReportDocument document)
     {
-        container.Column(column =>
-        {
-            column.Item().PaddingBottom(4).LineHorizontal(0.5f).LineColor(Divider);
-            column.Item().Row(row =>
-            {
-                row.RelativeItem().Text(text =>
-                {
-                    text.DefaultTextStyle(style => style.FontSize(7.5f).FontColor(Muted));
-                    text.Span("Bu belge kişiye özeldir. ").SemiBold();
-                    text.Span(document.PreparedBy is null
-      ? $"Oluşturulma: {document.GeneratedAt:dd.MM.yyyy HH:mm} · Atria"
-      : $"Hazırlayan: {document.PreparedBy}, {document.GeneratedAt:dd.MM.yyyy HH:mm} · Atria");
-                });
-
-                row.AutoItem().AlignRight().Text(text =>
-                {
-                    text.DefaultTextStyle(style => style.FontSize(7.5f).FontColor(Muted));
-                    text.Span("Sayfa ");
-                    text.CurrentPageNumber();
-                    text.Span(" / ");
-                    text.TotalPages();
-                });
-            });
-        });
+        ComposeReportFooter(container, document.GeneratedAt, document.PreparedBy);
     }
 
     // =====================================================================
@@ -215,21 +163,6 @@ public class PersonalReportPdfRenderer : IPersonalReportPdfRenderer
         });
     }
 
-    private static void ComposeCard(IContainer container, string label, string value, string sub, string accent)
-    {
-        container.Border(0.75f).BorderColor(Divider).Column(column =>
-        {
-            column.Item().Height(3).Background(accent);
-            column.Item().Padding(8).Column(content =>
-            {
-                content.Spacing(2);
-                content.Item().Text(label).FontSize(8).FontColor(Muted);
-                content.Item().Text(value).FontSize(13).Bold();
-                content.Item().Text(sub).FontSize(7.5f).FontColor(Muted);
-            });
-        });
-    }
-
     private static void ComposeChart(IContainer container, PersonalReportResult report, List<ReportBucket> buckets)
     {
         string title = GranularityOf(report) switch
@@ -280,15 +213,6 @@ public class PersonalReportPdfRenderer : IPersonalReportPdfRenderer
             {
                 column.Item().Text("Bugünün rakamları raporun alındığı ana kadardır.").FontSize(7.5f).Italic().FontColor(Muted);
             }
-        });
-    }
-
-    private static void ComposeLegend(IContainer container, string color, string label)
-    {
-        container.AlignMiddle().Row(row =>
-        {
-            row.ConstantItem(8).Height(8).Background(color);
-            row.AutoItem().PaddingLeft(4).Text(label).FontSize(7.5f).FontColor(Muted);
         });
     }
 
@@ -601,11 +525,6 @@ public class PersonalReportPdfRenderer : IPersonalReportPdfRenderer
         });
     }
 
-    private static void ComposeSectionTitle(IContainer container, string title)
-    {
-        container.PaddingBottom(4).Text(title).FontSize(12).Bold().FontColor(Navy);
-    }
-
     // =====================================================================
     // GRAFİK VE TABLO İÇİN GRUPLAMA
     // =====================================================================
@@ -758,53 +677,6 @@ public class PersonalReportPdfRenderer : IPersonalReportPdfRenderer
     private static bool IsCounted(ReportDayKind kind)
     {
         return kind is ReportDayKind.WorkDay or ReportDayKind.HalfDayHoliday or ReportDayKind.HalfDayLeave;
-    }
-
-    // =====================================================================
-    // YAZI BİÇİMLERİ
-    // =====================================================================
-
-    // 30 sn -> "0 dk", 2700 -> "45 dk", 28800 -> "8 sa", 31500 -> "8 sa 45 dk"
-    private static string Duration(int seconds)
-    {
-        int totalMinutes = (int)Math.Round(seconds / 60.0);
-        int hours = totalMinutes / 60;
-        int minutes = totalMinutes % 60;
-
-        if (hours == 0)
-        {
-            return $"{minutes} dk";
-        }
-
-        return minutes == 0 ? $"{hours} sa" : $"{hours} sa {minutes} dk";
-    }
-
-    // 1.5 -> "1,5", 2 -> "2"
-    private static string Days(decimal days)
-    {
-        return days.ToString("0.#", Turkish);
-    }
-
-    private static string PeriodText(DateOnly from, DateOnly to)
-    {
-        if (from == to)
-        {
-            return from.ToString("d MMMM yyyy", Turkish);
-        }
-
-        return from.Year == to.Year
-            ? $"{from.ToString("d MMMM", Turkish)} – {to.ToString("d MMMM yyyy", Turkish)}"
-            : $"{from.ToString("d MMMM yyyy", Turkish)} – {to.ToString("d MMMM yyyy", Turkish)}";
-    }
-
-    private static string F(float value)
-    {
-        return value.ToString("0.##", Invariant);
-    }
-
-    private static string Escape(string text)
-    {
-        return text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
     }
 
     // =====================================================================

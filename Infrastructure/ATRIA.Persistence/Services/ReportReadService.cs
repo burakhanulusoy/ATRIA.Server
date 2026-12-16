@@ -303,11 +303,13 @@ public class ReportReadService(AppDbContext context) : IReportReadService
     }
 
     public async Task<IReadOnlyList<ReportScopePerson>> GetReportPeopleAsync(
-        Guid companyId, IReadOnlyCollection<Guid>? departmentIds, CancellationToken cancellationToken = default)
+     Guid companyId, IReadOnlyCollection<Guid>? departmentIds, bool includeClosed = false, CancellationToken cancellationToken = default)
     {
         var users = context.Users
             .Where(u => u.CompanyId == companyId
-                        && (u.Status == AccountStatus.Active || u.Status == AccountStatus.PendingFirstLogin));
+                        && (u.Status == AccountStatus.Active
+                            || u.Status == AccountStatus.PendingFirstLogin
+                            || (includeClosed && u.Status == AccountStatus.Closed)));
 
         if (departmentIds is not null)
         {
@@ -317,7 +319,15 @@ public class ReportReadService(AppDbContext context) : IReportReadService
         return await users
             .OrderBy(u => u.FirstName)
             .ThenBy(u => u.LastName)
-            .Select(u => new ReportScopePerson(u.Id, u.FirstName, u.LastName, u.DepartmentId, u.ChosenStatus))
+                        .Select(u => new ReportScopePerson(
+                u.Id,
+                u.FirstName,
+                u.LastName,
+                u.Title,
+                u.DepartmentId,
+                u.Department != null ? u.Department.Name : null,
+                u.Status,
+                u.ChosenStatus))
             .ToListAsync(cancellationToken);
     }
 
@@ -396,6 +406,24 @@ public class ReportReadService(AppDbContext context) : IReportReadService
                             || (t.CompletedAt != null && t.CompletedAt >= fromUtc && t.CompletedAt < toUtc)))
             .OrderBy(t => t.DueDate)
             .Select(t => new ReportTaskRow(t.Id, t.Title, t.DueDate, t.Status, t.CompletedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+
+
+    public async Task<IReadOnlyList<ReportPersonTaskRow>> GetTaskRowsForPeopleAsync(
+        Guid companyId, IReadOnlyCollection<Guid> userIds, DateTime fromUtc, DateTime toUtc, DateOnly today,
+        CancellationToken cancellationToken = default)
+    {
+        // Görevlerim'de görünenler (GetTasksForReportAsync ile aynı kural); sadece sayım için gereken alanlar
+        return await context.WorkTasks
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(t => t.CompanyId == companyId
+                        && userIds.Contains(t.AssigneeId)
+                        && (t.Kind == WorkTaskKind.Personal || t.ReleasedAt != null)
+                        && ((t.Status == WorkTaskStatus.Done && t.CompletedAt >= fromUtc && t.CompletedAt < toUtc)
+                            || (t.Status == WorkTaskStatus.ToDo && t.DueDate < today)))
+            .Select(t => new ReportPersonTaskRow(t.AssigneeId, t.DueDate, t.Status, t.CompletedAt))
             .ToListAsync(cancellationToken);
     }
 }

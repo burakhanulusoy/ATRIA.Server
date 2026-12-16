@@ -17,8 +17,8 @@ namespace ATRIA.Application.Features.Reports.Handlers;
 public class ExportPersonReportPdfHandler(
     ICurrentUserService currentUser,
     IRepository<Company> companyRepository,
-    IReportReadService reportReadService,
     PersonReportAccess access,
+    ReportPreparer preparer,
     PersonalReportBuilder reportBuilder,
     CompanyLogoLoader logoLoader,
     IPersonalReportPdfRenderer pdfRenderer) : IRequestHandler<GetPersonReportPdfQuery, BaseResult<ExportFileResult>>
@@ -51,10 +51,7 @@ public class ExportPersonReportPdfHandler(
         }
 
         // Hazırlayan: PDF'i indiren kişi (kağıda dökülen kişisel veride kimin çıkardığı görünsün)
-        ReportPersonRow? preparer = await reportReadService.GetReportPersonAsync(company.Id, currentUser.UserId!.Value, cancellationToken);
-        string preparedBy = preparer is null
-            ? access.GetCurrentRoleName()
-            : $"{preparer.FirstName} {preparer.LastName} ({access.GetCurrentRoleName()})";
+        string preparedBy = await preparer.GetPreparedByAsync(company.Id, cancellationToken);
 
         byte[]? logo = await logoLoader.LoadEmbeddableAsync(company, cancellationToken);
         DateTime generatedAt = AppTimeZone.ToTurkeyTime(DateTime.UtcNow);

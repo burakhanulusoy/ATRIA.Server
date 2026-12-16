@@ -124,7 +124,8 @@ public static class ServiceRegistration
         services.AddScoped<PersonReportAccess>();      // Yöneticinin kişi raporunda kim kimi görür (rapor, PDF, kişi arama)
 
 
-
+        services.AddScoped<CompanyReportAccess>();     // Şirket raporunda kim neyi görür (ekran, PDF, Excel)
+        services.AddScoped<ReportPreparer>();          // PDF ve Excel'deki "Hazırlayan: ad (rol)"
 
 
         return services;

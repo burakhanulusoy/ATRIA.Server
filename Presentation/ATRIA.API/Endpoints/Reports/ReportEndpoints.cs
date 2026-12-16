@@ -120,6 +120,40 @@ public static class ReportEndpoints
 
 
 
+        // GET /api/reports/company/pdf?from=2026-12-01&to=2026-12-31&departmentId=...
+        // NE YAPAR: Şirket raporunun PDF'i (tasarımdaki ekranın aynısı). 1. sayfa: kapsam, kartlar, departman karşılaştırması;
+        //           2. sayfa: ofis doluluğu, toplantı kapasitesi (sadece müdür), bekleyen izinler, şu an ofiste (indirme anına göre).
+        //           Altta "Hazırlayan: ad (rol), tarih saat". Dosya adı: Sirket_Raporu_[Departman_]baslangic_bitis.pdf
+        // KİM ve DÖNEM: şirket raporuyla aynı.
+        reports.MapGet("/company/pdf", async (DateOnly? from, DateOnly? to, Guid? departmentId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetCompanyReportPdfQuery(from, to, departmentId), cancellationToken);
+            return response.ToFileResult();
+        });
+
+
+
+        // GET /api/reports/company/excel?from=2026-12-01&to=2026-12-31&departmentId=...
+        // NE YAPAR: Kişi bazında Excel, iki sayfa: "Kişiler" (kişi başına dönem toplamları, görevler, en altta toplam) ve
+        //           "Günlük döküm" (kişi x gün, sadece rakamı olan günler). Süreler [s]:dd. İzin günü sadece toplam (tür yok).
+        //           Müdürün dosyasında dönemde kaydı olan kapatılmış hesaplar da ("Ayrıldı").
+        // KİM ve DÖNEM: şirket raporuyla aynı. Dosya adı: Sirket_Raporu_[Departman_]baslangic_bitis.xlsx
+        reports.MapGet("/company/excel", async (DateOnly? from, DateOnly? to, Guid? departmentId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetCompanyReportExcelQuery(from, to, departmentId), cancellationToken);
+            return response.ToFileResult();
+        });
+
+
+
+
+
+
+
+
+
+
+
 
 
 

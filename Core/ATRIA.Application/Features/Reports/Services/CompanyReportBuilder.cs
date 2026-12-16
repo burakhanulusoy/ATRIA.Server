@@ -28,7 +28,7 @@ public class CompanyReportBuilder(
         DateTime nowUtc = DateTime.UtcNow;
         DateOnly to = requestedTo > today ? today : requestedTo;
 
-        IReadOnlyList<ReportScopePerson> people = await reportReadService.GetReportPeopleAsync(company.Id, scope.DepartmentIds, cancellationToken);
+        IReadOnlyList<ReportScopePerson> people = await reportReadService.GetReportPeopleAsync(company.Id, scope.DepartmentIds, cancellationToken: cancellationToken);
         List<Guid> userIds = people.Select(p => p.UserId).ToList();
 
         ActivityPeriod period = await periodLoader.LoadAsync(company, userIds, from, to, cancellationToken);
@@ -259,6 +259,111 @@ public class CompanyReportBuilder(
             MeetingsAtCapacity = meetings.Count(m => m.Capacity > 0 && m.AttendedCount >= m.Capacity)
         };
     }
+    // ---------- EXCEL (kişi bazında) ----------
+    // Kişilerin günleri ekrandaki rakamlarla AYNI hesap. Müdürün dosyasında dönemde kaydı olan kapatılmış hesaplar da
+    // ("Ayrıldı"); departman yöneticisinde sadece açık hesaplar. İzin günü sadece toplam (türler gizli).
+    public async Task<CompanyReportExportRows> BuildExportRowsAsync(
+        Company company, CompanyReportScope scope, DateOnly from, DateOnly requestedTo, CancellationToken cancellationToken = default)
+    {
+        DateOnly today = AppTimeZone.TodayInTurkey();
+        DateOnly to = requestedTo > today ? today : requestedTo;
+
+        IReadOnlyList<ReportScopePerson> scopePeople = await reportReadService.GetReportPeopleAsync(
+            company.Id, scope.DepartmentIds, includeClosed: scope.IsCompanyManager, cancellationToken);
+        List<Guid> scopeIds = scopePeople.Select(p => p.UserId).ToList();
+
+        ActivityPeriod period = await periodLoader.LoadAsync(company, scopeIds, from, to, cancellationToken);
+        Dictionary<Guid, PersonPeriod> persons = scopeIds.ToDictionary(id => id, period.ForUser);
+
+        // Kapatılmış hesap: sadece dönemde kaydı varsa (en az bir günde çevrimiçi süre)
+        List<ReportScopePerson> people = scopePeople
+            .Where(p => p.Status != AccountStatus.Closed || persons[p.UserId].CountedDays.Any(d => d.Result.OnlineSeconds > 0))
+            .ToList();
+        List<Guid> userIds = people.Select(p => p.UserId).ToList();
+
+        IReadOnlyDictionary<Guid, ReportLeaveDaysResult> leaveDays = await periodLoader.CountLeaveDaysAsync(company, userIds, from, requestedTo, cancellationToken);
+
+        // Görevler: Raporum'daki kurallarla aynı (tamamlanma dönem içinde, zamanında = bitiş gününden sonra değil)
+        DateTime fromUtc = AppTimeZone.TurkeyDayStartUtc(from);
+        DateTime toUtc = AppTimeZone.TurkeyDayStartUtc(requestedTo.AddDays(1));
+        ILookup<Guid, ReportPersonTaskRow> tasks = (await reportReadService.GetTaskRowsForPeopleAsync(
+            company.Id, userIds, fromUtc, toUtc, today, cancellationToken)).ToLookup(t => t.UserId);
+
+        var personRows = new List<CompanyReportPersonExcelRow>();
+        var dayRows = new List<CompanyReportDayExcelRow>();
+
+        foreach (ReportScopePerson person in people)
+        {
+            PersonPeriod personPeriod = persons[person.UserId];
+            ReportTotalsResult totals = PersonalReportBuilder.BuildTotals(personPeriod.Days.Select(d => d.Result));
+
+            List<ReportPersonTaskRow> completed = tasks[person.UserId]
+                .Where(t => t.Status == WorkTaskStatus.Done && t.CompletedAt is not null)
+                .ToList();
+            int onTime = completed.Count(t => DateOnly.FromDateTime(AppTimeZone.ToTurkeyTime(t.CompletedAt!.Value)) <= t.DueDate);
+
+            personRows.Add(new CompanyReportPersonExcelRow(
+                person.FullName,
+                person.DepartmentName,
+                person.Title,
+                person.Status == AccountStatus.Closed,
+                totals.ExpectedWorkDays,
+                totals.PlannedWorkSeconds,
+                totals.OnlineSeconds,
+                totals.ActiveSeconds,
+                totals.MeetingSeconds,
+                totals.CallSeconds,
+                totals.AwaySeconds,
+                totals.AverageActiveSeconds,
+                personPeriod.CountedMeetings.Count,
+                personPeriod.CountedCallIds.Count,
+                leaveDays[person.UserId].Total,
+                completed.Count,
+                onTime,
+                completed.Count - onTime,
+                tasks[person.UserId].Count(t => t.Status == WorkTaskStatus.ToDo && t.DueDate < today)));
+
+            foreach (PersonDay day in personPeriod.CountedDays)
+            {
+                ReportDayResult result = day.Result;
+                dayRows.Add(new CompanyReportDayExcelRow(
+                    person.FullName,
+                    person.DepartmentName,
+                    result.Date,
+                    DayKindName(result),
+                    result.PlannedWorkSeconds,
+                    result.OnlineSeconds,
+                    result.ActiveSeconds,
+                    result.MeetingSeconds,
+                    result.CallSeconds,
+                    result.AwaySeconds,
+                    TurkeyTimeOf(result.FirstOnlineAt),
+                    TurkeyTimeOf(result.LastOnlineAt)));
+            }
+        }
+
+        // Günlük döküm: tarihe, sonra ada göre
+        dayRows = dayRows.OrderBy(d => d.Date).ThenBy(d => d.FullName).ToList();
+        return new CompanyReportExportRows(personRows, dayRows);
+    }
+
+    private static string DayKindName(ReportDayResult day)
+    {
+        string name = day.Kind switch
+        {
+            ReportDayKind.HalfDayHoliday => "Arife",
+            ReportDayKind.HalfDayLeave => "Yarım gün izin",
+            _ => "İş günü"
+        };
+
+        return day.IsToday ? $"{name} (sürüyor)" : name;
+    }
+
+    private static TimeOnly? TurkeyTimeOf(DateTime? utc)
+    {
+        return utc is DateTime value ? TimeOnly.FromDateTime(AppTimeZone.ToTurkeyTime(value)) : null;
+    }
+
 
     private sealed class OccupancyAccumulator
     {
@@ -267,6 +372,12 @@ public class CompanyReportBuilder(
         public HashSet<DateOnly> Dates { get; } = [];
     }
 }
+
+
+// Excel'in satırları (kişiler ve günlük döküm)
+public record CompanyReportExportRows(
+    IReadOnlyList<CompanyReportPersonExcelRow> People,
+    IReadOnlyList<CompanyReportDayExcelRow> Days);
 
 // Raporun kapsamı (handler yetkiye göre belirler).
 // DepartmentIds: kişiler; boşsa bütün şirket (departmanı olmayanlar dahil). AllowedDepartments: süzgeçte seçilebilenler.

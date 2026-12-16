@@ -171,6 +171,40 @@ internal static class ExcelLayout
         cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
     }
 
+    // Süre hücresi: Excel'de GERÇEK süre (toplanabilir, ortalaması alınabilir), görünüm "42:30" (saat 24'ü aşabilir)
+    public static void SetDuration(IXLCell cell, int? seconds)
+    {
+        if (seconds is null)
+        {
+            return;
+        }
+
+        cell.Value = TimeSpan.FromSeconds(seconds.Value);
+        cell.Style.NumberFormat.Format = "[h]:mm";
+        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+    }
+
+    // Ondalıklı sayı hücresi (gün sayısı gibi): "1,5"; tam sayıysa "2"
+    public static void SetDecimal(IXLCell cell, decimal value)
+    {
+        cell.Value = value;
+        cell.Style.NumberFormat.Format = "0.#";
+        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+    }
+
+    // Saat hücresi: "09:12"
+    public static void SetTime(IXLCell cell, TimeOnly? time)
+    {
+        if (time is null)
+        {
+            return;
+        }
+
+        cell.Value = time.Value.ToTimeSpan();
+        cell.Style.NumberFormat.Format = "hh:mm";
+        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+    }
+
     // Logoyu sol üste yerleştirir, ekrandaki genişliğini (piksel) döndürür.
     private static int AddLogo(IXLWorksheet sheet, byte[] logo)
     {

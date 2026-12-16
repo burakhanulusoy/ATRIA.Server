@@ -63,13 +63,11 @@ public interface IReportReadService
     Task<IReadOnlyDictionary<Guid, DateOnly>> GetEmploymentStartDatesAsync(
         Guid companyId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
 
-    // ---------- Şirket raporu ----------
-
-    // Raporun kapsamındaki kişiler: açık hesaplar (aktif ve ilk girişi bekleyen; taslak ve kapalı hariç).
+    // Raporun kapsamındaki kişiler: açık hesaplar (aktif ve ilk girişi bekleyen; taslak hariç).
     // departmentIds boşsa (null) şirketteki herkes (departmanı olmayanlar dahil).
+    // includeClosed: kapatılmış hesaplar da (müdürün Excel'i; ekranda hep false).
     Task<IReadOnlyList<ReportScopePerson>> GetReportPeopleAsync(
-        Guid companyId, IReadOnlyCollection<Guid>? departmentIds, CancellationToken cancellationToken = default);
-
+        Guid companyId, IReadOnlyCollection<Guid>? departmentIds, bool includeClosed = false, CancellationToken cancellationToken = default);
     // Şirketin departmanları ve yöneticileri (ada göre)
     Task<IReadOnlyList<ReportDepartmentRow>> GetReportDepartmentsAsync(Guid companyId, CancellationToken cancellationToken = default);
 
@@ -84,6 +82,22 @@ public interface IReportReadService
     // Görevlerim'de görünen görevlerden: bitiş tarihi [from, to] içinde olanlar ve tamamlanma anı [fromUtc, toUtc) içinde olanlar
     Task<IReadOnlyList<ReportTaskRow>> GetTasksForReportAsync(
         Guid companyId, Guid userId, DateOnly from, DateOnly to, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default);
+
+
+
+
+
+    // Şirket raporunun Excel'i, görev sütunları (kişiler için tek sorgu): tamamlanma anı [fromUtc, toUtc) içinde olan
+    // tamamlanmış görevler ve bugün itibarıyla geciken görevler (Görevlerim'de görünenler)
+    Task<IReadOnlyList<ReportPersonTaskRow>> GetTaskRowsForPeopleAsync(
+        Guid companyId, IReadOnlyCollection<Guid> userIds, DateTime fromUtc, DateTime toUtc, DateOnly today,
+        CancellationToken cancellationToken = default);
+
+
+
+
+
+
 }
 
 public record DailySummaryRow(
@@ -106,7 +120,10 @@ public record ReportScopePerson(
     Guid UserId,
     string FirstName,
     string LastName,
+    string Title,
     Guid? DepartmentId,
+    string? DepartmentName,
+    AccountStatus Status,
     PresenceStatus ChosenStatus)
 {
     public string FullName => $"{FirstName} {LastName}";
@@ -121,6 +138,12 @@ public record PendingLeaveCounts(int PendingManager, int PendingHumanResources);
 public record LeaveRangeRow(Guid UserId, DateOnly StartDate, DateOnly EndDate, HalfDayPart? HalfDay, LeaveType Type);
 
 public record ReportTaskRow(Guid Id, string Title, DateOnly DueDate, WorkTaskStatus Status, DateTime? CompletedAt);
+
+
+// Şirket raporunun Excel'i için görev satırı (kişi başına sayılar bellekte hesaplanır)
+public record ReportPersonTaskRow(Guid UserId, DateOnly DueDate, WorkTaskStatus Status, DateTime? CompletedAt);
+
+
 
 public record ActivityEventRow(Guid UserId, ActivityState State, DateTime OccurredAt);
 

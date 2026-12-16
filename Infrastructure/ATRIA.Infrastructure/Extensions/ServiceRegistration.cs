@@ -206,7 +206,8 @@ public static class ServiceRegistration
 
 
 
-
+        services.AddSingleton<ICompanyReportPdfRenderer, CompanyReportPdfRenderer>();     // Şirket raporu PDF'i
+        services.AddSingleton<ICompanyReportExcelExporter, CompanyReportExcelExporter>(); // Şirket raporu Excel'i (kişi bazında)
 
 
 
