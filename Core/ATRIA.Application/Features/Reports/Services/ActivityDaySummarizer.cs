@@ -78,7 +78,8 @@ public class ActivityDaySummarizer(
                 MeetingSeconds = timeline.MeetingSeconds,
                 CallSeconds = timeline.CallSeconds,
                 FirstOnlineAt = timeline.FirstOnlineAt,
-                LastOnlineAt = timeline.LastOnlineAt
+                LastOnlineAt = timeline.LastOnlineAt,
+                HourlyOnlineMinutes = HourlyActivity.OnlineMinutesByHour(timeline.Segments)
             });
         }
 

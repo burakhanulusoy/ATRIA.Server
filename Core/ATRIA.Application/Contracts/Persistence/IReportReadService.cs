@@ -52,8 +52,27 @@ public interface IReportReadService
     // Raporun başlığındaki kişi bilgisi (ad, soyad, unvan, departman). Kişi bu şirkette değilse null.
     Task<ReportPersonRow?> GetReportPersonAsync(Guid companyId, Guid userId, CancellationToken cancellationToken = default);
 
-    // Kişinin işe başlama tarihi (yoksa null). Bundan önceki günler "kayıt yok".
-    Task<DateOnly?> GetEmploymentStartDateAsync(Guid companyId, Guid userId, CancellationToken cancellationToken = default);
+    // Kişilerin işe başlama tarihleri (girilmemişse sözlükte yok). Bundan önceki günler "kayıt yok".
+    Task<IReadOnlyDictionary<Guid, DateOnly>> GetEmploymentStartDatesAsync(
+        Guid companyId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
+
+    // ---------- Şirket raporu ----------
+
+    // Raporun kapsamındaki kişiler: açık hesaplar (aktif ve ilk girişi bekleyen; taslak ve kapalı hariç).
+    // departmentIds boşsa (null) şirketteki herkes (departmanı olmayanlar dahil).
+    Task<IReadOnlyList<ReportScopePerson>> GetReportPeopleAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? departmentIds, CancellationToken cancellationToken = default);
+
+    // Şirketin departmanları ve yöneticileri (ada göre)
+    Task<IReadOnlyList<ReportDepartmentRow>> GetReportDepartmentsAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    // [fromUtc, toUtc) ile kesişen toplantılar: süre (sürüyorsa şimdiye kadar), kapasite ve gerçekten katılan kişi sayısı
+    Task<IReadOnlyList<MeetingStatsRow>> GetMeetingStatsBetweenAsync(
+        Guid companyId, DateTime fromUtc, DateTime toUtc, DateTime nowUtc, CancellationToken cancellationToken = default);
+
+    // Bekleyen izin talepleri: yöneticilerin onayında ve İK onayında (userIds boşsa şirketteki herkes)
+    Task<PendingLeaveCounts> GetPendingLeaveCountsAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default);
 
     // Görevlerim'de görünen görevlerden: bitiş tarihi [from, to] içinde olanlar ve tamamlanma anı [fromUtc, toUtc) içinde olanlar
     Task<IReadOnlyList<ReportTaskRow>> GetTasksForReportAsync(
@@ -70,7 +89,27 @@ public record DailySummaryRow(
     int MeetingSeconds,
     int CallSeconds,
     DateTime? FirstOnlineAt,
-    DateTime? LastOnlineAt);
+        DateTime? LastOnlineAt,
+    int[] HourlyOnlineMinutes);
+
+
+
+
+public record ReportScopePerson(
+    Guid UserId,
+    string FirstName,
+    string LastName,
+    Guid? DepartmentId,
+    PresenceStatus ChosenStatus)
+{
+    public string FullName => $"{FirstName} {LastName}";
+}
+
+public record ReportDepartmentRow(Guid Id, string Name, Guid? ManagerId, string? ManagerName);
+
+public record MeetingStatsRow(Guid MeetingId, string Title, DateTime StartedAt, DateTime EndAt, int Capacity, int AttendedCount);
+
+public record PendingLeaveCounts(int PendingManager, int PendingHumanResources);
 
 public record LeaveRangeRow(Guid UserId, DateOnly StartDate, DateOnly EndDate, HalfDayPart? HalfDay, LeaveType Type);
 

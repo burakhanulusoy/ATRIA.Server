@@ -59,6 +59,26 @@ public static class ReportEndpoints
 
 
 
+        // GET /api/reports/company?from=2026-12-01&to=2026-12-31&departmentId=...
+        // NE YAPAR: Şirket raporu (onaylı tasarım). Kartlar, departman karşılaştırması, şu an ofiste, bekleyen izinler,
+        //           ofis doluluğu (son 4 hafta, gün x saat) ve toplantı kapasitesi (sadece müdür).
+        // KİM: Müdür bütün şirket (departmentId ile süzer); departman yöneticisi sadece kendi departmanı (başka
+        //      departman isterse 403); İK ve çalışan 403.
+        // DÖNEM: Raporum ile aynı kurallar (boşsa bu ay, en fazla 12 ay).
+        reports.MapGet("/company", async (DateOnly? from, DateOnly? to, Guid? departmentId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetCompanyReportQuery(from, to, departmentId), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+
+
+
+
+
+
+
 
 
 

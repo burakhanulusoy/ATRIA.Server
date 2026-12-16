@@ -118,8 +118,9 @@ public static class ServiceRegistration
 
         services.AddScoped<ActivityDaySummarizer>();   // Bir şirketin bir gününü özetler
         services.AddScoped<ActivitySummaryJob>();      // Her gece 00:30: dünü özetle, süresi dolanları sil
+        services.AddScoped<ActivityPeriodLoader>();    // Bir dönemin aktiflik verisi (kişi kişi günler); raporların ortak hesabı
         services.AddScoped<PersonalReportBuilder>();   // Kişinin dönem raporu (Raporum, yöneticinin kişi raporu)
-
+        services.AddScoped<CompanyReportBuilder>();    // Şirket raporu (müdür bütün şirket, departman yöneticisi kendi departmanı)
 
         return services;
     }

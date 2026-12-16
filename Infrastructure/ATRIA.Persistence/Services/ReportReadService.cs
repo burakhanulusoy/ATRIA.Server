@@ -168,7 +168,7 @@ public class ReportReadService(AppDbContext context) : IReportReadService
         return await summaries
             .Select(s => new DailySummaryRow(
                 s.UserId, s.Date, s.PlannedWorkSeconds, s.OnlineSeconds, s.ActiveSeconds, s.AwaySeconds,
-                s.MeetingSeconds, s.CallSeconds, s.FirstOnlineAt, s.LastOnlineAt))
+                               s.MeetingSeconds, s.CallSeconds, s.FirstOnlineAt, s.LastOnlineAt, s.HourlyOnlineMinutes))
             .ToListAsync(cancellationToken);
     }
 
@@ -242,13 +242,99 @@ public class ReportReadService(AppDbContext context) : IReportReadService
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<DateOnly?> GetEmploymentStartDateAsync(Guid companyId, Guid userId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyDictionary<Guid, DateOnly>> GetEmploymentStartDatesAsync(
+     Guid companyId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
     {
-        return await context.EmployeeProfiles
+        var rows = await context.EmployeeProfiles
             .IgnoreQueryFilters([QueryFilterNames.Company])
-            .Where(p => p.CompanyId == companyId && p.UserId == userId)
-            .Select(p => p.StartDate)
-            .FirstOrDefaultAsync(cancellationToken);
+            .Where(p => p.CompanyId == companyId && userIds.Contains(p.UserId) && p.StartDate != null)
+            .Select(p => new { p.UserId, StartDate = p.StartDate!.Value })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(r => r.UserId)
+            .ToDictionary(g => g.Key, g => g.First().StartDate);
+    }
+
+    public async Task<IReadOnlyList<ReportScopePerson>> GetReportPeopleAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? departmentIds, CancellationToken cancellationToken = default)
+    {
+        var users = context.Users
+            .Where(u => u.CompanyId == companyId
+                        && (u.Status == AccountStatus.Active || u.Status == AccountStatus.PendingFirstLogin));
+
+        if (departmentIds is not null)
+        {
+            users = users.Where(u => u.DepartmentId != null && departmentIds.Contains(u.DepartmentId.Value));
+        }
+
+        return await users
+            .OrderBy(u => u.FirstName)
+            .ThenBy(u => u.LastName)
+            .Select(u => new ReportScopePerson(u.Id, u.FirstName, u.LastName, u.DepartmentId, u.ChosenStatus))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ReportDepartmentRow>> GetReportDepartmentsAsync(Guid companyId, CancellationToken cancellationToken = default)
+    {
+        return await context.Departments
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(d => d.CompanyId == companyId)
+            .OrderBy(d => d.Name)
+            .Select(d => new ReportDepartmentRow(
+                d.Id,
+                d.Name,
+                d.ManagerId,
+                d.Manager != null ? d.Manager.FirstName + " " + d.Manager.LastName : null))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MeetingStatsRow>> GetMeetingStatsBetweenAsync(
+        Guid companyId, DateTime fromUtc, DateTime toUtc, DateTime nowUtc, CancellationToken cancellationToken = default)
+    {
+        var rows = await context.Meetings
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(m => m.CompanyId == companyId
+                        && m.StartedAt < toUtc
+                        && (m.EndedAt == null || m.EndedAt > fromUtc))
+            .Select(m => new
+            {
+                m.Id,
+                m.Title,
+                m.StartedAt,
+                m.EndedAt,
+                m.Capacity,
+                // Gerçekten katılanlar: odaya en az bir kez bağlananlar
+                AttendedCount = m.Participants.Count(p => p.FirstJoinedAt != null)
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(r => new MeetingStatsRow(r.Id, r.Title, r.StartedAt, r.EndedAt ?? nowUtc, r.Capacity, r.AttendedCount))
+            .ToList();
+    }
+
+    public async Task<PendingLeaveCounts> GetPendingLeaveCountsAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default)
+    {
+        var leaves = context.LeaveRequests
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(l => l.CompanyId == companyId
+                        && (l.Status == LeaveStatus.PendingManager || l.Status == LeaveStatus.PendingHumanResources));
+
+        if (userIds is not null)
+        {
+            leaves = leaves.Where(l => userIds.Contains(l.UserId));
+        }
+
+        var counts = await leaves
+            .GroupBy(l => l.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+
+        return new PendingLeaveCounts(
+            counts.Where(c => c.Status == LeaveStatus.PendingManager).Sum(c => c.Count),
+            counts.Where(c => c.Status == LeaveStatus.PendingHumanResources).Sum(c => c.Count));
     }
 
     public async Task<IReadOnlyList<ReportTaskRow>> GetTasksForReportAsync(

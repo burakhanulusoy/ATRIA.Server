@@ -23,4 +23,8 @@ public class ActivityDailySummary : CompanyEntity
 
     public DateTime? FirstOnlineAt { get; set; }   // Mesai içinde ilk çevrimiçi anı (UTC)
     public DateTime? LastOnlineAt { get; set; }    // Mesai içinde son çevrimiçi anı (UTC)
+
+    // Saat saat çevrimiçi dakika (Türkiye saati; 24 eleman, [9] = 09:00-10:00). Sadece mesai içi, öğle arası hariç.
+    // Şirket raporundaki "Ofis doluluğu" ısı haritası bundan çıkar. Eski satırlarda boş dizi (0 sayılır).
+    public int[] HourlyOnlineMinutes { get; set; } = [];
 }
