@@ -12,8 +12,7 @@ namespace ATRIA.Application.Features.AuditLogs.Helpers;
 // AutoMapper değil: başlık, numara ve ikinci satır hesaplanıyor, elle yazmak daha açık.
 public static class AuditLogItemMapper
 {
-    private const string SystemActorDetail = "Sistem";
-
+    public const string SystemActorDetail = "Sistem";
     // Tablo satırı
     public static AuditLogListItemResult ToListItem(AuditLogListRow row)
     {

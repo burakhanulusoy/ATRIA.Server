@@ -7,7 +7,7 @@ namespace ATRIA.API.Endpoints.AuditLogs;
 
 // İŞLEM KAYDI: /api/audit-logs. Sadece müdür (yetki kontrolü handler'larda; diğer roller 403 ve bu deneme de kayda düşer).
 // Kararlar: proje notları, "İşlem kaydı kararları (17 Aralık 2026)" ve "İşlem kaydı 4. adım kararları".
-// Kartlar ve grafikler (summary, security) 4b'de, Excel 4c'de eklenecek.
+// Excel 4c'de eklenecek.
 public static class AuditLogEndpoints
 {
     public static void MapAuditLogEndpoints(this IEndpointRouteBuilder app)
@@ -45,5 +45,51 @@ public static class AuditLogEndpoints
             var response = await mediator.Send(new GetAuditLogQuery(id), cancellationToken);
             return response.ToHttpResult();
         });
+
+
+
+
+
+        // GET /api/audit-logs/summary?from=2026-11-18&to=2026-12-17
+        // NE YAPAR: Ekranın üst kısmı. Dört kart (toplam kayıt, kritik olay, başarısız giriş, kilitlenen hesap) ve önceki eşit
+        //           dönemin sayıları; günlük işlem grafiği (kategoriye göre, başarılı girişler hariç, isWorkDay ile hafta sonu ve
+        //           tatil); kategori dağılımı; dönemde işlem yapan herkes (sayısıyla); uyarı bandı (son 24 saatteki en fazla
+        //           3 Kritik olay, dönemden bağımsız; hedef müdürün kendisiyse concernsMe).
+        // DÖNEM: Liste ile aynı (boşsa son 30 gün, en fazla 12 ay).
+        // KİM: Sadece müdür.
+        // ANGULAR: İşlem kaydı sekmesinin kartları, "Günlük işlemler", "Kategoriye göre", "En çok işlem yapanlar" (ilk 5 ve
+        //          "Diğer N kişi"), uyarı bandı; "İşlemi yapan" süzgecinin açılır listesi de actors'tan dolar.
+        auditLogs.MapGet("/summary", async ([AsParameters] GetAuditLogSummaryQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // GET /api/audit-logs/security?from=2026-11-18&to=2026-12-17
+        // NE YAPAR: Güvenlik bölümü. Yetkisiz işlem ve istek sınırı sayıları, hesap bilgisi değişiklikleri (şifre, e-posta,
+        //           telefon), başarısız girişlerin saat dağılımı (24 dilim, Türkiye saati), en çok deneme gelen ilk 5 IP
+        //           (cihaz, deneme, hesap sayısı, son deneme, durum) ve "Diğer N adresten M deneme".
+        // DÖNEM: Liste ile aynı. KİM: Sadece müdür.
+        // ANGULAR: İşlem kaydı sekmesinin Güvenlik bölümü; summary ile paralel istenir. IP satırına tıklayınca liste
+        //          ip=ipAddressValue ile açılır; "Güvenlik kayıtlarını listele" category=Security.
+        auditLogs.MapGet("/security", async ([AsParameters] GetAuditLogSecurityQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+
+
+
+
+
+
+
+
+
+
+
     }
 }

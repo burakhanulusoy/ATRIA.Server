@@ -73,6 +73,11 @@ public static class AuditEvents
     public static readonly AuditEventDefinition Forbidden = new("security.forbidden", AuditCategory.Security, AuditSeverity.Important, "Yetkisiz işlem denemesi");
     public static readonly AuditEventDefinition RateLimited = new("security.rate_limited", AuditCategory.Security, AuditSeverity.Important, "İstek sınırına takıldı");
 
+    public static readonly AuditEventDefinition PasswordChanged = new("account.password_changed", AuditCategory.Security, AuditSeverity.Important, "Şifre değiştirildi");
+    public static readonly AuditEventDefinition EmailChanged = new("account.email_changed", AuditCategory.Security, AuditSeverity.Important, "E-posta adresi değiştirildi");
+    public static readonly AuditEventDefinition PhoneChanged = new("account.phone_changed", AuditCategory.Security, AuditSeverity.Important, "Telefon numarası değiştirildi");
+
+
     // Hepsi bir arada (kodla arama ve ileride Angular'a olay listesi vermek için).
     // DİKKAT: Bu liste yukarıdaki alanlardan SONRA yazılmalı; statik alanlar yukarıdan aşağıya sırayla dolar.
     public static readonly IReadOnlyList<AuditEventDefinition> All =
@@ -86,7 +91,8 @@ public static class AuditEvents
         EmployeeDocumentViewed, LeaveDocumentViewed, PersonReportViewed, PersonReportDownloaded,
         CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, PeopleListExported, MeetingHistoryExported,
         LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
-               InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited
+                            InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited,
+        PasswordChanged, EmailChanged, PhoneChanged
     ];
 
     private static readonly Dictionary<string, AuditEventDefinition> ByCode = All.ToDictionary(e => e.Code);

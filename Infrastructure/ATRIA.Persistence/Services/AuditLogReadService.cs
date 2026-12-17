@@ -2,8 +2,10 @@
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using ATRIA.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
+using System.Net;
 
 namespace ATRIA.Persistence.Services;
 
@@ -49,6 +51,62 @@ public class AuditLogReadService(AppDbContext context) : IAuditLogReadService
         return await context.AuditLogs
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+    }
+
+    public async Task<List<AuditLogStatRow>> GetStatRowsAsync(DateTime fromUtc, DateTime toUtc, AuditCategory? category, CancellationToken cancellationToken = default)
+    {
+        string loginCode = AuditEvents.LoginSucceeded.Code;
+        IQueryable<AuditLog> query = context.AuditLogs
+            .AsNoTracking()
+            .Where(a => a.OccurredAt >= fromUtc && a.OccurredAt < toUtc && a.EventCode != loginCode);
+
+        if (category.HasValue)
+        {
+            query = query.Where(a => a.Category == category.Value);
+        }
+
+        return await query
+            .Select(a => new AuditLogStatRow(
+                a.OccurredAt,
+                a.EventCode,
+                a.Category,
+                a.Severity,
+                a.ActorKind,
+                a.ActorUserId,
+                a.ActorName,
+                a.ActorRole,
+                a.TargetId,
+                a.TargetName,
+                a.IpAddress,
+                a.Device))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> CountEventAsync(string eventCode, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default)
+    {
+        return await context.AuditLogs
+            .AsNoTracking()
+            .CountAsync(a => a.EventCode == eventCode && a.OccurredAt >= fromUtc && a.OccurredAt < toUtc, cancellationToken);
+    }
+
+    public async Task<List<AuditLog>> GetLatestBySeverityAsync(AuditSeverity severity, DateTime sinceUtc, int count, CancellationToken cancellationToken = default)
+    {
+        return await context.AuditLogs
+            .AsNoTracking()
+            .Where(a => a.Severity == severity && a.OccurredAt >= sinceUtc)
+            .OrderByDescending(a => a.OccurredAt)
+            .ThenByDescending(a => a.Number)
+            .Take(count)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<DateTime?> GetLastTimeByIpAsync(string eventCode, IPAddress ipAddress, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default)
+    {
+        // (IpAddress, OccurredAt) indeksi kullanılır
+        return await context.AuditLogs
+            .AsNoTracking()
+            .Where(a => a.EventCode == eventCode && a.IpAddress == ipAddress && a.OccurredAt >= fromUtc && a.OccurredAt < toUtc)
+            .MaxAsync(a => (DateTime?)a.OccurredAt, cancellationToken);
     }
 
     // Liste ve Excel'in ortak süzgeci (4c Excel de bunu kullanacak)

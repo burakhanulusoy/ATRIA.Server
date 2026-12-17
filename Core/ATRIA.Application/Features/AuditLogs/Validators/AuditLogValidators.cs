@@ -5,28 +5,11 @@ using FluentValidation;
 
 namespace ATRIA.Application.Features.AuditLogs.Validators;
 
-// İşlem kaydı listesi ve Excel'in (4c) ortak süzgeç kuralları. Boş tarihler önce doldurulur (AuditLogPeriod.Resolve).
-public abstract class AuditLogFilterValidator<T> : AbstractValidator<T> where T : IAuditLogFilter
+// İşlem kaydı uçlarının ortak dönem kuralları (liste, özet, güvenlik, Excel). Boş tarihler önce doldurulur (AuditLogPeriod.Resolve).
+public abstract class AuditLogPeriodValidator<T> : AbstractValidator<T> where T : IAuditLogPeriod
 {
-    public const int SearchMaxLength = 100;
-
-    protected AuditLogFilterValidator()
+    protected AuditLogPeriodValidator()
     {
-        RuleFor(x => x.Category)
-            .IsInEnum().When(x => x.Category.HasValue).WithMessage("Kategori geçersiz.");
-
-        RuleFor(x => x.Severity)
-            .IsInEnum().When(x => x.Severity.HasValue).WithMessage("Önem geçersiz.");
-
-        RuleFor(x => x.ActorKind)
-            .IsInEnum().When(x => x.ActorKind.HasValue).WithMessage("İşlemi yapan türü geçersiz.");
-
-        RuleFor(x => x.Ip)
-            .Must(AuditLogFilterBuilder.IsValidIp).WithMessage("IP adresi geçersiz.");
-
-        RuleFor(x => x.Search)
-            .MaximumLength(SearchMaxLength).WithMessage($"Arama en fazla {SearchMaxLength} karakter olabilir.");
-
         RuleFor(x => x)
             .Must(HaveOrderedDates)
             .WithMessage("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
@@ -50,6 +33,30 @@ public abstract class AuditLogFilterValidator<T> : AbstractValidator<T> where T 
     }
 }
 
+// Liste ve Excel'in (4c) süzgeç kuralları: dönem + kategori, önem, işlemi yapan türü, IP ve arama
+public abstract class AuditLogFilterValidator<T> : AuditLogPeriodValidator<T> where T : IAuditLogFilter
+{
+    public const int SearchMaxLength = 100;
+
+    protected AuditLogFilterValidator()
+    {
+        RuleFor(x => x.Category)
+            .IsInEnum().When(x => x.Category.HasValue).WithMessage("Kategori geçersiz.");
+
+        RuleFor(x => x.Severity)
+            .IsInEnum().When(x => x.Severity.HasValue).WithMessage("Önem geçersiz.");
+
+        RuleFor(x => x.ActorKind)
+            .IsInEnum().When(x => x.ActorKind.HasValue).WithMessage("İşlemi yapan türü geçersiz.");
+
+        RuleFor(x => x.Ip)
+            .Must(AuditLogFilterBuilder.IsValidIp).WithMessage("IP adresi geçersiz.");
+
+        RuleFor(x => x.Search)
+            .MaximumLength(SearchMaxLength).WithMessage($"Arama en fazla {SearchMaxLength} karakter olabilir.");
+    }
+}
+
 public class GetAuditLogsValidator : AuditLogFilterValidator<GetAuditLogsQuery>
 {
     public GetAuditLogsValidator()
@@ -57,4 +64,12 @@ public class GetAuditLogsValidator : AuditLogFilterValidator<GetAuditLogsQuery>
         RuleFor(x => x.Page)
             .GreaterThanOrEqualTo(1).When(x => x.Page.HasValue).WithMessage("Sayfa numarası 1 ya da daha büyük olmalı.");
     }
+}
+
+public class GetAuditLogSummaryValidator : AuditLogPeriodValidator<GetAuditLogSummaryQuery>
+{
+}
+
+public class GetAuditLogSecurityValidator : AuditLogPeriodValidator<GetAuditLogSecurityQuery>
+{
 }
