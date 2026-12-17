@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Helpers;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Helpers;
@@ -145,7 +146,7 @@ public class LoginAuditService(
             AttemptCountText: userManager.Options.Lockout.MaxFailedAccessAttempts.ToString(Turkish),
             LockedAtText: AppTimeZone.ToTurkeyTime(DateTime.UtcNow).ToString("d MMMM yyyy, HH:mm", Turkish),
             UnlocksAtText: FormatUnlockTime(user),
-            IpAddressText: requestContext.IpAddress?.ToString() ?? UnknownText,
+            IpAddressText: IpAddressDisplay.Format(requestContext.IpAddress),
             DeviceText: requestContext.Device ?? UnknownText);
 
         return new LockEmailPlan(email, "Gönderildi");

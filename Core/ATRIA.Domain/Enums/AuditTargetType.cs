@@ -10,5 +10,6 @@ public enum AuditTargetType
     Holiday = 5,
     Document = 6,      // Özlük belgesi ya da izin belgesi
     Report = 7,        // Rapor, izin defteri, toplantı kayıtları dosyası
-    IpAddress = 8      // Bir IP adresi (aynı adresten yoğun giriş denemesi)
+    IpAddress = 8,     // Bir IP adresi (aynı adresten yoğun giriş denemesi)
+    ApiEndpoint = 9    // Bir API adresi (yetkisiz işlem, geçersiz token, istek sınırı): "GET /api/audit-logs"
 }

@@ -31,7 +31,7 @@ public static class AuditLogItemMapper
             Summary = log.Summary,
             Changes = log.Changes,
             Details = log.Details,
-            IpAddress = log.IpAddress?.ToString(),
+            IpAddress = IpAddressDisplay.Format(log.IpAddress),
             Device = log.Device
         };
     }

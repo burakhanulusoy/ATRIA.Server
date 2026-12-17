@@ -1,6 +1,7 @@
 using ATRIA.API.BackgroundServices;
 using ATRIA.API.ExceptionHandlers;
 using ATRIA.API.Hubs;
+using ATRIA.API.Middlewares;
 using ATRIA.API.Registrations;
 using ATRIA.Application.Contracts.Realtime;
 using ATRIA.Application.Extensions;
@@ -29,6 +30,9 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
+
+// İstek sınırı (429) ve güvenlik olaylarının işlem kaydı (geçersiz token, yetkisiz işlem, istek sınırı).
+builder.Services.AddSecurityAudit();
 
 // Yetki kuralları (policy'ler + "her şey varsayılan olarak korumalı" kuralı).
 builder.Services.AddAuthorizationPolicies();
@@ -112,6 +116,13 @@ if (!app.Environment.IsDevelopment())
 
 // 4) KİMLİK DOĞRULAMA: "Sen kimsin?" Token'ı okur, doğrular, HttpContext.User'ı doldurur.
 app.UseAuthentication();
+
+
+// 4b) İSTEK SINIRI: kimlik belli olduktan sonra (genel sınır kişi başına sayılır), endpoint çalışmadan önce.
+app.UseRateLimiter();
+
+// 4c) 403 KAYDI: yetkiden ÖNCE durur ki hem yetki kuralının hem handler'ın döndüğü 403'ü görsün.
+app.UseMiddleware<ForbiddenAuditMiddleware>();
 
 // 5) YETKİ: "Buna iznin var mı?" Endpoint'in kuralına bakar; uymuyorsa 401/403 döner, endpoint hiç çalışmaz.
 //    Sıra önemli: önce kim olduğunu bilmeliyiz, sonra yetkisine bakabiliriz.

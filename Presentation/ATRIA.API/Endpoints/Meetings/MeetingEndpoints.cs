@@ -351,7 +351,8 @@ public static class MeetingEndpoints
 
             await mediator.Send(new ProcessLiveKitWebhookCommand(webhookEvent), cancellationToken);
             return Results.Ok();
-        }).AllowAnonymous();
+        }).AllowAnonymous()
+        .DisableRateLimiting();   // LiveKit bir toplantıda saniyede çok olay gönderebilir; sınır dışı
 
 
         // POST /api/meetings/{id}/leave

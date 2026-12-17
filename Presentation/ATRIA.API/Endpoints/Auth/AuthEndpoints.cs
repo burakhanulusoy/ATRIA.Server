@@ -1,5 +1,6 @@
 ﻿using ATRIA.API.Authorization;
 using ATRIA.API.Extensions;
+using ATRIA.API.Security;
 using ATRIA.Application.Features.Auth.Commands;
 using MediatR;
 
@@ -21,8 +22,8 @@ public static class AuthEndpoints
             var response = await mediator.Send(command);
             return response.ToHttpResult();
         })
-        .AllowAnonymous();
-
+               .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Login);
 
         // POST /api/auth/kvkk-consent → KVKK onayı
         // FirstLoginSetup: ilk girişi bitmemiş (sınırlı) token da kabul edilir.
@@ -39,7 +40,8 @@ public static class AuthEndpoints
             var response = await mediator.Send(command);
             return response.ToHttpResult();
         })
-        .RequireAuthorization(Policies.FirstLoginSetup);
+                .RequireAuthorization(Policies.FirstLoginSetup)
+        .RequireRateLimiting(RateLimitPolicies.Auth);
 
         // POST /api/auth/refresh → yeni access token
         // AllowAnonymous: access token'ın süresi dolmuş olabilir; kimliği refresh token'dan buluyoruz.
@@ -48,7 +50,8 @@ public static class AuthEndpoints
             var response = await mediator.Send(command);
             return response.ToHttpResult();
         })
-        .AllowAnonymous();
+                .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Auth);
 
         // POST /api/auth/logout → refresh token'ı iptal et
         auth.MapPost("/logout", async (LogoutCommand command, IMediator mediator) =>
