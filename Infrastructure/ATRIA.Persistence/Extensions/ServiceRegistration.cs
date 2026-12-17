@@ -90,6 +90,8 @@ public static class ServiceRegistration
 
         services.AddScoped<IAuditLogStore, AuditLogStore>();                // (YENİ) İşlem kaydı: sadece ekleme ve okuma
 
+        services.AddScoped<IAuditLogReadService, AuditLogReadService>();    // İşlem kaydı ekranı: liste, ayrıntı (kartlar 4b, Excel 4c)
+
         return services;
     }
 }

@@ -1,0 +1,49 @@
+﻿using ATRIA.API.Authorization;
+using ATRIA.API.Extensions;
+using ATRIA.Application.Features.AuditLogs.Queries;
+using MediatR;
+
+namespace ATRIA.API.Endpoints.AuditLogs;
+
+// İŞLEM KAYDI: /api/audit-logs. Sadece müdür (yetki kontrolü handler'larda; diğer roller 403 ve bu deneme de kayda düşer).
+// Kararlar: proje notları, "İşlem kaydı kararları (17 Aralık 2026)" ve "İşlem kaydı 4. adım kararları".
+// Kartlar ve grafikler (summary, security) 4b'de, Excel 4c'de eklenecek.
+public static class AuditLogEndpoints
+{
+    public static void MapAuditLogEndpoints(this IEndpointRouteBuilder app)
+    {
+        RouteGroupBuilder auditLogs = app.MapGroup("/api/audit-logs")
+            .WithTags("AuditLogs")
+            .RequireAuthorization(Policies.CompanyUser);
+
+
+        // GET /api/audit-logs?from=2026-11-18&to=2026-12-17&category=Security&severity=Critical&actorUserId=...
+        //                    &actorKind=System&targetId=...&ip=203.0.113.47&search=izin&includeLogins=true&page=1
+        // NE YAPAR: Şirketin işlem kayıtları, yeniden eskiye, 20'li sayfa. Satırda zaman, olay (başlık, özet, kod),
+        //           işlemi yapan (ad ve ikinci satır), hedef ve önem. Ayrıntı, IP ve cihaz /{id}'de.
+        // SÜZGEÇ: Tarih boşsa son 30 gün, en fazla 12 ay (Türkiye günleri). Başarılı girişler includeLogins=true değilse gizli.
+        //         search: işlemi yapan, hedef, özet, olay kodu ve başlığında; "K-2026-018452" ya da "18452" kayıt numarasında.
+        //         actorKind: System ("Atria (otomatik)"), Anonymous ("Oturum açılmadı"), User.
+        // KİM: Sadece müdür.
+        // ANGULAR: Şirket yönetimi > İşlem kaydı sekmesindeki "Kayıtlar" tablosu, süzgeçler ve sayfalama. Ayrıntı panelindeki
+        //          "Bu kişiyle ilgili kayıtlar" targetId, "Bu kullanıcının yaptığı işlemler" actorUserId,
+        //          "Bu IP adresinin bütün kayıtları" ip (ayrıntıdaki ipAddressValue) ile bu ucu çağırır.
+        auditLogs.MapGet("", async ([AsParameters] GetAuditLogsQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // GET /api/audit-logs/{id}
+        // NE YAPAR: Bir kaydın ayrıntısı: kayıt no, zaman, işlemi yapan, hedef, önce / sonra değerleri, ek bilgiler,
+        //           IP ve cihaz; Kritik güvenlik olaylarında kural metni (rule).
+        // KİM: Sadece müdür. Başka şirketin kaydı 404.
+        // ANGULAR: Tablodan bir satıra tıklayınca sağda açılan ayrıntı paneli.
+        auditLogs.MapGet("/{id:guid}", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetAuditLogQuery(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+    }
+}

@@ -61,11 +61,13 @@ public static class AuditEvents
     public static readonly AuditEventDefinition LoginFailed = new("auth.login_failed", AuditCategory.Security, AuditSeverity.Info, "Başarısız giriş");
     public static readonly AuditEventDefinition AccountLocked = new("auth.account_locked", AuditCategory.Security, AuditSeverity.Important, "Hesap kilitlendi");
     public static readonly AuditEventDefinition AccountUnlocked = new("auth.account_unlocked", AuditCategory.Security, AuditSeverity.Info, "Hesap kilidi açıldı");
-    public static readonly AuditEventDefinition FailedLoginBurst = new("auth.failed_login_burst", AuditCategory.Security, AuditSeverity.Critical, "Yoğun başarısız giriş");
-    public static readonly AuditEventDefinition MultiAccountAttempt = new("auth.multi_account_attempt", AuditCategory.Security, AuditSeverity.Critical, "Birden çok hesap denendi");
+    public static readonly AuditEventDefinition FailedLoginBurst = new("auth.failed_login_burst", AuditCategory.Security, AuditSeverity.Critical, "Yoğun başarısız giriş",
+    "Aynı IP adresinden 5 dakikada 10'dan fazla başarısız giriş.");
+    public static readonly AuditEventDefinition MultiAccountAttempt = new("auth.multi_account_attempt", AuditCategory.Security, AuditSeverity.Critical, "Birden çok hesap denendi",
+    "Aynı IP adresinden 5 dakikada 3 ya da daha çok farklı hesaba giriş denendi.");
+    public static readonly AuditEventDefinition RefreshTokenReused = new("auth.refresh_token_reused", AuditCategory.Security, AuditSeverity.Critical, "Kullanılmış oturum anahtarı tekrar denendi",
+    "Daha önce kullanılmış bir oturum anahtarı tekrar gönderildi; anahtar çalınmış olabilir, hesabın bütün oturumları kapatıldı.");
 
-
-    public static readonly AuditEventDefinition RefreshTokenReused = new("auth.refresh_token_reused", AuditCategory.Security, AuditSeverity.Critical, "Kullanılmış oturum anahtarı tekrar denendi");
     public static readonly AuditEventDefinition InitialPasswordSet = new("auth.initial_password_set", AuditCategory.Security, AuditSeverity.Info, "İlk şifre belirlendi");
     public static readonly AuditEventDefinition InvalidToken = new("auth.invalid_token", AuditCategory.Security, AuditSeverity.Important, "Geçersiz oturum anahtarı");
     public static readonly AuditEventDefinition Forbidden = new("security.forbidden", AuditCategory.Security, AuditSeverity.Important, "Yetkisiz işlem denemesi");

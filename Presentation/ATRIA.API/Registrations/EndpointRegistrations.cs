@@ -1,4 +1,5 @@
-﻿using ATRIA.API.Endpoints.Auth;
+﻿using ATRIA.API.Endpoints.AuditLogs;
+using ATRIA.API.Endpoints.Auth;
 using ATRIA.API.Endpoints.Calls;
 using ATRIA.API.Endpoints.CompanySettings;
 using ATRIA.API.Endpoints.Departments;
@@ -30,7 +31,7 @@ public static class EndpointRegistrations
         app.MapMeetingEndpoints();
         app.MapCallEndpoints();
         app.MapReportEndpoints();
-
+        app.MapAuditLogEndpoints();
 
         // Sadece geliştirmede: örnek veri üretme ve silme (/api/dev). Canlıda tanımlanmaz.
         if (app.ServiceProvider.GetRequiredService<IWebHostEnvironment>().IsDevelopment())

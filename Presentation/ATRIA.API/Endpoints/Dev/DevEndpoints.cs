@@ -3,11 +3,8 @@ using ATRIA.API.Extensions;
 using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
-using ATRIA.Application.Features.AuditLogs.Helpers;
-using ATRIA.Application.Features.AuditLogs.Results;
 using ATRIA.Application.Features.Reports.Jobs;
 using ATRIA.Domain.Constants;
-using ATRIA.Domain.Entities;
 
 namespace ATRIA.API.Endpoints.Dev;
 
@@ -76,25 +73,7 @@ public static class DevEndpoints
 
 
 
-        // GET /api/dev/audit-logs
-        // NE YAPAR: Şirketin en yeni 20 işlem kaydını döner (numara, başlık, işlemi yapan, hedef, önce / sonra, IP, cihaz).
-        //           İşlem kaydı altyapısını denemek için; asıl liste, kartlar ve Excel uçları 4. adımda.
-        // KİM: Müdür. ANGULAR: kullanılmaz.
-        dev.MapGet("/audit-logs", async (
-            ICurrentUserService currentUser,
-            IAuditLogStore auditLogStore,
-            CancellationToken cancellationToken) =>
-        {
-            if (!currentUser.IsInRole(RoleNames.Manager))
-            {
-                return BaseResult<List<AuditLogItemResult>>.Forbidden("İşlem kaydını sadece müdür görebilir.").ToHttpResult();
-            }
 
-            List<AuditLog> logs = await auditLogStore.GetLatestAsync(20, cancellationToken);
-            List<AuditLogItemResult> items = logs.Select(AuditLogItemMapper.ToResult).ToList();
-
-            return BaseResult<List<AuditLogItemResult>>.Success(items).ToHttpResult();
-        });
 
 
 

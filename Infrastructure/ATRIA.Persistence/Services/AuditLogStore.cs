@@ -17,15 +17,7 @@ public class AuditLogStore(AppDbContext context) : IAuditLogStore
         context.AuditLogs.Add(log);
     }
 
-    public async Task<List<AuditLog>> GetLatestAsync(int count, CancellationToken cancellationToken = default)
-    {
-        // Şirket filtresi açık: sadece giriş yapanın şirketi. Numara sırası kayıt sırasıdır.
-        return await context.AuditLogs
-            .AsNoTracking()
-            .OrderByDescending(a => a.Number)
-            .Take(count)
-            .ToListAsync(cancellationToken);
-    }
+
 
     public async Task<int> DeleteExpiredAsync(Guid companyId, DateTime beforeUtc, CancellationToken cancellationToken = default)
     {
