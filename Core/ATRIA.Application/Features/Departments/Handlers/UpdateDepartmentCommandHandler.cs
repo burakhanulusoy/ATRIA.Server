@@ -1,7 +1,11 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Departments.Commands;
 using ATRIA.Application.Features.Messaging.Helpers;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using AutoMapper;
@@ -13,6 +17,7 @@ public class UpdateDepartmentCommandHandler(
     IRepository<Department> repository,
     IUnitOfWork unitOfWork,
     IMapper mapper,
+    IAuditLog auditLog,
     IRepository<Conversation> conversationRepository)
     : IRequestHandler<UpdateDepartmentCommand, BaseResult<object>>
 {
@@ -38,6 +43,11 @@ public class UpdateDepartmentCommandHandler(
                 $"Kapasite, departmandaki kişi sayısının ({memberCount}) altına düşürülemez.");
         }
 
+        // İşlem kaydı için değişiklikten ÖNCEKİ değerler
+        var changes = new AuditChangeList();
+        changes.Track("Ad", department.Name, request.Name);
+        changes.Track("Kapasite", AuditValueFormat.People(department.Capacity), AuditValueFormat.People(request.Capacity));
+
         // 3) İstekteki Name ve Capacity'yi mevcut departmanın üzerine yaz (Id hariç, profilde Ignore ettik).
         mapper.Map(request, department);
 
@@ -49,6 +59,20 @@ public class UpdateDepartmentCommandHandler(
         {
             channel.Name = ChannelNames.ForDepartment(department.Name);
             channel.Description = ChannelNames.DescriptionForDepartment(department.Name);
+        }
+
+        // Bir şey değiştiyse kayda yaz (departmanla aynı SaveChanges'te)
+        if (changes.HasChanges)
+        {
+            await auditLog.AddAsync(new AuditEntry
+            {
+                Event = AuditEvents.DepartmentUpdated,
+                TargetType = AuditTargetType.Department,
+                TargetId = department.Id,
+                TargetName = department.Name,
+                Summary = changes.BuildSummary(),
+                Changes = changes.Items
+            }, cancellationToken);
         }
 
         // not al: Modified

@@ -1,8 +1,12 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using AutoMapper;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
@@ -13,6 +17,7 @@ public class CreatePersonDraftHandler(
     UserManager<AppUser> userManager,
     IRepository<EmployeeProfile> profileRepository,
     IRepository<Company> companyRepository,
+    IAuditLog auditLog,
     ICurrentUserService currentUser,
     IMapper mapper) : IRequestHandler<CreatePersonDraftCommand, BaseResult<Guid>>
 {
@@ -64,6 +69,17 @@ public class CreatePersonDraftHandler(
         // CreateAsync kullanıcıyı eklerken bağlı profili de ekler, UserId'yi EF Core kendisi doldurur.
         // İkisi aynı SaveChanges'te olduğu için ya ikisi de kaydedilir ya hiçbiri (transaction gerekmez).
         user.Profile = profile;
+
+
+        // İşlem kaydı: CreateAsync aynı DbContext'in SaveChanges'ini çağırır, kayıt taslakla birlikte yazılır.
+        await auditLog.AddAsync(new AuditEntry
+        {
+            Event = AuditEvents.DraftCreated,
+            TargetType = AuditTargetType.Person,
+            TargetId = user.Id,
+            TargetName = user.FullName,
+            TargetDetail = "Taslak"
+        }, cancellationToken);
 
         // ŞİFRESİZ oluşturma: taslağın şifresi yok, giriş yapamaz. Geçici şifre hesap açılırken üretilecek.
         IdentityResult result = await userManager.CreateAsync(user);

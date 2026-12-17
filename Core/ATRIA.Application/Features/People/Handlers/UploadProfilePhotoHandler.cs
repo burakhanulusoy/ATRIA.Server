@@ -1,7 +1,10 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Helpers;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
@@ -13,6 +16,7 @@ namespace ATRIA.Application.Features.People.Handlers;
 public class UploadProfilePhotoHandler(
     UserManager<AppUser> userManager,
     IImageStorage imageStorage,
+    IAuditLog auditLog, AuditPersonDescriber personDescriber,
     ICurrentUserService currentUser,
     ILogger<UploadProfilePhotoHandler> logger) : IRequestHandler<UploadProfilePhotoCommand, BaseResult<string>>
 {
@@ -42,6 +46,23 @@ public class UploadProfilePhotoHandler(
         string newPath = await imageStorage.UploadProfilePhotoAsync(user.CompanyId.Value, user.Id, request.Content, request.ContentType, cancellationToken);
 
         user.ProfilePhotoPath = newPath;
+
+
+        // İşlem kaydı (İK ya da müdür başkasının fotoğrafını değiştirdiyse; kişinin kendi fotoğrafı kayda girmez).
+        // UpdateAsync aynı DbContext'in SaveChanges'ini çağırır, kayıt fotoğrafla birlikte yazılır.
+        if (user.Id != currentUser.UserId)
+        {
+            await auditLog.AddAsync(new AuditEntry
+            {
+                Event = AuditEvents.PhotoChanged,
+                TargetType = AuditTargetType.Person,
+                TargetId = user.Id,
+                TargetName = user.FullName,
+                TargetDetail = await personDescriber.DescribeAsync(user),
+                Summary = "Yüklendi"
+            }, cancellationToken);
+        }
+
         IdentityResult result = await userManager.UpdateAsync(user);
         if (!result.Succeeded)
         {

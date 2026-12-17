@@ -1,10 +1,13 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.CompanySettings.Commands;
 using ATRIA.Application.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -14,6 +17,7 @@ public class UploadCompanyLogoHandler(
     IRepository<Company> companyRepository,
     IImageStorage imageStorage,
     IUnitOfWork unitOfWork,
+    IAuditLog auditLog,
     ICurrentUserService currentUser,
     ILogger<UploadCompanyLogoHandler> logger) : IRequestHandler<UploadCompanyLogoCommand, BaseResult<string>>
 {
@@ -69,6 +73,19 @@ public class UploadCompanyLogoHandler(
         try
         {
             company.LogoUrl = newLogoUrl;
+
+
+            // İşlem kaydı: logoyla aynı SaveChanges'te yazılır
+            await auditLog.AddAsync(new AuditEntry
+            {
+                Event = AuditEvents.LogoChanged,
+                TargetType = AuditTargetType.Company,
+                TargetId = company.Id,
+                TargetName = "Şirket logosu",
+                TargetDetail = company.Name,
+                Summary = oldLogoUrl is null ? "Logo eklendi" : "Logo değiştirildi"
+            }, cancellationToken);
+
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch

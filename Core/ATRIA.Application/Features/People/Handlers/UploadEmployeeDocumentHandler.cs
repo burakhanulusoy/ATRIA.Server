@@ -1,6 +1,10 @@
 ﻿using ATRIA.Application.Base;
+using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Helpers;
 using ATRIA.Domain.Constants;
@@ -16,6 +20,7 @@ public class UploadEmployeeDocumentHandler(
     IRepository<EmployeeDocument> documentRepository,
     IDocumentStorage documentStorage,
     IUnitOfWork unitOfWork,
+    IAuditLog auditLog, AuditPersonDescriber personDescriber,
     ICurrentUserService currentUser) : IRequestHandler<UploadEmployeeDocumentCommand, BaseResult<Guid>>
 {
     public async Task<BaseResult<Guid>> Handle(UploadEmployeeDocumentCommand request, CancellationToken cancellationToken)
@@ -74,6 +79,20 @@ public class UploadEmployeeDocumentHandler(
             }
 
             documentRepository.Add(document);
+
+
+            // İşlem kaydı: belgeyle aynı SaveChanges'te yazılır
+            await auditLog.AddAsync(new AuditEntry
+            {
+                Event = AuditEvents.DocumentUploaded,
+                TargetType = AuditTargetType.Person,
+                TargetId = user.Id,
+                TargetName = user.FullName,
+                TargetDetail = await personDescriber.DescribeAsync(user),
+                Summary = DocumentTypeNames.Get(document.Type),
+                Details = BuildAuditDetails(document, previous is not null)
+            }, cancellationToken);
+
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
         catch
@@ -85,5 +104,28 @@ public class UploadEmployeeDocumentHandler(
         }
 
         return BaseResult<Guid>.Success(document.Id);
+    }
+
+
+    // Belge türü, dosya adı, varsa geçerlilik tarihi ve eskisinin yerine mi geldiği
+    private static List<AuditLogDetail> BuildAuditDetails(EmployeeDocument document, bool replacedPrevious)
+    {
+        var details = new List<AuditLogDetail>
+        {
+            new() { Label = "Belge", Value = DocumentTypeNames.Get(document.Type) },
+            new() { Label = "Dosya", Value = document.FileName }
+        };
+
+        if (document.ExpiresOn.HasValue)
+        {
+            details.Add(new AuditLogDetail { Label = "Geçerlilik", Value = AuditValueFormat.Date(document.ExpiresOn)! });
+        }
+
+        if (replacedPrevious)
+        {
+            details.Add(new AuditLogDetail { Label = "Önceki belge", Value = "Geçmişe alındı" });
+        }
+
+        return details;
     }
 }

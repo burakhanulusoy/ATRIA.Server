@@ -2,8 +2,11 @@
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Extensions;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Helpers;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
@@ -16,6 +19,8 @@ public class ResendTemporaryPasswordHandler(
     UserManager<AppUser> userManager,
     IRepository<Company> companyRepository,
     IEmailService emailService,
+    IAuditLog auditLog,
+    AuditPersonDescriber personDescriber,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser) : IRequestHandler<ResendTemporaryPasswordCommand, BaseResult<string>>
 {
@@ -42,8 +47,28 @@ public class ResendTemporaryPasswordHandler(
 
         string temporaryPassword = TemporaryPasswordGenerator.Create();
 
+
+        // İşlem kaydı: kilitliyse kilit de açılacak, kayda yazılır. Kayıt şifreyle aynı işlemde yazılır;
+        // e-posta gönderilemezse ikisi de geri alınır.
+        var details = new List<AuditLogDetail>();
+        if (await userManager.IsLockedOutAsync(user))
+        {
+            details.Add(new AuditLogDetail { Label = "Kilit", Value = "Hesap kilidi de açıldı" });
+        }
+
+        var auditEntry = new AuditEntry
+        {
+            Event = AuditEvents.TemporaryPasswordResent,
+            TargetType = AuditTargetType.Person,
+            TargetId = user.Id,
+            TargetName = user.FullName,
+            TargetDetail = await personDescriber.DescribeAsync(user),
+            Details = details
+        };
+
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
+            await auditLog.AddAsync(auditEntry, cancellationToken);
             // Eski şifreyi kaldır, yenisini ekle: eski geçici şifre artık çalışmaz
             (await userManager.RemovePasswordAsync(user)).EnsureSucceeded();
             (await userManager.AddPasswordAsync(user, temporaryPassword)).EnsureSucceeded();

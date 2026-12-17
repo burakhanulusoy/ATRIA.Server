@@ -1,9 +1,14 @@
 ﻿using ATRIA.Application.Base;
+using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Extensions;
+using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Application.Features.People.Commands;
+using ATRIA.Application.Features.People.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -15,6 +20,7 @@ namespace ATRIA.Application.Features.People.Handlers;
 
 public class UpdateWorkInfoHandler(
     UserManager<AppUser> userManager,
+    IAuditLog auditLog,
     IRepository<Department> departmentRepository,
     IRepository<EmployeeProfile> profileRepository,
     IUnitOfWork unitOfWork,
@@ -106,6 +112,10 @@ public class UpdateWorkInfoHandler(
         }
 
 
+        // İşlem kaydı için değişiklikten ÖNCEKİ hal (departman adı sadece taslakta değişebilir)
+        WorkInfoSnapshot before = WorkInfoSnapshot.Take(user, profile);
+        string? previousDepartmentName = await FindPreviousDepartmentNameAsync(user, department);
+
         // 6) Yeni değerleri yaz: departman ve ünvan -> AppUser; tarih, sözleşme, izin -> EmployeeProfile
         mapper.Map(request, user);
         mapper.Map(request, profile);
@@ -113,8 +123,36 @@ public class UpdateWorkInfoHandler(
         // 7) Rol (sadece taslakta değişebilir; açık hesapta yukarıda aynı olduğu garanti edildi) + kayıt
         bool roleChanged = !(currentRoles.Count == 1 && currentRoles[0] == request.Role);
 
+        var changes = new AuditChangeList();
+        changes.Track("Departman", previousDepartmentName, department.Name);
+        if (roleChanged)
+        {
+            string? previousRole = currentRoles.Count > 0 ? AuditValueFormat.Text(DisplayNames.ForRole(currentRoles[0])) : null;
+            changes.Track("Rol", previousRole, DisplayNames.ForRole(request.Role));
+        }
+
+        before.TrackChangesTo(WorkInfoSnapshot.Take(user, profile), changes);
+
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
+            // İşlem kaydı: kayıt, rol ve kullanıcıyla aynı işlemde yazılır
+            if (changes.HasChanges)
+            {
+                await auditLog.AddAsync(new AuditEntry
+                {
+                    Event = AuditEvents.WorkInfoChanged,
+                    TargetType = AuditTargetType.Person,
+                    TargetId = user.Id,
+                    TargetName = user.FullName,
+                    TargetDetail = isDraft ? "Taslak" : department.Name,
+                    Summary = changes.BuildSummary(),
+                    Changes = changes.Items,
+                    Details = BuildEntitlementDetails(entitlementChange),
+                    // İK rolü geniş yetki demek: verilirse Kritik
+                    Severity = roleChanged && request.Role == RoleNames.HumanResources ? AuditSeverity.Critical : null
+                }, cancellationToken);
+            }
+
             if (roleChanged)
             {
                 if (currentRoles.Count > 0)
@@ -137,5 +175,38 @@ public class UpdateWorkInfoHandler(
         }
 
         return BaseResult<bool>.Success(true);
+    }
+
+
+    // Departman değişiyorsa (sadece taslakta) eskisinin adı; değişmiyorsa yenisinin adı (kayda satır girmez)
+    private async Task<string?> FindPreviousDepartmentNameAsync(AppUser user, Department newDepartment)
+    {
+        if (user.DepartmentId == newDepartment.Id)
+        {
+            return newDepartment.Name;
+        }
+
+        if (user.DepartmentId is null)
+        {
+            return null;
+        }
+
+        Department? previous = await departmentRepository.GetByIdAsync(user.DepartmentId.Value);
+        return previous?.Name;
+    }
+
+    // Yıllık izin hakkı gerekçeyle değiştiyse kaydın ayrıntısı: gerekçe ve hangi yıldan geçerli olduğu
+    private static List<AuditLogDetail> BuildEntitlementDetails(LeaveEntitlementChange? entitlementChange)
+    {
+        if (entitlementChange is null)
+        {
+            return [];
+        }
+
+        return
+        [
+            new AuditLogDetail { Label = "Yıllık izin gerekçesi", Value = entitlementChange.Reason },
+            new AuditLogDetail { Label = "Geçerli olduğu yıl", Value = entitlementChange.EffectiveYear.ToString() }
+        ];
     }
 }

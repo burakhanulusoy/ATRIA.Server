@@ -1,8 +1,12 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Departments.Commands;
 using ATRIA.Application.Features.Messaging.Helpers;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using AutoMapper;
@@ -14,6 +18,7 @@ public class CreateDepartmentCommandHandler(
     IRepository<Department> departmentRepository,
     IRepository<Conversation> conversationRepository,
     IUnitOfWork unitOfWork,
+    IAuditLog auditLog,
     ICurrentUserService currentUser,
     IMapper mapper) : IRequestHandler<CreateDepartmentCommand, BaseResult<Guid>>
 {
@@ -47,6 +52,20 @@ public class CreateDepartmentCommandHandler(
             Name = ChannelNames.ForDepartment(department.Name),
             Description = ChannelNames.DescriptionForDepartment(department.Name)
         });
+        // İşlem kaydı: departman ve kanalıyla aynı SaveChanges'te yazılır
+        await auditLog.AddAsync(new AuditEntry
+        {
+            Event = AuditEvents.DepartmentCreated,
+            TargetType = AuditTargetType.Department,
+            TargetId = department.Id,
+            TargetName = department.Name,
+            Details =
+            [
+                new AuditLogDetail { Label = "Kapasite", Value = AuditValueFormat.People(department.Capacity) },
+                new AuditLogDetail { Label = "Kat", Value = $"{department.Floor}. kat" }
+            ]
+        }, cancellationToken);
+
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return BaseResult<Guid>.Success(department.Id);

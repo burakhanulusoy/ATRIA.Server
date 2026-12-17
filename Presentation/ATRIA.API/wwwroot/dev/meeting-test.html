@@ -868,7 +868,18 @@
                                 }
                             });
 
-                            await connection.start();
+                            // Sınırlı token (KVKK onayı ya da ilk şifre bekleniyor) hub'a bağlanamaz: 403. Sessizce kalmasın, yazsın.
+                            try {
+                                await connection.start();
+                            } catch (error) {
+                                document.getElementById('me').textContent = 'Bağlanılamadı';
+                                if (String(error).includes('403')) {
+                                    log('Bağlanılamadı (403): bu token sınırlı. Önce KVKK onayı gerekiyor: POST /api/auth/kvkk-consent, sonra yeni token\'ı yapıştır.');
+                                } else {
+                                    log('Bağlanılamadı: ' + error);
+                                }
+                                return;
+                            }
                             document.getElementById('me').textContent = 'Bağlandın · Id: ' + myId;
                             log('Canlı bildirimlere bağlandın');
                             loadMeetings();

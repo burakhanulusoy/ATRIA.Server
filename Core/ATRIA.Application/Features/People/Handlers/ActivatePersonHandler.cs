@@ -3,6 +3,8 @@ using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Extensions;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Helpers;
 using ATRIA.Application.Features.People.Results;
@@ -18,6 +20,7 @@ namespace ATRIA.Application.Features.People.Handlers;
 public class ActivatePersonHandler(
     UserManager<AppUser> userManager,
     IRepository<Company> companyRepository,
+    IAuditLog auditLog,
     IRepository<Department> departmentRepository,
     IRepository<EmployeeProfile> profileRepository,
     IRepository<EmployeeDocument> documentRepository,
@@ -93,6 +96,8 @@ public class ActivatePersonHandler(
         // ---------- 5) KAYIT + E-POSTA (tek transaction) ----------
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
+            // İşlem kaydı: hesapla aynı işlemde yazılır; e-posta gönderilemezse ikisi de geri alınır
+            await auditLog.AddAsync(BuildAuditEntry(user, department, role, loginName), cancellationToken);
             // Şifreyi ekler (hash'leyerek) ve kullanıcıyı kaydeder (UserName, LoginName, Status da kaydedilir)
             (await userManager.AddPasswordAsync(user, temporaryPassword)).EnsureSucceeded();
 
@@ -237,5 +242,34 @@ public class ActivatePersonHandler(
             (await userManager.RemoveFromRoleAsync(oldManager, RoleNames.DepartmentManager)).EnsureSucceeded();
             (await userManager.AddToRoleAsync(oldManager, RoleNames.Employee)).EnsureSucceeded();
         }
+    }
+
+
+    // Kayıtta kullanıcı adı, rol ve departman; departman yöneticisi olarak açıldıysa önceki yönetici.
+    // İK hesabı açıldıysa Kritik (geniş yetki devreye giriyor).
+    private static AuditEntry BuildAuditEntry(AppUser user, Department department, string? role, string loginName)
+    {
+        var details = new List<AuditLogDetail>
+        {
+            new() { Label = "Kullanıcı adı", Value = loginName },
+            new() { Label = "Rol", Value = DisplayNames.ForRole(role) },
+            new() { Label = "Departman", Value = department.Name }
+        };
+
+        if (role == RoleNames.DepartmentManager && department.Manager is not null && department.Manager.Id != user.Id)
+        {
+            details.Add(new AuditLogDetail { Label = "Önceki departman yöneticisi", Value = $"{department.Manager.FullName}, artık Çalışan" });
+        }
+
+        return new AuditEntry
+        {
+            Event = AuditEvents.AccountActivated,
+            TargetType = AuditTargetType.Person,
+            TargetId = user.Id,
+            TargetName = user.FullName,
+            TargetDetail = department.Name,
+            Details = details,
+            Severity = role == RoleNames.HumanResources ? AuditSeverity.Critical : null
+        };
     }
 }

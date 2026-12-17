@@ -2,6 +2,8 @@
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Extensions;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Results;
 using ATRIA.Domain.Constants;
@@ -14,6 +16,7 @@ namespace ATRIA.Application.Features.People.Handlers;
 
 public class CloseAccountHandler(
     UserManager<AppUser> userManager,
+    IAuditLog auditLog,
     IRepository<Department> departmentRepository,
     IRepository<RefreshToken> refreshTokenRepository,
     IUnitOfWork unitOfWork,
@@ -91,6 +94,18 @@ public class CloseAccountHandler(
 
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
+
+            // İşlem kaydı: kapatmayla aynı işlemde yazılır. İK hesabı kapatıldıysa Kritik.
+            await auditLog.AddAsync(new AuditEntry
+            {
+                Event = AuditEvents.AccountClosed,
+                TargetType = AuditTargetType.Person,
+                TargetId = user.Id,
+                TargetName = user.FullName,
+                TargetDetail = department?.Name,
+                Details = BuildAuditDetails(activeTokens.Count, wasManager ? department!.Name : null),
+                Severity = roles.Contains(RoleNames.HumanResources) ? AuditSeverity.Critical : null
+            }, cancellationToken);
             // Kullanıcı + departman + token değişiklikleri aynı SaveChanges'te
             (await userManager.UpdateAsync(user)).EnsureSucceeded();
 
@@ -99,5 +114,23 @@ public class CloseAccountHandler(
         }, cancellationToken);
 
         return BaseResult<ManagerVacancyResult>.Success(new ManagerVacancyResult(wasManager, wasManager ? department!.Name : null));
+    }
+
+
+
+    // Kayıttaki ayrıntılar: kaç oturum kapandı, yöneticiyse hangi departman yöneticisiz kaldı
+    private static List<AuditLogDetail> BuildAuditDetails(int closedSessions, string? departmentLeftWithoutManager)
+    {
+        var details = new List<AuditLogDetail>
+        {
+            new() { Label = "Kapatılan oturum", Value = closedSessions.ToString() }
+        };
+
+        if (departmentLeftWithoutManager is not null)
+        {
+            details.Add(new AuditLogDetail { Label = "Yöneticisiz kalan departman", Value = departmentLeftWithoutManager });
+        }
+
+        return details;
     }
 }

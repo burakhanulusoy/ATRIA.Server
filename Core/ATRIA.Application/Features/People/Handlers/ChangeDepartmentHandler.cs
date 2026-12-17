@@ -1,7 +1,11 @@
 ﻿using ATRIA.Application.Base;
+using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Extensions;
+using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Results;
 using ATRIA.Domain.Constants;
@@ -14,6 +18,7 @@ namespace ATRIA.Application.Features.People.Handlers;
 
 public class ChangeDepartmentHandler(
     UserManager<AppUser> userManager,
+    IAuditLog auditLog,
     IRepository<Department> departmentRepository,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser) : IRequestHandler<ChangeDepartmentCommand, BaseResult<ManagerVacancyResult>>
@@ -61,9 +66,13 @@ public class ChangeDepartmentHandler(
         // Eski departman: kişi onun yöneticisi mi?
         Department? oldDepartment = await departmentRepository.GetByIdAsync(user.DepartmentId.Value);
         bool wasManager = oldDepartment is not null && oldDepartment.ManagerId == user.Id;
+        bool demoted = wasManager && await userManager.IsInRoleAsync(user, RoleNames.DepartmentManager);
+
 
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
+            // İşlem kaydı: departman, rol ve yöneticilikle aynı işlemde yazılır
+            await auditLog.AddAsync(BuildAuditEntry(user, oldDepartment, newDepartment, wasManager, demoted), cancellationToken);
             if (wasManager)
             {
                 // Yöneticilik boşalır; kişi yeni departmanda çalışan olarak başlar
@@ -88,4 +97,37 @@ public class ChangeDepartmentHandler(
 
         return BaseResult<ManagerVacancyResult>.Success(new ManagerVacancyResult(wasManager, wasManager ? oldDepartment!.Name : null));
     }
+
+
+    // "Departman: Yazılım → Maliye"; yöneticiyse rolü de değişir ve eski departman yöneticisiz kalır
+    private static AuditEntry BuildAuditEntry(AppUser user, Department? oldDepartment, Department newDepartment, bool wasManager, bool demoted)
+    {
+        var changes = new AuditChangeList();
+        changes.Track("Departman", oldDepartment?.Name, newDepartment.Name);
+        if (demoted)
+        {
+            changes.Track("Rol", DisplayNames.ForRole(RoleNames.DepartmentManager), DisplayNames.ForRole(RoleNames.Employee));
+        }
+
+        var details = new List<AuditLogDetail>();
+        if (wasManager)
+        {
+            details.Add(new AuditLogDetail { Label = "Yöneticisiz kalan departman", Value = oldDepartment!.Name });
+        }
+
+        return new AuditEntry
+        {
+            Event = AuditEvents.PersonDepartmentChanged,
+            TargetType = AuditTargetType.Person,
+            TargetId = user.Id,
+            TargetName = user.FullName,
+            TargetDetail = newDepartment.Name,
+            Summary = changes.BuildSummary(),
+            Changes = changes.Items,
+            Details = details
+        };
+    }
+
+
+
 }

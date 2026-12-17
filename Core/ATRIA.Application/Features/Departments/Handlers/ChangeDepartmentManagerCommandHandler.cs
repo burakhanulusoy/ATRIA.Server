@@ -1,7 +1,11 @@
 ﻿using ATRIA.Application.Base;
+using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Extensions;
+using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Departments.Commands;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
@@ -15,6 +19,7 @@ public class ChangeDepartmentManagerCommandHandler(
     IRepository<Department> departmentRepository,
     UserManager<AppUser> userManager,
     IUnitOfWork unitOfWork,
+    IAuditLog auditLog,
     ICurrentUserService currentUser)
     : IRequestHandler<ChangeDepartmentManagerCommand, BaseResult<object>>
 {
@@ -61,12 +66,20 @@ public class ChangeDepartmentManagerCommandHandler(
 
         AppUser? oldManager = department.Manager;
 
+
+        // İşlem kaydı: rol değişimleri ÖNCEDEN hesaplanır (aşağıdaki Promote/Demote ile aynı kural)
+        bool newManagerPromoted = await userManager.IsInRoleAsync(newManager, RoleNames.Employee);
+        bool oldManagerDemoted = oldManager != null && await userManager.IsInRoleAsync(oldManager, RoleNames.DepartmentManager);
+        AuditEntry auditEntry = BuildAuditEntry(department, oldManager, newManager, newManagerPromoted, oldManagerDemoted);
+
         // ---------- 3) DEĞİŞİKLİK (tek transaction) ----------
         // Bütün kontroller yukarıda bitti; buraya sadece "yapılacak işler" giriyor.
         // Rol işlemleri ve departman kaydı ya birlikte olur ya hiçbiri olmaz.
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             await PromoteToDepartmentManagerAsync(newManager);
+            // Kayıt rollerle ve departmanla aynı işlemde yazılır
+            await auditLog.AddAsync(auditEntry, cancellationToken);
 
             if (oldManager != null)
             {
@@ -79,6 +92,39 @@ public class ChangeDepartmentManagerCommandHandler(
         }, cancellationToken);
 
         return BaseResult<object>.Success();
+    }
+
+
+    // "Yönetici: Zeynep Arslan → Ahmet Yılmaz"; iki kişinin rol değişimi ayrıntıda
+    private static AuditEntry BuildAuditEntry(Department department, AppUser? oldManager, AppUser newManager, bool newManagerPromoted, bool oldManagerDemoted)
+    {
+        var changes = new AuditChangeList();
+        changes.Track("Yönetici", oldManager?.FullName, newManager.FullName);
+
+        string managerRole = DisplayNames.ForRole(RoleNames.DepartmentManager);
+        string employeeRole = DisplayNames.ForRole(RoleNames.Employee);
+
+        var details = new List<AuditLogDetail>();
+        if (newManagerPromoted)
+        {
+            details.Add(new AuditLogDetail { Label = newManager.FullName, Value = $"{employeeRole} → {managerRole}" });
+        }
+
+        if (oldManagerDemoted)
+        {
+            details.Add(new AuditLogDetail { Label = oldManager!.FullName, Value = $"{managerRole} → {employeeRole}" });
+        }
+
+        return new AuditEntry
+        {
+            Event = AuditEvents.DepartmentManagerChanged,
+            TargetType = AuditTargetType.Department,
+            TargetId = department.Id,
+            TargetName = department.Name,
+            Summary = changes.BuildSummary(),
+            Changes = changes.Items,
+            Details = details
+        };
     }
 
     // Çalışansa "Departman yöneticisi" yap. Müdür ya da İK'ysa rolüne dokunma (zaten daha geniş yetkisi var).
