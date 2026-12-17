@@ -1,14 +1,18 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Leaves.Commands;
 using ATRIA.Application.Features.Leaves.Helpers;
 using ATRIA.Application.Features.Leaves.Results;
 using ATRIA.Application.Features.Leaves.Services;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
+using System.Globalization;
 
 namespace ATRIA.Application.Features.Leaves.Handlers;
 
@@ -25,6 +29,8 @@ public class AdjustLeaveBalanceHandler(
     LeaveHistoryFactory historyFactory,
     LeaveNotificationService notifications,
     IUnitOfWork unitOfWork,
+    IAuditLog auditLog,
+    AuditPersonDescriber personDescriber,
     ICurrentUserService currentUser) : IRequestHandler<AdjustLeaveBalanceCommand, BaseResult<LeaveBalanceResult>>
 {
     public async Task<BaseResult<LeaveBalanceResult>> Handle(AdjustLeaveBalanceCommand request, CancellationToken cancellationToken)
@@ -85,6 +91,27 @@ public class AdjustLeaveBalanceHandler(
         };
 
         adjustmentRepository.Add(adjustment);
+
+
+        // İşlem kaydı: düzeltmeyle aynı SaveChanges'te yazılır. Özet: "+2 gün (2026)"
+        string daysText = FormatSignedDays(adjustment.Days);
+        await auditLog.AddAsync(new AuditEntry
+        {
+            Event = AuditEvents.LeaveBalanceAdjusted,
+            TargetType = AuditTargetType.Person,
+            TargetId = employee.Id,
+            TargetName = employee.FullName,
+            TargetDetail = await personDescriber.DescribeAsync(employee),
+            Summary = $"{daysText} ({adjustment.Year})",
+            Details =
+            [
+                new AuditLogDetail { Label = "Yıl", Value = adjustment.Year.ToString(CultureInfo.InvariantCulture) },
+                new AuditLogDetail { Label = "Gün", Value = daysText },
+                new AuditLogDetail { Label = "Gerekçe", Value = adjustment.Reason }
+            ]
+        }, cancellationToken);
+
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         // ---------- 5) GÜNCEL BAKİYE + BİLDİRİM ----------
@@ -93,4 +120,14 @@ public class AdjustLeaveBalanceHandler(
 
         return BaseResult<LeaveBalanceResult>.Success(balance);
     }
+
+
+    // "+2 gün", "-0,5 gün" (Türkçe ondalık virgül)
+    private static string FormatSignedDays(decimal days)
+    {
+        string sign = days > 0 ? "+" : string.Empty;
+        return $"{sign}{days.ToString("0.#", CultureInfo.GetCultureInfo("tr-TR"))} gün";
+    }
+
+
 }

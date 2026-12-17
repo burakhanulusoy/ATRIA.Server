@@ -3,6 +3,7 @@ using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Leaves.Commands;
 using ATRIA.Application.Features.Leaves.Helpers;
 using ATRIA.Application.Features.Leaves.Results;
@@ -32,6 +33,7 @@ public class DecideLeaveRequestHandler(
     LeaveHistoryFactory historyFactory,
     LeaveNotificationService notifications,
     IUnitOfWork unitOfWork,
+    IAuditLog auditLog,
     ICurrentUserService currentUser,
     IMapper mapper) : IRequestHandler<DecideLeaveRequestCommand, BaseResult<LeaveRequestResult>>
 {
@@ -86,6 +88,15 @@ public class DecideLeaveRequestHandler(
         leave.Status = newStatus;
         historyRepository.Add(decision);
 
+
+        // İşlem kaydı: kararla aynı SaveChanges'te yazılır (iki kişi aynı anda karar verirse ikisi de geri alınır)
+        await auditLog.AddAsync(LeaveAuditEntries.Create(
+            request.Approve ? AuditEvents.LeaveApproved : AuditEvents.LeaveRejected,
+            owner,
+            leave,
+            DescribeStep(action, humanResourcesDecidesManagerStep),
+            BuildNoteDetails(note)), cancellationToken);
+
         // Başka biri aynı anda karar verdiyse burada DbUpdateConcurrencyException fırlar (xmin kontrolü,
         // LeaveRequestConfiguration'a bak). GlobalExceptionHandler bunu 409'a çevirir; ikinci karar kaydedilmez.
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -125,6 +136,40 @@ public class DecideLeaveRequestHandler(
         }
 
         return (LeaveAction.HumanResourcesRejected, LeaveStatus.Rejected);
+    }
+
+    // Kayıttaki adım: "Yönetici onayı, İK onayı bekleniyor", "İK onayı, izin kesinleşti"...
+    private static string DescribeStep(LeaveAction action, bool humanResourcesDecidesManagerStep)
+    {
+        if (action == LeaveAction.ManagerApproved)
+        {
+            return "Yönetici onayı, İK onayı bekleniyor";
+        }
+
+        if (action == LeaveAction.ManagerRejected)
+        {
+            return "Yönetici reddi";
+        }
+
+        string noManager = humanResourcesDecidesManagerStep ? " (departmanın yöneticisi yok)" : string.Empty;
+        if (action == LeaveAction.HumanResourcesApproved)
+        {
+            return $"İK onayı{noManager}, izin kesinleşti";
+        }
+
+        return $"İK reddi{noManager}";
+    }
+
+    // Karar notu (retteki gerekçe ya da onaydaki not) varsa ayrıntıda
+    private static List<AuditLogDetail> BuildNoteDetails(string? note)
+    {
+        var details = new List<AuditLogDetail>();
+        if (note is not null)
+        {
+            details.Add(new AuditLogDetail { Label = "Not", Value = note });
+        }
+
+        return details;
     }
 
     // Kişi bu talebe şu an karar veremiyor. Hangi cevap doğru?

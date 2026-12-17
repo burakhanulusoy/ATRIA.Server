@@ -2,11 +2,13 @@
 using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Leaves.Commands;
 using ATRIA.Application.Features.Leaves.Helpers;
 using ATRIA.Application.Features.Leaves.Results;
 using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Application.Features.Office.Services;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using AutoMapper;
@@ -28,6 +30,7 @@ public class CancelLeaveRequestHandler(
     PresenceService presenceService,
     LeaveNotificationService notifications,
     IUnitOfWork unitOfWork,
+        IAuditLog auditLog,
     ICurrentUserService currentUser,
     IMapper mapper) : IRequestHandler<CancelLeaveRequestCommand, BaseResult<LeaveRequestResult>>
 {
@@ -61,6 +64,17 @@ public class CancelLeaveRequestHandler(
 
         leave.Status = LeaveStatus.Cancelled;
         historyRepository.Add(cancellation);
+
+        // İşlem kaydı: sadece İK'nın başlamış izni iptali (kişinin kendi geri çekmesi ve iptali izin geçmişinde var)
+        if (leave.UserId != userId)
+        {
+            await auditLog.AddAsync(LeaveAuditEntries.Create(
+                AuditEvents.LeaveCancelled,
+                owner,
+                leave,
+                "Başlamış izin iptal edildi",
+                [new AuditLogDetail { Label = "Gerekçe", Value = reason ?? string.Empty }]), cancellationToken);
+        }
 
         // Aynı anda biri onay verdiyse xmin tutmaz → 409 (GlobalExceptionHandler)
         await unitOfWork.SaveChangesAsync(cancellationToken);

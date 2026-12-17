@@ -1,11 +1,14 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Leaves.Commands;
 using ATRIA.Application.Features.Leaves.Helpers;
 using ATRIA.Application.Features.Leaves.Results;
 using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Application.Features.Office.Services;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using AutoMapper;
@@ -26,6 +29,7 @@ public class ShortenLeaveRequestHandler(
     LeaveHistoryFactory historyFactory,
     LeaveNotificationService notifications,
     IUnitOfWork unitOfWork,
+    IAuditLog auditLog,
     ICurrentUserService currentUser,
     IMapper mapper) : IRequestHandler<ShortenLeaveRequestCommand, BaseResult<LeaveRequestResult>>
 {
@@ -79,9 +83,25 @@ public class ShortenLeaveRequestHandler(
 
         DateOnly previousEndDate = leave.EndDate;   // Durum yayını için: izin bugünü kapsıyor muydu?
 
+
+        // İşlem kaydı için önce / sonra: "Bitiş: 20 Aralık 2026 → 18 Aralık 2026", "Gün: 5 iş günü → 3 iş günü"
+        var changes = new AuditChangeList();
+        changes.Track("Bitiş", AuditValueFormat.Date(leave.EndDate), AuditValueFormat.Date(request.NewEndDate));
+        changes.Track("Gün", LeaveFormatter.FormatDays(leave.Days), LeaveFormatter.FormatDays(newDays));
+
         leave.EndDate = request.NewEndDate;
         leave.Days = newDays;
         historyRepository.Add(shortening);
+
+
+        // Kayıt kısaltmayla aynı SaveChanges'te yazılır
+        await auditLog.AddAsync(LeaveAuditEntries.Create(
+            AuditEvents.LeaveShortened,
+            owner,
+            leave,
+            changes.BuildSummary(),
+            [new AuditLogDetail { Label = "Gerekçe", Value = request.Reason!.Trim() }],
+            changes.Items), cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

@@ -38,7 +38,15 @@ public static class AuditValueFormat
 
         return "Kapalı";
     }
+    public static string YesNo(bool value)
+    {
+        if (value)
+        {
+            return "Evet";
+        }
 
+        return "Hayır";
+    }
     public static string? Time(TimeOnly? value)
     {
         return value?.ToString("HH:mm", Turkish);
