@@ -35,6 +35,9 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         // Şirketin kayıtları, yeniden eskiye (liste ekranı) ve saklama süresi dolanların silinmesi
         builder.HasIndex(a => new { a.CompanyId, a.OccurredAt });
 
+        // Bir IP'nin son dakikalardaki giriş denemeleri (yoğun deneme tespiti, her başarısız girişte çalışır)
+        builder.HasIndex(a => new { a.IpAddress, a.OccurredAt });
+
         // Şirket silinmez ama yine de kaydı olan şirket silinemesin
         builder.HasOne<Company>()
             .WithMany()

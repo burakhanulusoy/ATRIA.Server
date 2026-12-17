@@ -333,7 +333,30 @@ public static class EmailTemplates
             ButtonPath: "/leaves"));
     }
 
+    // ================== GÜVENLİK E-POSTALARI ==================
 
+    // Hesap sahibine: art arda hatalı şifre girildi, hesap geçici olarak kilitlendi.
+    // Şifre ya da kod yazılmaz; sadece ne olduğu, ne zaman, nereden ve ne yapması gerektiği.
+    public static (string Subject, string HtmlBody, string TextBody) AccountLocked(AccountLockedEmail email, string appUrl)
+    {
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: "Hesabınız geçici olarak kilitlendi",
+            Heading: "Hesabınız geçici olarak kilitlendi",
+            Intro: $"Hesabınıza art arda {email.AttemptCountText} kez hatalı şifreyle giriş denendi. Güvenliğiniz için hesabınız {email.UnlocksAtText} saatine kadar kilitlendi.",
+            Preheader: $"{email.LockedAtText} · {email.IpAddressText}",
+            Rows:
+            [
+                ("Zaman", email.LockedAtText),
+                ("Kilidin açılacağı saat", email.UnlocksAtText),
+                ("IP adresi", email.IpAddressText),
+                ("Cihaz", email.DeviceText)
+            ],
+            Notes: [("Bu denemeler size ait değilse", "Şifrenizi değiştirin ve şirketinizin yöneticisine ya da İK'ya haber verin.")],
+            ButtonText: "Atria'ya git",
+            ButtonPath: "/",
+            TableTitle: "Giriş denemesi",
+            Category: "Güvenlik bildirimi"));
+    }
     // ================== İZİN: ORTAK PARÇALAR (YENİ) ==================
 
     // Bir izin e-postasının değişen kısımları. Sadece bu dosyanın içinde kullanılır (private).
@@ -344,8 +367,10 @@ public static class EmailTemplates
         string Preheader,
         IReadOnlyList<(string Label, string Value)> Rows,    // "İzin bilgileri" tablosunun satırları
         IReadOnlyList<(string Label, string Value)> Notes,   // Tablonun altındaki not kutuları
-        string ButtonText,
-        string ButtonPath);
+               string ButtonText,
+        string ButtonPath,
+        string TableTitle = "İzin bilgileri",     // Bilgi tablosunun başlığı
+        string Category = "İzin bildirimi");      // Logonun sağındaki etiket
 
     // Bilgi tablosunun satırları. actorLabel verilirse kararı veren de yazılır ("Reddeden: Gül Kara · İnsan Kaynakları").
     private static List<(string Label, string Value)> LeaveRows(LeaveEmail email, bool includeEmployee, string? actorLabel)
@@ -395,6 +420,7 @@ public static class EmailTemplates
         string toName = WebUtility.HtmlEncode(recipientName);                  // eskisi: email.ToName
         string companyName = WebUtility.HtmlEncode(recipientCompanyName);      // eskisi: email.CompanyName
         string buttonText = WebUtility.HtmlEncode(content.ButtonText);
+        string tableTitle = WebUtility.HtmlEncode(content.TableTitle);
         string encodedUrl = WebUtility.HtmlEncode(url);
 
         // Bilgi satırları (etiketler sabit metin, değerler kodlanır)
@@ -418,13 +444,13 @@ public static class EmailTemplates
             <p style="margin:0 0 14px;">Merhaba {{toName}},</p>
             <p style="margin:0 0 28px;">{{intro}}</p>
 
-            <!-- İZİN BİLGİLERİ TABLOSU -->
+            <!-- BİLGİ TABLOSU -->
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {{Border}};">
               <tr>
                 <td colspan="2" style="padding:12px 20px;background-color:{{TableHeaderBackground}};border-bottom:1px solid {{Border}};
                                        font-family:{{FontStack}};font-size:12px;font-weight:600;letter-spacing:0.6px;
                                        text-transform:uppercase;color:#475467;">
-                  İzin bilgileri
+                 {{tableTitle}}
                 </td>
               </tr>
               {{rowsHtml}}
@@ -459,7 +485,7 @@ public static class EmailTemplates
 
         string footerNote = $"Bu e-posta {companyName} tarafından Atria üzerinden otomatik olarak gönderilmiştir; lütfen yanıtlamayın.";
 
-        string html = Layout(WebUtility.HtmlEncode(content.Preheader), "İzin bildirimi", contentHtml, footerNote);
+        string html = Layout(WebUtility.HtmlEncode(content.Preheader), WebUtility.HtmlEncode(content.Category), contentHtml, footerNote);
 
         // Düz metin sürümü (HTML'siz)
         var text = new StringBuilder();

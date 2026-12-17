@@ -23,4 +23,5 @@ public class AuditEntry
     public AuditSeverity? Severity { get; init; }      // Katalogdaki önemi YÜKSELTMEK için (müdür hesabı kilitlendi: Kritik)
     public Guid? CompanyId { get; init; }              // Token'sız istekte şirket biliniyorsa (başarısız giriş, 2. adım)
     public AuditActorKind? ActorKind { get; init; }    // Boşsa: giriş yapılmışsa Kişi, yapılmamışsa Sistem
+    public Guid? ActorUserId { get; init; }            // Token henüz yokken işlemi yapan kişi (başarılı giriş); ad ve rol veritabanından
 }

@@ -34,7 +34,24 @@ public interface IEmailService
     // (YENİ) Çalışana: "Yıllık izin hakkınız güncellendi"
     Task SendLeaveEntitlementChangedAsync(LeaveBalanceEmail email, CancellationToken cancellationToken = default);
 
+    // ---------- GÜVENLİK E-POSTALARI ----------
+    // Hesap sahibine: "Hesabınız geçici olarak kilitlendi" (art arda hatalı şifre); zaman, IP ve cihazla
+    Task SendAccountLockedAsync(AccountLockedEmail email, CancellationToken cancellationToken = default);
+
 }
+
+
+
+// Hesap kilitlendi e-postasının verileri (hepsi ekrana hazır metin; LeaveEmail'deki açıklama burada da geçerli).
+public record AccountLockedEmail(
+    string ToEmail,
+    string ToName,
+    string CompanyName,
+    string AttemptCountText,   // "5"
+    string LockedAtText,       // "17 Aralık 2026, 14:17" (Türkiye saati)
+    string UnlocksAtText,      // "14:32"
+    string IpAddressText,      // "88.241.12.7" ya da "Bilinmiyor"
+    string DeviceText);        // "Chrome · Windows" ya da "Bilinmiyor"
 
 // "Atria hesabınız hazır" e-postasının verileri ("Yeni şirket kur" tasarımındaki e-posta).
 public record LoginCredentialsEmail(

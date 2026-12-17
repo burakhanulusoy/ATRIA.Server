@@ -9,5 +9,6 @@ public enum AuditTargetType
     LeaveRequest = 4,
     Holiday = 5,
     Document = 6,      // Özlük belgesi ya da izin belgesi
-    Report = 7         // Rapor, izin defteri, toplantı kayıtları dosyası
+    Report = 7,        // Rapor, izin defteri, toplantı kayıtları dosyası
+    IpAddress = 8      // Bir IP adresi (aynı adresten yoğun giriş denemesi)
 }

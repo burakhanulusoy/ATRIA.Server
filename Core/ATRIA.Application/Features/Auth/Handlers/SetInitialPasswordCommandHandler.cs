@@ -1,6 +1,8 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Commands;
 using ATRIA.Application.Features.Auth.Helpers;
 using ATRIA.Application.Features.Auth.Results;
@@ -17,7 +19,8 @@ public class SetInitialPasswordCommandHandler(
     ICurrentUserService currentUser,
     IJwtService jwtService,
     IRepository<Company> companyRepository,
-    IImageStorage imageStorage)
+    IImageStorage imageStorage,
+    IAuditLog auditLog)
     : IRequestHandler<SetInitialPasswordCommand, BaseResult<LoginResult>>
 {
     public async Task<BaseResult<LoginResult>> Handle(SetInitialPasswordCommand request, CancellationToken cancellationToken)
@@ -65,6 +68,18 @@ public class SetInitialPasswordCommandHandler(
         //    Neden ChangePasswordAsync değil? O metot mevcut şifreyi de ister; tasarımda yeni şifre + tekrarı var.
         user.PasswordHash = userManager.PasswordHasher.HashPassword(user, request.NewPassword);
         user.Status = AccountStatus.Active;
+
+        // İşlem kaydı. Aşağıdaki UpdateSecurityStampAsync aynı DbContext'in SaveChanges'ini çağırır;
+        // kayıt şifreyle birlikte yazılır: ikisi birlikte kaydedilir ya da hiçbiri.
+        await auditLog.AddAsync(new AuditEntry
+        {
+            Event = AuditEvents.InitialPasswordSet,
+            TargetType = AuditTargetType.Person,
+            TargetId = user.Id,
+            TargetName = user.FullName,
+            CompanyId = user.CompanyId,
+            ActorUserId = user.Id
+        }, cancellationToken);
 
         // UpdateSecurityStampAsync: kullanıcının "güvenlik damgasını" yeniler ve kullanıcıyı KAYDEDER
         // (PasswordHash ve Status da bu kayıtla yazılır). Identity'de şifre değişince damganın yenilenmesi kuraldır.

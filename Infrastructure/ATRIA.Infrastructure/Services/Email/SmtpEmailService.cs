@@ -106,6 +106,14 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
 
+
+    // ---------- GÜVENLİK E-POSTALARI ----------
+
+    public async Task SendAccountLockedAsync(AccountLockedEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.AccountLocked(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
     public async Task SendLeaveApprovedAsync(LeaveEmail email, CancellationToken cancellationToken = default)
     {
         var (subject, htmlBody, textBody) = EmailTemplates.LeaveApproved(email, emailOptions.Value.AppUrl);

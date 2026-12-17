@@ -3,7 +3,9 @@ using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Auth.Commands;
 using ATRIA.Application.Features.Auth.Helpers;
+using ATRIA.Application.Features.Auth.Models;
 using ATRIA.Application.Features.Auth.Results;
+using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
@@ -17,7 +19,8 @@ public class LoginCommandHandler(
     IUnitOfWork unitOfWork,
     IRepository<RefreshToken> refreshTokenRepository,
     IJwtService jwtService,
-    IImageStorage imageStorage)
+    IImageStorage imageStorage,
+    LoginAuditService loginAudit)
     : IRequestHandler<LoginCommand, BaseResult<LoginResult>>
 {
     // Şirket kodu, kullanıcı adı ya da şifre yanlışsa HEP bu mesaj: hangisinin yanlış olduğunu söylemiyoruz.
@@ -45,11 +48,13 @@ public class LoginCommandHandler(
             company = await companyRepository.GetFirstAsync(c => c.Code == companyCode);
             if (company == null)
             {
+                await RecordFailedAsync(LoginFailureReasons.UnknownCompany, null, null, cancellationToken);
                 return BaseResult<LoginResult>.Unauthorized(InvalidCredentialsMessage);
             }
 
             if (company.Status == CompanyStatus.Suspended)
             {
+                await RecordFailedAsync(LoginFailureReasons.CompanySuspended, null, company, cancellationToken);
                 return BaseResult<LoginResult>.Forbidden("Şirketinizin hesabı askıya alınmış. Yöneticinizle iletişime geçin.");
             }
 
@@ -60,12 +65,15 @@ public class LoginCommandHandler(
         AppUser? user = await userManager.FindByNameAsync(userName);
         if (user == null)
         {
+            await RecordFailedAsync(LoginFailureReasons.UnknownUser, null, company, cancellationToken);
             return BaseResult<LoginResult>.Unauthorized(InvalidCredentialsMessage);
         }
 
         // Ek güvenlik: şirket kodu olmadan sadece uygulama sahibi (şirketi olmayan) girebilir.
+        // Kayıtta hesap bilinmeyen sayılır: şirket kodu girilmeden bir şirket hesabı denenmiş.
         if (company == null && user.CompanyId != null)
         {
+            await RecordFailedAsync(LoginFailureReasons.MissingCompanyCode, null, null, cancellationToken);
             return BaseResult<LoginResult>.Unauthorized(InvalidCredentialsMessage);
         }
 
@@ -73,6 +81,7 @@ public class LoginCommandHandler(
         // 5 hatalı denemeden sonra Identity hesabı 15 dakika kilitler (ServiceRegistration'daki Lockout ayarları).
         if (await userManager.IsLockedOutAsync(user))
         {
+            await RecordFailedAsync(LoginFailureReasons.AccountLocked, user, company, cancellationToken);
             return BaseResult<LoginResult>.Unauthorized("Çok fazla hatalı deneme yapıldı. Lütfen 15 dakika sonra tekrar deneyin.");
         }
 
@@ -83,18 +92,31 @@ public class LoginCommandHandler(
         {
             // Hatalı deneme sayısını 1 artır. 5'e ulaşınca Identity hesabı kendisi kilitler.
             await userManager.AccessFailedAsync(user);
+
+            // Bu denemeyle mi kilitlendi? Öyleyse kayda kilit de yazılır ve hesap sahibine e-posta gider.
+            bool lockedNow = await userManager.IsLockedOutAsync(user);
+            await loginAudit.RecordFailedAsync(new LoginFailure
+            {
+                Reason = LoginFailureReasons.WrongPassword,
+                User = user,
+                Company = company,
+                LockedNow = lockedNow
+            }, cancellationToken);
+
             return BaseResult<LoginResult>.Unauthorized(InvalidCredentialsMessage);
         }
 
         // ---------- 5) HESAP DURUMU (şifre doğruysa, özel mesaj göstermek güvenli) ----------
         if (user.Status == AccountStatus.Closed)
         {
+            await RecordFailedAsync(LoginFailureReasons.AccountClosed, user, company, cancellationToken);
             return BaseResult<LoginResult>.Forbidden("Hesabınız kapatılmış. Şirketinizin yöneticisi veya İK ile iletişime geçin.");
         }
 
         if (user.Status == AccountStatus.Draft)
         {
             // Taslak kişinin henüz hesabı yok (şifresi de olmaz); buraya normalde hiç gelinmez.
+            await RecordFailedAsync(LoginFailureReasons.AccountDraft, user, company, cancellationToken);
             return BaseResult<LoginResult>.Unauthorized(InvalidCredentialsMessage);
         }
 
@@ -117,6 +139,9 @@ public class LoginCommandHandler(
         // ---------- 7) TOKEN VE SONUÇ ----------
         LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository, imageStorage);
 
+        // İşlem kaydı: başarılı giriş. Aşağıdaki SaveChanges'le refresh token'la birlikte yazılır.
+        await loginAudit.AddSucceededAsync(user, request.RememberMe, cancellationToken);
+
         // YENİ: Refresh token üret. Veritabanına HASH'i yazılır, kullanıcıya token'ın KENDİSİ bir kez döner.
         GeneratedRefreshToken refreshToken = jwtService.CreateRefreshToken(request.RememberMe);
         refreshTokenRepository.Add(new RefreshToken
@@ -132,6 +157,16 @@ public class LoginCommandHandler(
         result.RefreshTokenExpiresAt = refreshToken.ExpiresAt;
 
         return BaseResult<LoginResult>.Success(result);
+    }
 
+    // Başarısız girişin kaydı (kilitlenmeyen durumlar için kısa yol)
+    private async Task RecordFailedAsync(string reason, AppUser? user, Company? company, CancellationToken cancellationToken)
+    {
+        await loginAudit.RecordFailedAsync(new LoginFailure
+        {
+            Reason = reason,
+            User = user,
+            Company = company
+        }, cancellationToken);
     }
 }

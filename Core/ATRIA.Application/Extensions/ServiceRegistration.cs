@@ -1,5 +1,6 @@
 ﻿using ATRIA.Application.Behaviors;
 using ATRIA.Application.Features.AuditLogs.Services;
+using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Features.Calls.Jobs;
 using ATRIA.Application.Features.Calls.Services;
 using ATRIA.Application.Features.CompanySettings.Services;
@@ -133,7 +134,8 @@ public static class ServiceRegistration
 
 
         services.AddScoped<IAuditLog, AuditLogWriter>();   // (YENİ) İşlem kaydına yazmanın tek yolu
-
+        services.AddScoped<LoginAuditService>();           // Giriş denemelerinin kaydı, hesap kilidi ve kilit e-postası
+        services.AddScoped<LoginAttemptMonitor>();         // Aynı IP'den yoğun deneme ve birden çok hesap uyarısı
 
 
 

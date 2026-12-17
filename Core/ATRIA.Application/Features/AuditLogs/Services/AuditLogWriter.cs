@@ -51,14 +51,14 @@ public class AuditLogWriter(
             Device = requestContext.Device
         };
 
-        await FillActorAsync(log, entry.ActorKind);
+        await FillActorAsync(log, entry);
         return log;
     }
 
     // İşlemi yapan, işlem ANINDAKİ haliyle.
-    private async Task FillActorAsync(AuditLog log, AuditActorKind? requestedKind)
+    private async Task FillActorAsync(AuditLog log, AuditEntry entry)
     {
-        AuditActorKind kind = requestedKind ?? (currentUser.IsAuthenticated ? AuditActorKind.User : AuditActorKind.System);
+        AuditActorKind kind = entry.ActorKind ?? PickDefaultActorKind(entry);
         log.ActorKind = kind;
 
         if (kind == AuditActorKind.System)
@@ -70,6 +70,14 @@ public class AuditLogWriter(
         if (kind == AuditActorKind.Anonymous)
         {
             log.ActorName = AuditActorNames.Anonymous;
+            return;
+        }
+
+        // Kişi açıkça verildiyse (başarılı giriş, ilk şifre) ad ve rol veritabanından okunur: token'da henüz yok
+        // ya da ilk giriş token'ı olduğu için güvenilecek rol bilgisi taşımayabilir.
+        if (entry.ActorUserId.HasValue)
+        {
+            await FillGivenUserAsync(log, entry.ActorUserId.Value);
             return;
         }
 
@@ -86,6 +94,34 @@ public class AuditLogWriter(
         }
 
         log.ActorName = user?.FullName ?? AuditActorNames.Unknown;
+    }
+
+    // Tür verilmediyse: kişi verilmiş ya da giriş yapılmışsa Kişi, değilse Sistem.
+    private AuditActorKind PickDefaultActorKind(AuditEntry entry)
+    {
+        if (entry.ActorUserId.HasValue || currentUser.IsAuthenticated)
+        {
+            return AuditActorKind.User;
+        }
+
+        return AuditActorKind.System;
+    }
+
+    private async Task FillGivenUserAsync(AuditLog log, Guid userId)
+    {
+        log.ActorUserId = userId;
+
+        AppUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            log.ActorName = AuditActorNames.Unknown;
+            return;
+        }
+
+        log.ActorName = user.FullName;
+
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        log.ActorRole = RoleNames.All.FirstOrDefault(roles.Contains);
     }
 
     // Kayıt katalogdaki önemi sadece YÜKSELTEBİLİR, düşüremez.

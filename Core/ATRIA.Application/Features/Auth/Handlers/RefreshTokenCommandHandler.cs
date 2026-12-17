@@ -1,9 +1,12 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Commands;
 using ATRIA.Application.Features.Auth.Helpers;
 using ATRIA.Application.Features.Auth.Results;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
@@ -17,7 +20,8 @@ public class RefreshTokenCommandHandler(
     IRepository<Company> companyRepository,
     IUnitOfWork unitOfWork,
     IJwtService jwtService,
-    IImageStorage imageStorage)
+    IImageStorage imageStorage,
+    IAuditLog auditLog)
     : IRequestHandler<RefreshTokenCommand, BaseResult<LoginResult>>
 {
     private const string SessionExpiredMessage = "Oturumun sona erdi. Lütfen tekrar giriş yap.";
@@ -43,9 +47,11 @@ public class RefreshTokenCommandHandler(
         // 2) TEKRAR KULLANIM: Token daha önce iptal edilmiş ama biri yine kullanmaya çalışıyor.
         //    Rotation'da her token bir kez kullanılır; ikinci kullanım = token çalınmış olabilir.
         //    Önlem: bu kullanıcının BÜTÜN aktif refresh token'larını iptal et (her yerden yeniden giriş gerekir).
+        //    İşlem kaydına Kritik olarak düşer; kayıt iptallerle aynı SaveChanges'te yazılır.
         if (storedToken.RevokedAt != null)
         {
-            await RevokeAllActiveTokensAsync(storedToken.UserId, now);
+            int closedSessions = await RevokeAllActiveTokensAsync(storedToken.UserId, now);
+            await AddReuseRecordAsync(storedToken.User, closedSessions, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return BaseResult<LoginResult>.Unauthorized(SessionExpiredMessage);
         }
@@ -90,9 +96,9 @@ public class RefreshTokenCommandHandler(
         return BaseResult<LoginResult>.Success(result);
     }
 
-    // Kullanıcının iptal edilmemiş ve süresi dolmamış bütün refresh token'larını iptal eder.
+    // Kullanıcının iptal edilmemiş ve süresi dolmamış bütün refresh token'larını iptal eder; kaç tane olduğunu döner.
     // GetWhereAsync takip etmeden (AsNoTracking) getiriyor; Update ile EF'e "bunları güncelle" diyoruz.
-    private async Task RevokeAllActiveTokensAsync(Guid userId, DateTime now)
+    private async Task<int> RevokeAllActiveTokensAsync(Guid userId, DateTime now)
     {
         List<RefreshToken> activeTokens = await refreshTokenRepository.GetWhereAsync(
             t => t.UserId == userId && t.RevokedAt == null && t.ExpiresAt > now);
@@ -102,5 +108,23 @@ public class RefreshTokenCommandHandler(
             token.RevokedAt = now;
             refreshTokenRepository.Update(token);
         }
+
+        return activeTokens.Count;
+    }
+
+    // Kullanılmış token'ı getiren kim bilinmiyor (token çalınmış olabilir): işlemi yapan "Oturum açılmadı", hedef hesabın sahibi.
+    private async Task AddReuseRecordAsync(AppUser user, int closedSessions, CancellationToken cancellationToken)
+    {
+        await auditLog.AddAsync(new AuditEntry
+        {
+            Event = AuditEvents.RefreshTokenReused,
+            TargetType = AuditTargetType.Person,
+            TargetId = user.Id,
+            TargetName = user.FullName,
+            Summary = "Hesabın bütün oturumları kapatıldı",
+            Details = [new AuditLogDetail { Label = "Kapatılan oturum", Value = closedSessions.ToString() }],
+            CompanyId = user.CompanyId,
+            ActorKind = AuditActorKind.Anonymous
+        }, cancellationToken);
     }
 }
