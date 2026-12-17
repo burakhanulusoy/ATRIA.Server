@@ -426,4 +426,86 @@ public class ReportReadService(AppDbContext context) : IReportReadService
             .Select(t => new ReportPersonTaskRow(t.AssigneeId, t.DueDate, t.Status, t.CompletedAt))
             .ToListAsync(cancellationToken);
     }
+
+
+
+    public async Task<IReadOnlyList<LedgerPersonRow>> GetLedgerPeopleAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? userIds, Guid? departmentId, CancellationToken cancellationToken = default)
+    {
+        var users = context.Users
+            .Where(u => u.CompanyId == companyId && u.Status != AccountStatus.Draft);
+
+        if (userIds is not null)
+        {
+            users = users.Where(u => userIds.Contains(u.Id));
+        }
+
+        if (departmentId is Guid id)
+        {
+            users = users.Where(u => u.DepartmentId == id);
+        }
+
+        return await users
+            .OrderBy(u => u.FirstName)
+            .ThenBy(u => u.LastName)
+            .Select(u => new LedgerPersonRow(
+                u.Id,
+                u.FirstName,
+                u.LastName,
+                u.Title,
+                u.Department != null ? u.Department.Name : null,
+                u.Status,
+                u.CreatedAt,
+                u.Profile != null ? u.Profile.StartDate : null,
+                u.Profile != null ? u.Profile.NationalId : null))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<LedgerLeaveRow>> GetLedgerLeavesAsync(
+        Guid companyId, IReadOnlyCollection<Guid> userIds, int year, CancellationToken cancellationToken = default)
+    {
+        var yearStart = new DateOnly(year, 1, 1);
+        var yearEnd = new DateOnly(year, 12, 31);
+
+        return await context.LeaveRequests
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(l => l.CompanyId == companyId
+                        && userIds.Contains(l.UserId)
+                        && l.Type == LeaveType.Annual
+                        && l.Status == LeaveStatus.Approved
+                        && l.StartDate >= yearStart
+                        && l.StartDate <= yearEnd)
+            .OrderBy(l => l.StartDate)
+            .Select(l => new LedgerLeaveRow(
+                l.UserId,
+                l.StartDate,
+                l.EndDate,
+                l.HalfDay,
+                l.Days,
+                // Son onay: İK onayı (yöneticisi olmayan kişide tek onay)
+                l.History
+                    .Where(h => h.Action == LeaveAction.HumanResourcesApproved || h.Action == LeaveAction.ManagerApproved)
+                    .OrderByDescending(h => h.CreatedAt)
+                    .Select(h => (DateTime?)h.CreatedAt)
+                    .FirstOrDefault(),
+                l.History
+                    .Where(h => h.Action == LeaveAction.HumanResourcesApproved || h.Action == LeaveAction.ManagerApproved)
+                    .OrderByDescending(h => h.CreatedAt)
+                    .Select(h => h.ActorName)
+                    .FirstOrDefault()))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<LedgerAdjustmentRow>> GetLedgerAdjustmentsAsync(
+        Guid companyId, IReadOnlyCollection<Guid> userIds, int year, CancellationToken cancellationToken = default)
+    {
+        return await context.LeaveBalanceAdjustments
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(a => a.CompanyId == companyId && userIds.Contains(a.UserId) && a.Year == year)
+            .OrderBy(a => a.CreatedAt)
+            .Select(a => new LedgerAdjustmentRow(a.UserId, a.Days, a.Reason, a.AdjustedByName, a.CreatedAt))
+            .ToListAsync(cancellationToken);
+    }
+
+
 }

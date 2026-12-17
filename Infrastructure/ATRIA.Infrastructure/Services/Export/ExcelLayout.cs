@@ -184,11 +184,11 @@ internal static class ExcelLayout
         cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
     }
 
-    // Ondalıklı sayı hücresi (gün sayısı gibi): "1,5"; tam sayıysa "2"
+    // Ondalıklı sayı hücresi (gün sayısı gibi): "1,5"; tam sayıysa "2" ("0.#" tam sayıda sona nokta koyar, Genel koymaz)
     public static void SetDecimal(IXLCell cell, decimal value)
     {
         cell.Value = value;
-        cell.Style.NumberFormat.Format = "0.#";
+        cell.Style.NumberFormat.Format = "General";
         cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
     }
 

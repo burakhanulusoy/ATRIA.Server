@@ -21,4 +21,10 @@ public static class ReportFileName
         string scope = departmentName is null ? string.Empty : $"{PersonPart(departmentName, string.Empty)}_";
         return $"Sirket_Raporu_{scope}{from:yyyy-MM-dd}_{to:yyyy-MM-dd}.{extension}";
     }
+
+    // İzin defteri: "Izin_Defteri_2026.pdf", "Izin_Defteri_2026_Yazilim.xlsx", "Izin_Defteri_2026_Ahmet_Yilmaz.pdf"
+    public static string ForLeaveLedger(int year, string? part, string extension)
+    {
+        return part is null ? $"Izin_Defteri_{year}.{extension}" : $"Izin_Defteri_{year}_{part}.{extension}";
+    }
 }

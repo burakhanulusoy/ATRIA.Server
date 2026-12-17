@@ -127,6 +127,8 @@ public static class ServiceRegistration
         services.AddScoped<CompanyReportAccess>();     // Şirket raporunda kim neyi görür (ekran, PDF, Excel)
         services.AddScoped<ReportPreparer>();          // PDF ve Excel'deki "Hazırlayan: ad (rol)"
 
+        services.AddScoped<LeaveLedgerScope>();        // İzin defterinde İK ve müdürün kapsamı (tek kişi, departman, şirket)
+        services.AddScoped<LeaveLedgerBuilder>();      // Yıllık izin defteri (PDF ve Excel'in verisi)
 
         return services;
     }

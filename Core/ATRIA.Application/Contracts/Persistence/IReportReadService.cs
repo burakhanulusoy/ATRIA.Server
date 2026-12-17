@@ -95,6 +95,20 @@ public interface IReportReadService
 
 
 
+    // ---------- İzin defteri ----------
+
+    // Defteri çıkarılabilecek kişiler: aktif, ilk girişi bekleyen ve kapatılmış hesaplar (taslak hariç), ada göre.
+    // userIds ve departmentId boşsa (null) şirketteki herkes.
+    Task<IReadOnlyList<LedgerPersonRow>> GetLedgerPeopleAsync(
+        Guid companyId, IReadOnlyCollection<Guid>? userIds, Guid? departmentId, CancellationToken cancellationToken = default);
+
+    // Yılın onaylı yıllık izinleri (başlangıcı o yılda; yıllık izin yılı aşamaz) ve son onayın zamanı ile onaylayanı
+    Task<IReadOnlyList<LedgerLeaveRow>> GetLedgerLeavesAsync(
+        Guid companyId, IReadOnlyCollection<Guid> userIds, int year, CancellationToken cancellationToken = default);
+
+    // Yılın bakiye düzeltmeleri (açılış bakiyesi, ek izin, hata düzeltmesi)
+    Task<IReadOnlyList<LedgerAdjustmentRow>> GetLedgerAdjustmentsAsync(
+        Guid companyId, IReadOnlyCollection<Guid> userIds, int year, CancellationToken cancellationToken = default);
 
 
 
@@ -139,6 +153,33 @@ public record LeaveRangeRow(Guid UserId, DateOnly StartDate, DateOnly EndDate, H
 
 public record ReportTaskRow(Guid Id, string Title, DateOnly DueDate, WorkTaskStatus Status, DateTime? CompletedAt);
 
+
+// İzin defteri. CreatedAt: kişinin Atria'ya eklendiği an (devir zinciri o yıldan başlar).
+public record LedgerPersonRow(
+    Guid UserId,
+    string FirstName,
+    string LastName,
+    string Title,
+    string? DepartmentName,
+    AccountStatus Status,
+    DateTime CreatedAt,
+    DateOnly? EmploymentStartDate,
+    string? NationalId)
+{
+    public string FullName => $"{FirstName} {LastName}";
+}
+
+// ApprovedAt UTC; ApprovedBy son onaylayanın o anki adı (geçmiş değişmez kuralı)
+public record LedgerLeaveRow(
+    Guid UserId,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    HalfDayPart? HalfDay,
+    decimal Days,
+    DateTime? ApprovedAt,
+    string? ApprovedBy);
+
+public record LedgerAdjustmentRow(Guid UserId, decimal Days, string Reason, string AdjustedByName, DateTime CreatedAt);
 
 // Şirket raporunun Excel'i için görev satırı (kişi başına sayılar bellekte hesaplanır)
 public record ReportPersonTaskRow(Guid UserId, DateOnly DueDate, WorkTaskStatus Status, DateTime? CompletedAt);

@@ -148,6 +148,43 @@ public static class ReportEndpoints
 
 
 
+        // ---------- YILLIK İZİN DEFTERİ (sadece yıllık izin; hastalık ve mazeret girmez) ----------
+        // Kararlar: proje notları, "İzin defteri kararları (16 Aralık 2026)". year boşsa bu yıl; gelecek yıl 400;
+        // kişinin Atria'ya eklendiği yıldan öncesi 400. Bakiye İzinlerim ve İK ekranıyla aynı hesap (LeaveBalanceService).
+
+        // GET /api/reports/leave-ledger/me/pdf?year=2026
+        // NE YAPAR: Çalışanın kendi "Yıllık İzin Kayıt Belgesi": kişi bilgisi (T.C. maskeli), bakiye, düzeltmeler,
+        //           izin kayıtları (başlama, bitiş, işe dönüş, gün, onay), imza alanları. KİM: herkes, kendi defteri.
+        reports.MapGet("/leave-ledger/me/pdf", async (int? year, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMyLeaveLedgerPdfQuery(year), cancellationToken);
+            return response.ToFileResult();
+        });
+
+        // GET /api/reports/leave-ledger/{userId}/pdf?year=2026
+        // KİM: İK ve müdür (kapatılmış hesaplar dahil, taslak 404); diğerleri 403.
+        reports.MapGet("/leave-ledger/{userId:guid}/pdf", async (Guid userId, int? year, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetLeaveLedgerPdfQuery(userId, year, null), cancellationToken);
+            return response.ToFileResult();
+        });
+
+        // GET /api/reports/leave-ledger/pdf?year=2026&departmentId=...
+        // NE YAPAR: Toplu defter (yıl sonu arşivi): departman ya da bütün şirket, her kişi yeni sayfadan. KİM: İK ve müdür.
+        reports.MapGet("/leave-ledger/pdf", async (int? year, Guid? departmentId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetLeaveLedgerPdfQuery(null, year, departmentId), cancellationToken);
+            return response.ToFileResult();
+        });
+
+        // GET /api/reports/leave-ledger/excel?year=2026&departmentId=...
+        // NE YAPAR: "Özet" (kişi başına bakiye) ve "İzin kayıtları" (her onaylı yıllık izin). KİM: İK ve müdür.
+        reports.MapGet("/leave-ledger/excel", async (int? year, Guid? departmentId, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetLeaveLedgerExcelQuery(year, departmentId), cancellationToken);
+            return response.ToFileResult();
+        });
+
 
 
 

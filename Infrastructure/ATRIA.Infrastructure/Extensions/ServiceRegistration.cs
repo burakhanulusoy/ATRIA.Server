@@ -209,7 +209,8 @@ public static class ServiceRegistration
         services.AddSingleton<ICompanyReportPdfRenderer, CompanyReportPdfRenderer>();     // Şirket raporu PDF'i
         services.AddSingleton<ICompanyReportExcelExporter, CompanyReportExcelExporter>(); // Şirket raporu Excel'i (kişi bazında)
 
-
+        services.AddSingleton<ILeaveLedgerPdfRenderer, LeaveLedgerPdfRenderer>();         // Yıllık izin defteri PDF'i
+        services.AddSingleton<ILeaveLedgerExcelExporter, LeaveLedgerExcelExporter>();     // Yıllık izin defteri Excel'i
 
 
 

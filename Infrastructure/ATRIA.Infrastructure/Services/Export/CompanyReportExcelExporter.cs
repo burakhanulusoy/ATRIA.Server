@@ -162,7 +162,7 @@ public class CompanyReportExcelExporter : ICompanyReportExcelExporter
 
         WriteSums(sheet, totalRow, lastRow, PeopleDurationColumns, "[h]:mm");
         WriteSums(sheet, totalRow, lastRow, PeopleNumberColumns, "0");
-        WriteSums(sheet, totalRow, lastRow, PeopleDecimalColumns, "0.#");
+        WriteSums(sheet, totalRow, lastRow, PeopleDecimalColumns, "General");
     }
 
     private static void WriteDayTotal(IXLWorksheet sheet, int lastRow, int count)
