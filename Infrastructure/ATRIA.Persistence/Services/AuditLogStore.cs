@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ATRIA.Persistence.Services;
 
 // İşlem kaydı tablosu: sadece ekleme ve okuma. Güncelleme ve silmeyi AuditInterceptor zaten engelliyor.
+// (YENİ) Tek istisna saklama süresi dolanların silinmesi: ExecuteDeleteAsync doğrudan SQL'dir, SaveChanges'ten
+// (yani interceptor'dan) geçmez; satırlar gerçekten silinir (KVKK). Şirket elle verilir, filtreler kapatılır.
 public class AuditLogStore(AppDbContext context) : IAuditLogStore
 {
     public void Add(AuditLog log)
@@ -21,5 +23,21 @@ public class AuditLogStore(AppDbContext context) : IAuditLogStore
             .OrderByDescending(a => a.Number)
             .Take(count)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> DeleteExpiredAsync(Guid companyId, DateTime beforeUtc, CancellationToken cancellationToken = default)
+    {
+        return await context.AuditLogs
+            .IgnoreQueryFilters()
+            .Where(a => a.CompanyId == companyId && a.OccurredAt < beforeUtc)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    public async Task<int> DeleteExpiredUnownedAsync(DateTime beforeUtc, CancellationToken cancellationToken = default)
+    {
+        return await context.AuditLogs
+            .IgnoreQueryFilters()
+            .Where(a => a.CompanyId == null && a.OccurredAt < beforeUtc)
+            .ExecuteDeleteAsync(cancellationToken);
     }
 }

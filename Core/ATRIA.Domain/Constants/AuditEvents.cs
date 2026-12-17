@@ -30,6 +30,7 @@ public static class AuditEvents
     public static readonly AuditEventDefinition ReportSettingsChanged = new("company.report_settings_changed", AuditCategory.CompanySettings, AuditSeverity.Info, "Rapor ayarları değişti");
     public static readonly AuditEventDefinition LogoChanged = new("company.logo_changed", AuditCategory.CompanySettings, AuditSeverity.Info, "Şirket logosu değişti");
     public static readonly AuditEventDefinition LogoRemoved = new("company.logo_removed", AuditCategory.CompanySettings, AuditSeverity.Info, "Şirket logosu kaldırıldı");
+    public static readonly AuditEventDefinition AuditLogsCleanedUp = new("audit.retention_cleanup", AuditCategory.CompanySettings, AuditSeverity.Info, "Süresi dolan işlem kayıtları silindi");
 
     // ---------- İZİNLER VE TATİLLER ----------
     public static readonly AuditEventDefinition LeaveApproved = new("leaves.approved", AuditCategory.Leaves, AuditSeverity.Info, "İzin onaylandı");
@@ -72,7 +73,7 @@ public static class AuditEvents
         AccountActivated, WorkInfoChanged, PersonalInfoChanged, PersonDepartmentChanged, AccountClosed,
         TemporaryPasswordResent, DocumentUploaded, DocumentDeleted,
         DepartmentCreated, DepartmentUpdated, DepartmentDeleted, DepartmentManagerChanged,
-        CompanySettingsChanged, LeaveSettingsChanged, ReportSettingsChanged, LogoChanged, LogoRemoved,
+        CompanySettingsChanged, LeaveSettingsChanged, ReportSettingsChanged, LogoChanged, LogoRemoved, AuditLogsCleanedUp,
         LeaveApproved, LeaveRejected, LeaveCancelled, LeaveShortened, LeaveBalanceAdjusted,
         HolidayCreated, HolidayUpdated, HolidayDeleted, TurkeyHolidaysAdded,
         EmployeeDocumentViewed, LeaveDocumentViewed, PersonReportViewed, PersonReportDownloaded,

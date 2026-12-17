@@ -7,11 +7,12 @@ namespace ATRIA.Domain.Constants;
 //   1: ilk metin
 //   2: raporlar için aktiflik kaydı maddesi eklendi (15 Aralık 2026): mesai saatlerinde uygulamada aktif ve uzakta
 //      geçen süre raporlanır. Bu bir aydınlatmadır, rıza değil (kayıt onaydan bağımsız tutulur).
+//   3: işlem kaydı maddesi eklendi (17 Aralık 2026): yönetim işlemleri ve giriş denemeleri IP adresi ve cihaz
+//      bilgisiyle kaydedilir, şirketin belirlediği süre kadar (varsayılan 24 ay) saklanır.
 // Metnin kendisi Angular'da; Angular aynı sürüm numarasıyla eşleşen metni gösterir.
 public static class KvkkNotice
 {
-    public const int CurrentVersion = 2;
-
+    public const int CurrentVersion = 3;
     // Kişi güncel metni onaylamış mı?
     public static bool IsAcceptedBy(AppUser user)
     {

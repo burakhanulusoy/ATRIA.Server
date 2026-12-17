@@ -91,6 +91,10 @@ public class Company : BaseEntity
     public int DailySummaryRetentionMonths { get; set; } = 24;
 
 
+    // (YENİ) İşlem kayıtları kaç ay tutulur (sonra gece işi gerçekten siler, KVKK). Varsayılan 24, 12-60.
+    public int AuditLogRetentionMonths { get; set; } = ReportLimits.DefaultAuditLogRetentionMonths;
+
+
     // Gece işinin özetlediği son gün (Türkiye takvimi). Boşsa hiç özetlenmedi. Sunucu kapalı kaldıysa gece işi
     // bu günden sonrasını (en fazla 31 gün geriye) tamamlar. Kullanıcı ayarı değil, sadece gece işi yazar.
     public DateOnly? ActivitySummarizedThrough { get; set; }

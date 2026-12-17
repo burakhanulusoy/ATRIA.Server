@@ -1,8 +1,13 @@
 ﻿using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Reports.Services;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using Microsoft.Extensions.Logging;
+using System.Globalization;
 
 namespace ATRIA.Application.Features.Reports.Jobs;
 
@@ -12,6 +17,8 @@ namespace ATRIA.Application.Features.Reports.Jobs;
 //      geriye). Nereye kadar özetlendiği Company.ActivitySummarizedThrough'da. İlk çalışmada şirketin ilk aktiflik
 //      kaydının gününden başlar (modül açılmadan önceye gidilmez).
 //   2) Saklama süresi dolan ham kayıtları ve özetleri GERÇEKTEN siler (şirketin rapor ayarları; KVKK).
+//   3) (YENİ) Saklama süresi dolan işlem kayıtlarını siler; bir şey silindiyse bunu da işlem kaydına yazar.
+// Şirketler bitince şirketsiz işlem kayıtlarını (yanlış şirket koduyla giriş denemesi) sabit 24 aya göre siler.
 // Tekrar çalışması güvenli: aynı gün yeniden özetlenirse satırlar üzerine yazılır, silinen bir daha silinmez.
 // Sorgular şirketi ELLE alır; şirket kapsamı (IBackgroundCompanyScope) gerekmez.
 public class ActivitySummaryJob(
@@ -19,8 +26,12 @@ public class ActivitySummaryJob(
     IReportReadService reportReadService,
     IActivitySummaryStore summaryStore,
     ActivityDaySummarizer daySummarizer,
+    IAuditLogStore auditLogStore,
+    IAuditLog auditLog,
     ILogger<ActivitySummaryJob> logger)
 {
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
     public const int MaxCatchUpDays = 31;
 
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -39,12 +50,29 @@ public class ActivitySummaryJob(
             {
                 await SummarizeMissingDaysAsync(company, yesterday, cancellationToken);
                 await DeleteExpiredAsync(company, today, cancellationToken);
+                await DeleteExpiredAuditLogsAsync(company, today, cancellationToken);   // (YENİ)
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 failedCount++;
                 logger.LogError(exception, "Aktiflik özeti çıkarılamadı. Şirket: {CompanyId}", company.Id);
             }
+        }
+
+        // (YENİ) Şirketsiz işlem kayıtları: hiçbir şirketin ayarı yok, süre sabit
+        try
+        {
+            DateTime unownedBeforeUtc = AppTimeZone.TurkeyDayStartUtc(today.AddMonths(-ReportLimits.UnownedAuditLogRetentionMonths));
+            int unowned = await auditLogStore.DeleteExpiredUnownedAsync(unownedBeforeUtc, cancellationToken);
+            if (unowned > 0)
+            {
+                logger.LogInformation("Saklama temizliği: {Count} şirketsiz işlem kaydı silindi", unowned);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            failedCount++;
+            logger.LogError(exception, "Şirketsiz işlem kayıtları silinemedi.");
         }
 
         // Hata olduysa işi başarısız say: Hangfire tekrar dener (özetlenmiş günler atlanır, güvenli)
@@ -104,5 +132,41 @@ public class ActivitySummaryJob(
             logger.LogInformation("Saklama temizliği: {CompanyName}, {Events} ham kayıt, {Summaries} özet silindi",
                 company.Name, events, summaries);
         }
+    }
+
+    // (YENİ) Saklama süresi dolan işlem kayıtları (şirketin rapor ayarı, varsayılan 24 ay). Gece işi tekrar çalışırsa
+    // silinecek bir şey kalmadığı için ikinci kez kayıt yazılmaz.
+    private async Task DeleteExpiredAuditLogsAsync(Company company, DateOnly today, CancellationToken cancellationToken)
+    {
+        DateOnly before = today.AddMonths(-company.AuditLogRetentionMonths);
+        DateTime beforeUtc = AppTimeZone.TurkeyDayStartUtc(before);
+
+        int deleted = await auditLogStore.DeleteExpiredAsync(company.Id, beforeUtc, cancellationToken);
+        if (deleted == 0)
+        {
+            return;
+        }
+
+        logger.LogInformation("Saklama temizliği: {CompanyName}, {Count} işlem kaydı silindi", company.Name, deleted);
+
+        // Müdür saklama süresinin işlediğini görsün. Gece işinde giriş yapan kimse yok: şirket elle, işlemi yapan "Atria (otomatik)".
+        string beforeText = before.ToString("d MMMM yyyy", Turkish);
+        await auditLog.AddAndSaveAsync(new AuditEntry
+        {
+            Event = AuditEvents.AuditLogsCleanedUp,
+            TargetType = AuditTargetType.Company,
+            TargetId = company.Id,
+            TargetName = "İşlem kayıtları",
+            TargetDetail = company.Name,
+            Summary = $"{deleted} kayıt, {beforeText} öncesi",
+            Details =
+            [
+                new AuditLogDetail { Label = "Silinen kayıt", Value = deleted.ToString(Turkish) },
+                new AuditLogDetail { Label = "Şu tarihten eski", Value = beforeText },
+                new AuditLogDetail { Label = "Saklama süresi", Value = $"{company.AuditLogRetentionMonths} ay" }
+            ],
+            CompanyId = company.Id,
+            ActorKind = AuditActorKind.System
+        }, cancellationToken);
     }
 }

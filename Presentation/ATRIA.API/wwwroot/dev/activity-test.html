@@ -164,6 +164,7 @@
         <label>Uzakta (dk, 10-60) <input id="awayAfterMinutes" type="number" style="width: 70px" /></label>
         <label>Ham kayıt (gün, 30-365) <input id="activityRetentionDays" type="number" style="width: 80px" /></label>
         <label>Özet (ay, 12-60) <input id="dailySummaryRetentionMonths" type="number" style="width: 70px" /></label>
+        <label>İşlem kaydı (ay, 12-60) <input id="auditLogRetentionMonths" type="number" style="width: 70px" /></label>
         <button class="primary" id="saveSettings">Kaydet</button>
     </div>
 
@@ -357,8 +358,7 @@
                                                                             reportActivity('otomatik');
                                                                         });
 
-                                                                        // ---------- 3) RAPOR AYARLARI ----------
-                                                                        const settingFields = ['awayAfterMinutes', 'activityRetentionDays', 'dailySummaryRetentionMonths'];
+                                                                          const settingFields = ['awayAfterMinutes', 'activityRetentionDays', 'dailySummaryRetentionMonths', 'auditLogRetentionMonths'];
 
                                                                         document.getElementById('loadSettings').onclick = async () => {
                                                                             const settings = await api('GET', '/api/company/settings');
@@ -369,7 +369,8 @@
                                                                                 document.getElementById(field).value = settings[field];
                                                                             }
                                                                             log('Rapor ayarları: uzakta ' + settings.awayAfterMinutes + ' dk, ham kayıt '
-                                                                                + settings.activityRetentionDays + ' gün, özet ' + settings.dailySummaryRetentionMonths + ' ay');
+                                                                                + settings.activityRetentionDays + ' gün, özet ' + settings.dailySummaryRetentionMonths + ' ay, işlem kaydı '
+                                                                                + settings.auditLogRetentionMonths + ' ay');
                                                                         };
 
                                                                         document.getElementById('saveSettings').onclick = async () => {

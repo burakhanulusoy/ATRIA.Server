@@ -16,7 +16,6 @@ public class EditMessageHandler(
     UserManager<AppUser> userManager,
     IRepository<Conversation> conversationRepository,
     IRepository<Message> messageRepository,
-    IMessagingReadService messagingReadService,
     IUserReadService userReadService,
     IMessageEncryptor messageEncryptor,
     IMessagingNotifier messagingNotifier,

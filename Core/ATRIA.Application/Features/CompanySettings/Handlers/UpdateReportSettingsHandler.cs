@@ -36,8 +36,9 @@ public class UpdateReportSettingsHandler(
         changes.Track("Uzakta sayılma süresi", Minutes(company.AwayAfterMinutes), Minutes(request.AwayAfterMinutes));
         changes.Track("Aktiflik kayıtlarının saklama süresi", Days(company.ActivityRetentionDays), Days(request.ActivityRetentionDays));
         changes.Track("Günlük özetlerin saklama süresi", Months(company.DailySummaryRetentionMonths), Months(request.DailySummaryRetentionMonths));
+        changes.Track("İşlem kayıtlarının saklama süresi", Months(company.AuditLogRetentionMonths), Months(request.AuditLogRetentionMonths));
 
-        // Komuttaki üç alan şirkete AYNI isimle kopyalanır
+        // Komuttaki dört alan şirkete AYNI isimle kopyalanır yap.
         mapper.Map(request, company);
 
         // (YENİ) Bir şey değiştiyse kayda yaz. Kayıt aşağıdaki SaveChangesAsync'le BİRLİKTE gider:

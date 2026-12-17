@@ -15,4 +15,12 @@ public static class ReportLimits
     // Günlük özetler (ay)
     public const int MinDailySummaryRetentionMonths = 12;
     public const int MaxDailySummaryRetentionMonths = 60;
+
+    // (YENİ) İşlem kayıtları (ay). Şirketsiz kayıtların (yanlış şirket koduyla giriş denemesi) süresi sabit.
+    public const int DefaultAuditLogRetentionMonths = 24;
+    public const int MinAuditLogRetentionMonths = 12;
+    public const int MaxAuditLogRetentionMonths = 60;
+    public const int UnownedAuditLogRetentionMonths = 24;
+
+
 }

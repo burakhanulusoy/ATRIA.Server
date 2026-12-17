@@ -11,4 +11,11 @@ public interface IAuditLogStore
 
     // Giriş yapanın şirketinin en yeni kayıtları (şirket filtresi açık). Şimdilik sadece /api/dev/audit-logs kullanıyor.
     Task<List<AuditLog>> GetLatestAsync(int count, CancellationToken cancellationToken = default);
+
+    // (YENİ) Saklama süresi dolanları GERÇEKTEN siler (gece işi). Silinen kayıt sayısını döner.
+    // Bir şirketin kayıtları:
+    Task<int> DeleteExpiredAsync(Guid companyId, DateTime beforeUtc, CancellationToken cancellationToken = default);
+
+    // Şirketsiz kayıtlar (yanlış şirket koduyla giriş denemesi):
+    Task<int> DeleteExpiredUnownedAsync(DateTime beforeUtc, CancellationToken cancellationToken = default);
 }
