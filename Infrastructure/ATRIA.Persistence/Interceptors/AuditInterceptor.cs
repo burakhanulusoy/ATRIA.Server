@@ -1,4 +1,5 @@
-﻿using ATRIA.Domain.Entities.Common;
+﻿using ATRIA.Domain.Entities;
+using ATRIA.Domain.Entities.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -19,6 +20,7 @@ public class AuditInterceptor : SaveChangesInterceptor
     {
         if (eventData.Context is not null)
         {
+            GuardAuditLogs(eventData.Context);   // (YENİ) İşlem kaydı değiştirilemez; önce bu kontrol
             var now = DateTime.UtcNow;   // Bütün kayıtlar aynı anı alsın diye bir kere okuyoruz
             ApplySoftDelete(eventData.Context, now);
             ApplyAuditTimes(eventData.Context, now);
@@ -26,6 +28,24 @@ public class AuditInterceptor : SaveChangesInterceptor
 
         return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
+
+
+    // (YENİ) İşlem kaydı DEĞİŞMEZ: eklendikten sonra güncellenemez ve silinemez (soft delete'e de çevrilmez).
+    // Kod içinde yanlışlıkla denense bile kaydetme durur ve hata fırlar; o istekteki diğer değişiklikler de yazılmaz.
+    // Önce / sonra listesi ve ek bilgiler (JSON) da kayda dahil. Saklama süresi dolanlar ExecuteDelete ile silinir;
+    // o yol SaveChanges'ten geçmediği için buraya hiç uğramaz.
+    private static void GuardAuditLogs(DbContext context)
+    {
+        bool changed = context.ChangeTracker.Entries()
+            .Any(e => (e.Entity is AuditLog || e.Entity is AuditLogChange || e.Entity is AuditLogDetail)
+                      && (e.State == EntityState.Modified || e.State == EntityState.Deleted));
+
+        if (changed)
+        {
+            throw new InvalidOperationException("İşlem kaydı değiştirilemez ve silinemez.");
+        }
+    }
+
 
     // Silinmek üzere işaretlenen kayıtları "güncellenecek"e çevirir ve silindi bilgisini yazar.
     // Önce bu çalışıyor: silinen kayıt Modified olduğu için aşağıdaki adımda UpdatedAt de dolar (silme de bir değişikliktir).

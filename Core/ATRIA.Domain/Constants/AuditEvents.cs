@@ -1,0 +1,91 @@
+﻿using ATRIA.Domain.Enums;
+
+namespace ATRIA.Domain.Constants;
+
+// İşlem kaydının bütün olayları TEK yerde (RoleNames mantığı): kodun hiçbir yerinde olay kodu elle yazılmaz.
+// Veritabanında kod, kategori ve önem durur; ekrandaki başlık buradan okunur.
+// Kod biçimi "alan.olay" (GitHub'daki "repo.create" gibi): filtre, Excel ve API için sabit, başlık ise okunur metin.
+// Kararlar: proje notları, "İşlem kaydı kararları (17 Aralık 2026)". Olaylar ilgili adımda kullanılmaya başlar (2, 3a, 3b, 3c).
+public static class AuditEvents
+{
+    // ---------- KİŞİLER ----------
+    public static readonly AuditEventDefinition AccountActivated = new("people.account_activated", AuditCategory.People, AuditSeverity.Info, "Hesap açıldı");
+    public static readonly AuditEventDefinition WorkInfoChanged = new("people.work_info_changed", AuditCategory.People, AuditSeverity.Info, "İş bilgileri değiştirildi");
+    public static readonly AuditEventDefinition PersonalInfoChanged = new("people.personal_info_changed", AuditCategory.People, AuditSeverity.Info, "Kişisel bilgiler değiştirildi");
+    public static readonly AuditEventDefinition PersonDepartmentChanged = new("people.department_changed", AuditCategory.People, AuditSeverity.Info, "Departmanı değiştirildi");
+    public static readonly AuditEventDefinition AccountClosed = new("people.account_closed", AuditCategory.People, AuditSeverity.Important, "Hesap kapatıldı");
+    public static readonly AuditEventDefinition TemporaryPasswordResent = new("people.temporary_password_resent", AuditCategory.People, AuditSeverity.Important, "Geçici şifre yeniden gönderildi");
+    public static readonly AuditEventDefinition DocumentUploaded = new("people.document_uploaded", AuditCategory.People, AuditSeverity.Info, "Özlük belgesi yüklendi");
+    public static readonly AuditEventDefinition DocumentDeleted = new("people.document_deleted", AuditCategory.People, AuditSeverity.Important, "Özlük belgesi silindi");
+
+    // ---------- DEPARTMANLAR ----------
+    public static readonly AuditEventDefinition DepartmentCreated = new("departments.created", AuditCategory.Departments, AuditSeverity.Info, "Departman oluşturuldu");
+    public static readonly AuditEventDefinition DepartmentUpdated = new("departments.updated", AuditCategory.Departments, AuditSeverity.Info, "Departman güncellendi");
+    public static readonly AuditEventDefinition DepartmentDeleted = new("departments.deleted", AuditCategory.Departments, AuditSeverity.Important, "Departman silindi");
+    public static readonly AuditEventDefinition DepartmentManagerChanged = new("departments.manager_changed", AuditCategory.Departments, AuditSeverity.Important, "Departman yöneticisi değiştirildi");
+
+    // ---------- ŞİRKET AYARLARI ----------
+    public static readonly AuditEventDefinition CompanySettingsChanged = new("company.settings_changed", AuditCategory.CompanySettings, AuditSeverity.Info, "Şirket bilgileri değişti");
+    public static readonly AuditEventDefinition LeaveSettingsChanged = new("company.leave_settings_changed", AuditCategory.CompanySettings, AuditSeverity.Info, "İzin ayarları değişti");
+    public static readonly AuditEventDefinition ReportSettingsChanged = new("company.report_settings_changed", AuditCategory.CompanySettings, AuditSeverity.Info, "Rapor ayarları değişti");
+    public static readonly AuditEventDefinition LogoChanged = new("company.logo_changed", AuditCategory.CompanySettings, AuditSeverity.Info, "Şirket logosu değişti");
+    public static readonly AuditEventDefinition LogoRemoved = new("company.logo_removed", AuditCategory.CompanySettings, AuditSeverity.Info, "Şirket logosu kaldırıldı");
+
+    // ---------- İZİNLER VE TATİLLER ----------
+    public static readonly AuditEventDefinition LeaveApproved = new("leaves.approved", AuditCategory.Leaves, AuditSeverity.Info, "İzin onaylandı");
+    public static readonly AuditEventDefinition LeaveRejected = new("leaves.rejected", AuditCategory.Leaves, AuditSeverity.Info, "İzin reddedildi");
+    public static readonly AuditEventDefinition LeaveCancelled = new("leaves.cancelled", AuditCategory.Leaves, AuditSeverity.Info, "İzin iptal edildi");
+    public static readonly AuditEventDefinition LeaveShortened = new("leaves.shortened", AuditCategory.Leaves, AuditSeverity.Important, "İzin kısaltıldı");
+    public static readonly AuditEventDefinition LeaveBalanceAdjusted = new("leaves.balance_adjusted", AuditCategory.Leaves, AuditSeverity.Important, "İzin bakiyesi düzeltildi");
+    public static readonly AuditEventDefinition HolidayCreated = new("holidays.created", AuditCategory.Leaves, AuditSeverity.Info, "Tatil eklendi");
+    public static readonly AuditEventDefinition HolidayUpdated = new("holidays.updated", AuditCategory.Leaves, AuditSeverity.Info, "Tatil değiştirildi");
+    public static readonly AuditEventDefinition HolidayDeleted = new("holidays.deleted", AuditCategory.Leaves, AuditSeverity.Info, "Tatil silindi");
+    public static readonly AuditEventDefinition TurkeyHolidaysAdded = new("holidays.turkey_added", AuditCategory.Leaves, AuditSeverity.Info, "Resmî tatiller eklendi");
+
+    // ---------- GÖRÜNTÜLEME VE İNDİRME ----------
+    public static readonly AuditEventDefinition EmployeeDocumentViewed = new("documents.viewed", AuditCategory.Viewing, AuditSeverity.Important, "Özlük belgesi açıldı");
+    public static readonly AuditEventDefinition LeaveDocumentViewed = new("leaves.document_viewed", AuditCategory.Viewing, AuditSeverity.Important, "İzin belgesi açıldı");
+    public static readonly AuditEventDefinition PersonReportViewed = new("reports.person_viewed", AuditCategory.Viewing, AuditSeverity.Info, "Kişi raporu açıldı");
+    public static readonly AuditEventDefinition PersonReportDownloaded = new("reports.person_pdf", AuditCategory.Viewing, AuditSeverity.Info, "Kişi raporu indirildi");
+    public static readonly AuditEventDefinition CompanyReportPdfDownloaded = new("reports.company_pdf", AuditCategory.Viewing, AuditSeverity.Info, "Şirket raporu PDF indirildi");
+    public static readonly AuditEventDefinition CompanyReportExcelDownloaded = new("reports.company_excel", AuditCategory.Viewing, AuditSeverity.Info, "Şirket raporu Excel indirildi");
+    public static readonly AuditEventDefinition LeaveLedgerDownloaded = new("reports.leave_ledger", AuditCategory.Viewing, AuditSeverity.Info, "İzin defteri indirildi");
+    public static readonly AuditEventDefinition MeetingHistoryExported = new("meetings.history_excel", AuditCategory.Viewing, AuditSeverity.Info, "Toplantı kayıtları indirildi");
+
+    // ---------- GÜVENLİK ----------
+    public static readonly AuditEventDefinition LoginSucceeded = new("auth.login_succeeded", AuditCategory.Security, AuditSeverity.Info, "Giriş yapıldı");
+    public static readonly AuditEventDefinition LoginFailed = new("auth.login_failed", AuditCategory.Security, AuditSeverity.Info, "Başarısız giriş");
+    public static readonly AuditEventDefinition AccountLocked = new("auth.account_locked", AuditCategory.Security, AuditSeverity.Important, "Hesap kilitlendi");
+    public static readonly AuditEventDefinition AccountUnlocked = new("auth.account_unlocked", AuditCategory.Security, AuditSeverity.Info, "Hesap kilidi açıldı");
+    public static readonly AuditEventDefinition FailedLoginBurst = new("auth.failed_login_burst", AuditCategory.Security, AuditSeverity.Critical, "Yoğun başarısız giriş");
+    public static readonly AuditEventDefinition MultiAccountAttempt = new("auth.multi_account_attempt", AuditCategory.Security, AuditSeverity.Critical, "Birden çok hesap denendi");
+    public static readonly AuditEventDefinition InitialPasswordSet = new("auth.initial_password_set", AuditCategory.Security, AuditSeverity.Info, "İlk şifre belirlendi");
+    public static readonly AuditEventDefinition InvalidToken = new("auth.invalid_token", AuditCategory.Security, AuditSeverity.Important, "Geçersiz oturum anahtarı");
+    public static readonly AuditEventDefinition RefreshRejected = new("auth.refresh_rejected", AuditCategory.Security, AuditSeverity.Important, "Oturum yenileme reddedildi");
+    public static readonly AuditEventDefinition Forbidden = new("security.forbidden", AuditCategory.Security, AuditSeverity.Important, "Yetkisiz işlem denemesi");
+    public static readonly AuditEventDefinition RateLimited = new("security.rate_limited", AuditCategory.Security, AuditSeverity.Important, "İstek sınırına takıldı");
+
+    // Hepsi bir arada (kodla arama ve ileride Angular'a olay listesi vermek için).
+    // DİKKAT: Bu liste yukarıdaki alanlardan SONRA yazılmalı; statik alanlar yukarıdan aşağıya sırayla dolar.
+    public static readonly IReadOnlyList<AuditEventDefinition> All =
+    [
+        AccountActivated, WorkInfoChanged, PersonalInfoChanged, PersonDepartmentChanged, AccountClosed,
+        TemporaryPasswordResent, DocumentUploaded, DocumentDeleted,
+        DepartmentCreated, DepartmentUpdated, DepartmentDeleted, DepartmentManagerChanged,
+        CompanySettingsChanged, LeaveSettingsChanged, ReportSettingsChanged, LogoChanged, LogoRemoved,
+        LeaveApproved, LeaveRejected, LeaveCancelled, LeaveShortened, LeaveBalanceAdjusted,
+        HolidayCreated, HolidayUpdated, HolidayDeleted, TurkeyHolidaysAdded,
+        EmployeeDocumentViewed, LeaveDocumentViewed, PersonReportViewed, PersonReportDownloaded,
+        CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, MeetingHistoryExported,
+        LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
+        InitialPasswordSet, InvalidToken, RefreshRejected, Forbidden, RateLimited
+    ];
+
+    private static readonly Dictionary<string, AuditEventDefinition> ByCode = All.ToDictionary(e => e.Code);
+
+    // Veritabanındaki koddan tanımı bulur (ekrandaki başlık için). Bilinmeyen kod: null (eski bir olay kaldırılmışsa).
+    public static AuditEventDefinition? Find(string code)
+    {
+        return ByCode.GetValueOrDefault(code);
+    }
+}

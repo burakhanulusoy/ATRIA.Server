@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Behaviors;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Calls.Jobs;
 using ATRIA.Application.Features.Calls.Services;
 using ATRIA.Application.Features.CompanySettings.Services;
@@ -129,6 +130,14 @@ public static class ServiceRegistration
 
         services.AddScoped<LeaveLedgerScope>();        // İzin defterinde İK ve müdürün kapsamı (tek kişi, departman, şirket)
         services.AddScoped<LeaveLedgerBuilder>();      // Yıllık izin defteri (PDF ve Excel'in verisi)
+
+
+        services.AddScoped<IAuditLog, AuditLogWriter>();   // (YENİ) İşlem kaydına yazmanın tek yolu
+
+
+
+
+
 
         return services;
     }

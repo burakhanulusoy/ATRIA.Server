@@ -23,6 +23,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using System.Text;
+using IRequestContext = ATRIA.Application.Contracts.Infrastructure.IRequestContext;
 
 namespace ATRIA.Infrastructure.Extensions;
 
@@ -36,6 +37,8 @@ public static class ServiceRegistration
 
         // Scoped: her HTTP isteği için bir tane. İstek bitince atılır.
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+
+        services.AddScoped<IRequestContext, RequestContext>();   // (YENİ) İsteğin IP'si ve cihazı (işlem kaydı)
 
         // ---------- JWT (YENİ) ----------
         // Secrets.json'daki "JwtOptions" bölümünü JwtOptions sınıfına bağla; IOptions<JwtOptions> isteyen her yer bunu alır.
@@ -211,7 +214,6 @@ public static class ServiceRegistration
 
         services.AddSingleton<ILeaveLedgerPdfRenderer, LeaveLedgerPdfRenderer>();         // Yıllık izin defteri PDF'i
         services.AddSingleton<ILeaveLedgerExcelExporter, LeaveLedgerExcelExporter>();     // Yıllık izin defteri Excel'i
-
 
 
 

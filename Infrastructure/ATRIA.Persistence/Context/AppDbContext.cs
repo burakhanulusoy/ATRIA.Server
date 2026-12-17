@@ -58,7 +58,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
 
     }
 
-
+    public DbSet<AuditLog> AuditLogs { get { return Set<AuditLog>(); } }   // (YENİ) İşlem kaydı
     public DbSet<ActivityEvent> ActivityEvents { get { return Set<ActivityEvent>(); } }
     public DbSet<ActivityDailySummary> ActivityDailySummaries { get { return Set<ActivityDailySummary>(); } }
 
@@ -110,6 +110,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
 
         // 4) Global filtreleri ekle (soft delete + şirket).
         ApplyGlobalFilters(builder);
+
+        // 5) (YENİ) İşlem kaydının şirket filtresi. Tablo CompanyEntity değil (CompanyId boş olabilir), filtreyi elle veriyoruz.
+        ApplyAuditLogFilter(builder);
     }
 
     // ---------- FİLTRELERİ DAĞITAN METOT ----------
@@ -176,5 +179,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     private void ApplyCompanyFilter<TEntity>(ModelBuilder builder) where TEntity : CompanyEntity
     {
         builder.Entity<TEntity>().HasQueryFilter(QueryFilterNames.Company, e => e.CompanyId == CurrentCompanyId);
+    }
+
+
+    // ---------- FİLTRE 3: İŞLEM KAYDININ ŞİRKETİ (YENİ) ----------
+    // Sadece giriş yapanın şirketinin kayıtları. "CompanyId != null" bilerek yazıldı: EF, C#'taki gibi "null == null"u
+    // eşit sayar; o zaman şirketsiz kayıtlar (yanlış şirket koduyla giriş denemesi) şirketi olmayan bir istekte görünebilirdi.
+    // Şirketsiz kayıtlar böylece hiçbir sorguya düşmez; uygulama sahibinin paneli ileride IgnoreQueryFilters ile okuyacak.
+    private void ApplyAuditLogFilter(ModelBuilder builder)
+    {
+        builder.Entity<AuditLog>().HasQueryFilter(QueryFilterNames.Company, a => a.CompanyId != null && a.CompanyId == CurrentCompanyId);
     }
 }

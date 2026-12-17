@@ -88,6 +88,7 @@ public static class ServiceRegistration
 
         services.AddScoped<IDemoDataService, DemoDataService>();            // SADECE GELİŞTİRME: örnek veri (/api/dev/demo-activity)
 
+        services.AddScoped<IAuditLogStore, AuditLogStore>();                // (YENİ) İşlem kaydı: sadece ekleme ve okuma
 
         return services;
     }

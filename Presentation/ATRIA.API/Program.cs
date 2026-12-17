@@ -8,6 +8,7 @@ using ATRIA.Infrastructure.Extensions;
 using ATRIA.Persistence.Extensions;
 using ATRIA.Persistence.Seeds;
 using Hangfire;
+using Microsoft.AspNetCore.HttpOverrides;
 using Scalar.AspNetCore;
 using System.Text.Json.Serialization;
 
@@ -35,6 +36,18 @@ builder.Services.AddAuthorizationPolicies();
 // Hata yakalayıcımız + .NET'in hata altyapısı.
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+
+
+// (YENİ) İşlem kaydı için isteği yapanın GERÇEK IP adresi. Araya bir proxy girince (Angular'ın geliştirme proxy'si,
+// ileride Cloudflare) bağlantı proxy'den gelir; asıl adres "X-Forwarded-For" başlığında taşınır.
+// Bu başlığa sadece güvendiğimiz proxy'den gelirse inanılır. Varsayılan güvenilen proxy sadece bu bilgisayar (localhost);
+// dışarıdan biri sahte bir X-Forwarded-For gönderse bile IP değişmez. Cloudflare'in adresleri 5. adımda eklenecek.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+});
+
+
 builder.Services.AddSingleton<IMeetingNotifier, MeetingNotifier>();   // Toplantı listesi, davet, bekleme odası sinyalleri
 // API tarifi (OpenAPI). Scalar endpoint listesini buradan gösterir.
 builder.Services.AddOpenApi();
@@ -67,6 +80,10 @@ await DatabaseSeeder.SeedAsync(app.Services, app.Configuration, app.Environment.
 app.Services.RegisterRecurringJobs();
 
 // ================= İSTEK HATTI (yukarıdan aşağı çalışır, SIRA ÖNEMLİ) =================
+
+
+// 0) (YENİ) Proxy başlıklarını en başta işle: bundan sonraki her adım (hata yakalayıcı, işlem kaydı) gerçek IP'yi görsün.
+app.UseForwardedHeaders();
 
 // 1) En başta: sonraki adımların hatalarını yakalar.
 app.UseExceptionHandler();
