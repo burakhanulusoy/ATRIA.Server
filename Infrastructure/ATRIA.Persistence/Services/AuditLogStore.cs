@@ -61,7 +61,15 @@ public class AuditLogStore(AppDbContext context) : IAuditLogStore
 
         return await query.AnyAsync(cancellationToken);
     }
-
+    public async Task<bool> ExistsSinceByActorAsync(string eventCode, DateTime sinceUtc, Guid actorUserId, Guid targetId, CancellationToken cancellationToken = default)
+    {
+        return await context.AuditLogs
+            .IgnoreQueryFilters()
+            .AnyAsync(a => a.EventCode == eventCode
+                           && a.OccurredAt >= sinceUtc
+                           && a.ActorUserId == actorUserId
+                           && a.TargetId == targetId, cancellationToken);
+    }
     public async Task<AuditIpActivity> GetIpActivityAsync(string eventCode, IPAddress ipAddress, DateTime sinceUtc, CancellationToken cancellationToken = default)
     {
         // (IpAddress, OccurredAt) indeksi bu sorgu için: giriş isteklerinde çalışır, hızlı olmalı.

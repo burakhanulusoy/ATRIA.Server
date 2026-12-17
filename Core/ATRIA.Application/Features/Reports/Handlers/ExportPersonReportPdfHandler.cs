@@ -2,11 +2,13 @@
 using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.CompanySettings.Services;
 using ATRIA.Application.Features.Reports.Helpers;
 using ATRIA.Application.Features.Reports.Queries;
 using ATRIA.Application.Features.Reports.Results;
 using ATRIA.Application.Features.Reports.Services;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using MediatR;
 
@@ -18,6 +20,7 @@ public class ExportPersonReportPdfHandler(
     ICurrentUserService currentUser,
     IRepository<Company> companyRepository,
     PersonReportAccess access,
+        IAuditLog auditLog,
     ReportPreparer preparer,
     PersonalReportBuilder reportBuilder,
     CompanyLogoLoader logoLoader,
@@ -69,6 +72,15 @@ public class ExportPersonReportPdfHandler(
 
         // "Rapor_Ahmet_Yilmaz_2026-12-01_2026-12-31.pdf"
         string fileName = $"Rapor_{ReportFileName.PersonPart(person.FirstName, person.LastName)}_{from:yyyy-MM-dd}_{to:yyyy-MM-dd}.pdf";
+
+
+        // İşlem kaydı (her indirme ayrı; kendi raporu hariç). Kayıt yazılamazsa dosya verilmez.
+        if (!target.IsSelf)
+        {
+            await auditLog.AddAndSaveAsync(ReportAuditEntries.ForPerson(
+                AuditEvents.PersonReportDownloaded, request.UserId, $"{person.FirstName} {person.LastName}", person.DepartmentName, from, to), cancellationToken);
+        }
+
 
         return BaseResult<ExportFileResult>.Success(new ExportFileResult(content, fileName, FileContentTypes.Pdf));
     }

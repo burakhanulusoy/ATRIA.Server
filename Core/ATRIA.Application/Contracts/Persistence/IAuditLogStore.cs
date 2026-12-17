@@ -24,6 +24,8 @@ public interface IAuditLogStore
     // Bütün şirketlerde (filtreler kapalı) belli bir andan beri bu olay yazıldı mı? Hedef ya da IP verilirse onlara göre daraltılır.
     // Tekrar önleme için: "bu hesaba son bir saatte kilit e-postası gitti mi", "bu IP için son 5 dakikada uyarı yazıldı mı".
     Task<bool> ExistsSinceAsync(string eventCode, DateTime sinceUtc, Guid? targetId, IPAddress? ipAddress, CancellationToken cancellationToken = default);
+    // Bu kişi bu hedef için belli bir andan beri bu olayı yazdırdı mı? (kişi raporunu 15 dakikada bir kez kaydetmek için)
+    Task<bool> ExistsSinceByActorAsync(string eventCode, DateTime sinceUtc, Guid actorUserId, Guid targetId, CancellationToken cancellationToken = default);
 
     // Bir IP'nin belli bir andan beri yazılmış olayları (bütün şirketlerde): kaç kayıt, kaç farklı hesap.
     Task<AuditIpActivity> GetIpActivityAsync(string eventCode, IPAddress ipAddress, DateTime sinceUtc, CancellationToken cancellationToken = default);

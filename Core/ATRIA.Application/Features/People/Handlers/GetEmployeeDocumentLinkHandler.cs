@@ -2,12 +2,14 @@
 using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Queries;
 using ATRIA.Application.Features.People.Results;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using MediatR;
-using Microsoft.Extensions.Logging;
 
 namespace ATRIA.Application.Features.People.Handlers;
 
@@ -15,7 +17,8 @@ public class GetEmployeeDocumentLinkHandler(
     IRepository<EmployeeDocument> documentRepository,
     IDocumentStorage documentStorage,
     ICurrentUserService currentUser,
-    ILogger<GetEmployeeDocumentLinkHandler> logger) : IRequestHandler<GetEmployeeDocumentLinkQuery, BaseResult<DocumentLinkResult>>
+    IAuditLog auditLog,
+    AuditPersonDescriber personDescriber) : IRequestHandler<GetEmployeeDocumentLinkQuery, BaseResult<DocumentLinkResult>>
 {
     public async Task<BaseResult<DocumentLinkResult>> Handle(GetEmployeeDocumentLinkQuery request, CancellationToken cancellationToken)
     {
@@ -23,24 +26,48 @@ public class GetEmployeeDocumentLinkHandler(
         // UserId de kontrol ediliyor: adres /people/{ahmet}/documents/{ayşenin-belgesi} şeklinde karıştırılamasın.
         // Geçmişteki (IsCurrent = false) belgeler de açılabilir: İK eski sözleşmeye bakabilsin.
         EmployeeDocument? document = await documentRepository.GetFirstAsync(d =>
-            d.Id == request.DocumentId && d.UserId == request.UserId);
+            d.Id == request.DocumentId && d.UserId == request.UserId, d => d.User);
 
         if (document is null)
         {
             return BaseResult<DocumentLinkResult>.NotFound("Belge bulunamadı.");
         }
 
-        // Özel nitelikli belge (sağlık raporu, adli sicil) her açıldığında kim açtı, ne zaman açtı yazılır.
-        // ŞİMDİLİK uygulama kaydına; işlem kaydı modülü yapılınca oraya da yazılacak.
-        if (DocumentTypeRules.IsSpecialCategory(document.Type))
-        {
-            logger.LogInformation("Özel nitelikli belge açıldı. Belge: {DocumentId}, Tür: {DocumentType}, Açan: {UserId}",
-                document.Id, document.Type, currentUser.UserId);
-        }
-
         string url = await documentStorage.GetDownloadUrlAsync(document.StorageKey, document.FileName, cancellationToken);
         DateTime expiresAt = DateTime.UtcNow.Add(FileLimits.DocumentLinkLifetime);
 
+        // İşlem kaydı (her açılış ayrı kayıt; kişinin kendi belgesi hariç). Kayıt yazılamazsa bağlantı verilmez.
+        if (document.UserId != currentUser.UserId)
+        {
+            await auditLog.AddAndSaveAsync(await BuildAuditEntryAsync(document), cancellationToken);
+        }
+
         return BaseResult<DocumentLinkResult>.Success(new DocumentLinkResult(url, expiresAt));
+    }
+
+    // Belge türü, dosya adı; geçmişteki bir belgeyse o da yazılır
+    private async Task<AuditEntry> BuildAuditEntryAsync(EmployeeDocument document)
+    {
+        var details = new List<AuditLogDetail>
+        {
+            new() { Label = "Belge", Value = DocumentTypeNames.Get(document.Type) },
+            new() { Label = "Dosya", Value = document.FileName }
+        };
+
+        if (!document.IsCurrent)
+        {
+            details.Add(new AuditLogDetail { Label = "Belge durumu", Value = "Geçmiş belge" });
+        }
+
+        return new AuditEntry
+        {
+            Event = AuditEvents.EmployeeDocumentViewed,
+            TargetType = AuditTargetType.Person,
+            TargetId = document.User.Id,
+            TargetName = document.User.FullName,
+            TargetDetail = await personDescriber.DescribeAsync(document.User),
+            Summary = DocumentTypeNames.Get(document.Type),
+            Details = details
+        };
     }
 }

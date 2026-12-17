@@ -3,9 +3,13 @@ using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.CompanySettings.Services;
 using ATRIA.Application.Features.People.Queries;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using MediatR;
 
 namespace ATRIA.Application.Features.People.Handlers;
@@ -16,6 +20,7 @@ public class ExportPeopleHandler(
     IRepository<Department> departmentRepository,
     IPeopleExcelExporter excelExporter,
     CompanyLogoLoader logoLoader,
+        IAuditLog auditLog,
     ICurrentUserService currentUser) : IRequestHandler<ExportPeopleQuery, BaseResult<ExportFileResult>>
 {
     public async Task<BaseResult<ExportFileResult>> Handle(ExportPeopleQuery request, CancellationToken cancellationToken)
@@ -44,6 +49,21 @@ public class ExportPeopleHandler(
 
         // Dosya adında Türkçe karakter yok: her işletim sisteminde ve e-posta ekinde sorunsuz
         string fileName = $"Kisiler_{company.Code}_{generatedAt:yyyy-MM-dd}.xlsx";
+
+
+        // İşlem kaydı (kişisel veri listesi, KVKK): süzgeç ve kişi sayısı. Kayıt yazılamazsa dosya verilmez.
+        await auditLog.AddAndSaveAsync(new AuditEntry
+        {
+            Event = AuditEvents.PeopleListExported,
+            TargetType = AuditTargetType.Report,
+            TargetName = "Kişiler listesi",
+            Summary = filterDescription,
+            Details =
+            [
+                new AuditLogDetail { Label = "Süzgeç", Value = filterDescription },
+                new AuditLogDetail { Label = "Kişi sayısı", Value = rows.Count.ToString() }
+            ]
+        }, cancellationToken);
 
         return BaseResult<ExportFileResult>.Success(new ExportFileResult(content, fileName, FileContentTypes.Excel));
     }

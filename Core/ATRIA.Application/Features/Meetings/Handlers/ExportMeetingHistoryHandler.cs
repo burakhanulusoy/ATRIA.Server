@@ -3,12 +3,16 @@ using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.CompanySettings.Services;
 using ATRIA.Application.Features.Meetings.Helpers;
 using ATRIA.Application.Features.Meetings.Queries;
 using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Application.Features.WorkTasks.Helpers;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using MediatR;
 
 namespace ATRIA.Application.Features.Meetings.Handlers;
@@ -20,6 +24,7 @@ public class ExportMeetingHistoryHandler(
     IMeetingReadService meetingReadService,
     IRepository<Company> companyRepository,
     IRepository<Department> departmentRepository,
+        IAuditLog auditLog,
     CompanyLogoLoader logoLoader,
     IMeetingHistoryExcelExporter excelExporter) : IRequestHandler<ExportMeetingHistoryQuery, BaseResult<ExportFileResult>>
 {
@@ -50,9 +55,10 @@ public class ExportMeetingHistoryHandler(
         IReadOnlyList<MeetingHistoryRow> meetings = await meetingReadService.GetHistoryAsync(scope, filter, cancellationToken);
         IReadOnlyList<MeetingTaskExportRow> tasks = await meetingReadService.GetHistoryTasksAsync(scope, filter, cancellationToken);
 
+        string filterDescription = await DescribeFilterAsync(request, from, to);
         var report = new MeetingHistoryExcelReport(
             company.Name,
-            await DescribeFilterAsync(request, from, to),
+            filterDescription,
             AppTimeZone.ToTurkeyTime(DateTime.UtcNow),
             meetings.Select(ToMeetingRow).ToList(),
             tasks.Select(t => ToTaskRow(t, today)).ToList(),
@@ -62,6 +68,23 @@ public class ExportMeetingHistoryHandler(
 
         // Dosya adında Türkçe karakter yok: her işletim sisteminde ve e-posta ekinde sorunsuz
         string fileName = $"Toplantilar_{company.Code}_{from:yyyy-MM-dd}_{to:yyyy-MM-dd}.xlsx";
+
+
+        // İşlem kaydı: süzgeç ve satır sayıları. Kayıt yazılamazsa dosya verilmez.
+        await auditLog.AddAndSaveAsync(new AuditEntry
+        {
+            Event = AuditEvents.MeetingHistoryExported,
+            TargetType = AuditTargetType.Report,
+            TargetName = "Toplantı kayıtları",
+            Summary = filterDescription,
+            Details =
+            [
+                new AuditLogDetail { Label = "Süzgeç", Value = filterDescription },
+                new AuditLogDetail { Label = "Toplantı sayısı", Value = meetings.Count.ToString() },
+                new AuditLogDetail { Label = "Görev sayısı", Value = tasks.Count.ToString() }
+            ]
+        }, cancellationToken);
+
 
         return BaseResult<ExportFileResult>.Success(new ExportFileResult(content, fileName, FileContentTypes.Excel));
     }

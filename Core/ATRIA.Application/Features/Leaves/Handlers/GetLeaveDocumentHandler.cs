@@ -1,6 +1,8 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Services;
+using ATRIA.Application.Features.Leaves.Helpers;
 using ATRIA.Application.Features.Leaves.Queries;
 using ATRIA.Application.Features.Leaves.Results;
 using ATRIA.Domain.Constants;
@@ -14,6 +16,7 @@ public class GetLeaveDocumentHandler(
     IRepository<LeaveRequest> leaveRepository,
     IRepository<Department> departmentRepository,
     IDocumentStorage documentStorage,
+        IAuditLog auditLog,
     ICurrentUserService currentUser) : IRequestHandler<GetLeaveDocumentQuery, BaseResult<LeaveDocumentLinkResult>>
 {
     public async Task<BaseResult<LeaveDocumentLinkResult>> Handle(GetLeaveDocumentQuery request, CancellationToken cancellationToken)
@@ -31,6 +34,23 @@ public class GetLeaveDocumentHandler(
         }
 
         string url = await documentStorage.GetDownloadUrlAsync(leave.DocumentStorageKey, leave.DocumentFileName!, cancellationToken);
+
+
+        // İşlem kaydı (talep sahibinin kendi belgesi hariç). Kayıt yazılamazsa bağlantı verilmez.
+        // Hastalık izninde dosya adı da yazılmaz ("hastane_raporu.pdf" sağlık bilgisi verebilir).
+        if (leave.UserId != currentUser.UserId)
+        {
+            var details = new List<AuditLogDetail>();
+            if (leave.Type != LeaveType.Sick)
+            {
+                details.Add(new AuditLogDetail { Label = "Dosya", Value = leave.DocumentFileName! });
+            }
+
+            await auditLog.AddAndSaveAsync(
+                LeaveAuditEntries.Create(AuditEvents.LeaveDocumentViewed, leave.User, leave, "İzin belgesi açıldı", details),
+                cancellationToken);
+        }
+
         return BaseResult<LeaveDocumentLinkResult>.Success(new LeaveDocumentLinkResult(url, leave.DocumentFileName!));
     }
 

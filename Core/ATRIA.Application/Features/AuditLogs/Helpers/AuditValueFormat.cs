@@ -56,7 +56,11 @@ public static class AuditValueFormat
     {
         return value?.ToString("d MMMM yyyy", Turkish);
     }
-
+    // "1 Aralık 2026 – 31 Aralık 2026"
+    public static string Period(DateOnly from, DateOnly to)
+    {
+        return $"{Date(from)} – {Date(to)}";
+    }
     // Boş metin kayıtta "—" görünsün diye null olur (DisplayNames boş değer için "" döner)
     public static string? Text(string? value)
     {
