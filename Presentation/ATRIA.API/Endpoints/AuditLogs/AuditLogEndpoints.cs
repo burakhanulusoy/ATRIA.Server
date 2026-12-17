@@ -7,7 +7,6 @@ namespace ATRIA.API.Endpoints.AuditLogs;
 
 // İŞLEM KAYDI: /api/audit-logs. Sadece müdür (yetki kontrolü handler'larda; diğer roller 403 ve bu deneme de kayda düşer).
 // Kararlar: proje notları, "İşlem kaydı kararları (17 Aralık 2026)" ve "İşlem kaydı 4. adım kararları".
-// Excel 4c'de eklenecek.
 public static class AuditLogEndpoints
 {
     public static void MapAuditLogEndpoints(this IEndpointRouteBuilder app)
@@ -83,6 +82,18 @@ public static class AuditLogEndpoints
 
 
 
+
+        // GET /api/audit-logs/excel?from=...&to=...&category=...&severity=...&actorUserId=...&actorKind=...&targetId=...&ip=...&search=...&includeLogins=...
+        // NE YAPAR: Listedeki süzgecin BÜTÜN sonuçlarını kurumsal Excel'e aktarır (tek sayfa "Kayıtlar": no, zaman, olay, 
+        //           kategori, önem, işlemi yapan, rol, hedef, özet, değişiklikler, ek bilgiler, IP, cihaz). 2. satırda süzgeç.
+        //           En fazla 50.000 kayıt; fazlası 400 ("dönemi daraltın"). İndirme de kayda girer (audit.excel).
+        // KİM: Sadece müdür.
+        // ANGULAR: İşlem kaydı sekmesinin sağ üstündeki "Excel'e aktar" (ekrandaki süzgeçlerle).
+        auditLogs.MapGet("/excel", async ([AsParameters] ExportAuditLogsQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToFileResult();   // Hata varsa JSON hata cevabı, yoksa dosya
+        });
 
 
 

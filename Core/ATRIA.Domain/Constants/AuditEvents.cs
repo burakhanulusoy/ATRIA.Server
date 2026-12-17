@@ -56,6 +56,8 @@ public static class AuditEvents
     public static readonly AuditEventDefinition PeopleListExported = new("people.list_excel", AuditCategory.Viewing, AuditSeverity.Info, "Kişiler listesi indirildi");
     public static readonly AuditEventDefinition MeetingHistoryExported = new("meetings.history_excel", AuditCategory.Viewing, AuditSeverity.Info, "Toplantı kayıtları indirildi");
 
+    public static readonly AuditEventDefinition AuditLogExported = new("audit.excel", AuditCategory.Viewing, AuditSeverity.Info, "İşlem kaydı indirildi");
+
     // ---------- GÜVENLİK ----------
     public static readonly AuditEventDefinition LoginSucceeded = new("auth.login_succeeded", AuditCategory.Security, AuditSeverity.Info, "Giriş yapıldı");
     public static readonly AuditEventDefinition LoginFailed = new("auth.login_failed", AuditCategory.Security, AuditSeverity.Info, "Başarısız giriş");
@@ -89,7 +91,7 @@ public static class AuditEvents
         LeaveApproved, LeaveRejected, LeaveCancelled, LeaveShortened, LeaveBalanceAdjusted,
         HolidayCreated, HolidayUpdated, HolidayDeleted, TurkeyHolidaysAdded,
         EmployeeDocumentViewed, LeaveDocumentViewed, PersonReportViewed, PersonReportDownloaded,
-        CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, PeopleListExported, MeetingHistoryExported,
+              CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, PeopleListExported, MeetingHistoryExported, AuditLogExported,
         LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
                             InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited,
         PasswordChanged, EmailChanged, PhoneChanged

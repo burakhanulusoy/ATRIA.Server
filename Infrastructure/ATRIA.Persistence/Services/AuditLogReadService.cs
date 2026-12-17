@@ -53,6 +53,20 @@ public class AuditLogReadService(AppDbContext context) : IAuditLogReadService
             .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
     }
 
+    public async Task<int> CountAsync(AuditLogQueryFilter filter, CancellationToken cancellationToken = default)
+    {
+        return await ApplyFilter(context.AuditLogs.AsNoTracking(), filter).CountAsync(cancellationToken);
+    }
+
+    public async Task<List<AuditLog>> GetForExportAsync(AuditLogQueryFilter filter, CancellationToken cancellationToken = default)
+    {
+        return await ApplyFilter(context.AuditLogs.AsNoTracking(), filter)
+            .OrderByDescending(a => a.OccurredAt)
+            .ThenByDescending(a => a.Number)
+            .ToListAsync(cancellationToken);
+    }
+
+
     public async Task<List<AuditLogStatRow>> GetStatRowsAsync(DateTime fromUtc, DateTime toUtc, AuditCategory? category, CancellationToken cancellationToken = default)
     {
         string loginCode = AuditEvents.LoginSucceeded.Code;

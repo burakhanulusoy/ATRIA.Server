@@ -215,6 +215,7 @@ public static class ServiceRegistration
         services.AddSingleton<ILeaveLedgerPdfRenderer, LeaveLedgerPdfRenderer>();         // Yıllık izin defteri PDF'i
         services.AddSingleton<ILeaveLedgerExcelExporter, LeaveLedgerExcelExporter>();     // Yıllık izin defteri Excel'i
 
+        services.AddSingleton<IAuditLogExcelExporter, AuditLogExcelExporter>();           // İşlem kaydı Excel'i
 
 
 

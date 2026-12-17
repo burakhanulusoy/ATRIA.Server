@@ -14,6 +14,11 @@ public interface IAuditLogReadService
 
     // Tek kayıt, değişiklikler ve ek bilgilerle (ayrıntı paneli). Başka şirketin kaydı: null
     Task<AuditLog?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    // Süzgece uyan kayıt sayısı (Excel sınırı için)
+    Task<int> CountAsync(AuditLogQueryFilter filter, CancellationToken cancellationToken = default);
+
+    // Süzgece uyan BÜTÜN kayıtlar, değişiklikler ve ek bilgilerle, yeniden eskiye (Excel)
+    Task<List<AuditLog>> GetForExportAsync(AuditLogQueryFilter filter, CancellationToken cancellationToken = default);
 
     // Bir dönemin kayıtları hafif hâliyle (kartlar ve grafikler), başarılı girişler HARİÇ. Kategori verilirse sadece o kategori.
     Task<List<AuditLogStatRow>> GetStatRowsAsync(DateTime fromUtc, DateTime toUtc, AuditCategory? category, CancellationToken cancellationToken = default);

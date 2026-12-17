@@ -66,6 +66,10 @@ public class GetAuditLogsValidator : AuditLogFilterValidator<GetAuditLogsQuery>
     }
 }
 
+public class ExportAuditLogsValidator : AuditLogFilterValidator<ExportAuditLogsQuery>
+{
+}
+
 public class GetAuditLogSummaryValidator : AuditLogPeriodValidator<GetAuditLogSummaryQuery>
 {
 }

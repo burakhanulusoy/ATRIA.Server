@@ -176,4 +176,33 @@ public static class DisplayNames
             default: return action.ToString();
         }
     }
+
+
+    // İşlem kaydının kategorisi (Excel ve süzgeç açıklaması)
+    public static string ForAuditCategory(AuditCategory category)
+    {
+        switch (category)
+        {
+            case AuditCategory.People: return "Kişiler";
+            case AuditCategory.Leaves: return "İzinler";
+            case AuditCategory.Viewing: return "Görüntüleme ve indirme";
+            case AuditCategory.Security: return "Güvenlik";
+            case AuditCategory.CompanySettings: return "Şirket ayarları";
+            case AuditCategory.Departments: return "Departmanlar";
+            default: return category.ToString();
+        }
+    }
+
+    // İşlem kaydının önemi
+    public static string ForAuditSeverity(AuditSeverity severity)
+    {
+        switch (severity)
+        {
+            case AuditSeverity.Info: return "Bilgi";
+            case AuditSeverity.Important: return "Önemli";
+            case AuditSeverity.Critical: return "Kritik";
+            default: return severity.ToString();
+        }
+    }
+
 }

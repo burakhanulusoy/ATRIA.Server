@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Constants;
+using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Features.AuditLogs.Results;
 using ATRIA.Domain.Constants;
@@ -67,6 +68,28 @@ public static class AuditLogItemMapper
         };
     }
 
+    // Excel satırı: zaman Türkiye saati, değişiklikler ve ek bilgiler satır satır metin
+    public static AuditLogExcelRow ToExcelRow(AuditLog log)
+    {
+        return new AuditLogExcelRow(
+            FormatNumber(log.Number, log.OccurredAt),
+            AppTimeZone.ToTurkeyTime(log.OccurredAt),
+            GetTitle(log.EventCode),
+            log.EventCode,
+            DisplayNames.ForAuditCategory(log.Category),
+            log.Severity,
+            DisplayNames.ForAuditSeverity(log.Severity),
+            log.ActorName,
+            DescribeActorRole(log.ActorKind, log.ActorRole),
+            log.TargetName,
+            log.TargetDetail,
+            log.Summary,
+            string.Join("\n", log.Changes.Select(FormatChange)),
+            string.Join("\n", log.Details.Select(d => $"{d.Label}: {d.Value}")),
+            log.IpAddress is null ? string.Empty : IpAddressDisplay.Format(log.IpAddress),
+            log.Device);
+    }
+
     // "K-2026-018452": yıl Türkiye saatine göre, numara en az 6 hane
     public static string FormatNumber(long number, DateTime occurredAt)
     {
@@ -78,6 +101,30 @@ public static class AuditLogItemMapper
     private static string GetTitle(string eventCode)
     {
         return AuditEvents.Find(eventCode)?.Title ?? eventCode;
+    }
+    // "Ünvan: Frontend Geliştirici → Kıdemli Frontend Geliştirici"; KVKK alanlarında değer yok
+    private static string FormatChange(AuditLogChange change)
+    {
+        if (change.IsHidden)
+        {
+            return $"{change.Field}: değer gösterilmez (KVKK)";
+        }
+
+        return $"{change.Field}: {change.Before ?? "—"} → {change.After ?? "—"}";
+    }
+
+    // Excel'deki Rol sütunu: kişide rolü, Atria'da "Sistem", oturum açmamış birinde boş (IP ayrı sütunda)
+    private static string DescribeActorRole(AuditActorKind actorKind, string? actorRole)
+    {
+        switch (actorKind)
+        {
+            case AuditActorKind.System:
+                return SystemActorDetail;
+            case AuditActorKind.Anonymous:
+                return string.Empty;
+            default:
+                return DisplayNames.ForRole(actorRole);
+        }
     }
 
     // İşlemi yapanın ikinci satırı (tasarımdaki gibi): kişide rolü, Atria'da "Sistem", oturum açmamış birinde IP adresi

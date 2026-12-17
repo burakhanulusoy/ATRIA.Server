@@ -2,7 +2,6 @@
 
 namespace ATRIA.Application.Features.AuditLogs.Queries;
 
-// İşlem kaydı listesi ile Excel'in (4c) ORTAK süzgeci: aynı doğrulama ve aynı sorgu
 // İşlem kaydı listesi ile Excel'in (4c) ORTAK süzgeci: aynı doğrulama ve aynı sorgu. Dönem IAuditLogPeriod'da.
 public interface IAuditLogFilter : IAuditLogPeriod
 {
