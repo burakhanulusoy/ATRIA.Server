@@ -52,7 +52,7 @@ public class RemoveProfilePhotoHandler(
                 TargetId = user.Id,
                 TargetName = user.FullName,
                 TargetDetail = await personDescriber.DescribeAsync(user),
-                Summary = "Yüklendi"
+                Summary = "Kaldırıldı"
             }, cancellationToken);
         }
 

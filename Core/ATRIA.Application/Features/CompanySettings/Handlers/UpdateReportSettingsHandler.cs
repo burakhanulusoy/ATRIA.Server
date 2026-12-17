@@ -33,12 +33,11 @@ public class UpdateReportSettingsHandler(
 
         // (YENİ) Eski değerleri kopyalamadan ÖNCE alıyoruz. Değişmeyen alan listeye girmez.
         var changes = new AuditChangeList();
-        changes.Track("Uzakta sayılma süresi", Minutes(company.AwayAfterMinutes), Minutes(request.AwayAfterMinutes));
-        changes.Track("Aktiflik kayıtlarının saklama süresi", Days(company.ActivityRetentionDays), Days(request.ActivityRetentionDays));
-        changes.Track("Günlük özetlerin saklama süresi", Months(company.DailySummaryRetentionMonths), Months(request.DailySummaryRetentionMonths));
-        changes.Track("İşlem kayıtlarının saklama süresi", Months(company.AuditLogRetentionMonths), Months(request.AuditLogRetentionMonths));
-
-        // Komuttaki dört alan şirkete AYNI isimle kopyalanır yap.
+        changes.Track("Uzakta sayılma süresi", AuditValueFormat.Minutes(company.AwayAfterMinutes), AuditValueFormat.Minutes(request.AwayAfterMinutes));
+        changes.Track("Aktiflik kayıtlarının saklama süresi", AuditValueFormat.Days(company.ActivityRetentionDays), AuditValueFormat.Days(request.ActivityRetentionDays));
+        changes.Track("Günlük özetlerin saklama süresi", AuditValueFormat.Months(company.DailySummaryRetentionMonths), AuditValueFormat.Months(request.DailySummaryRetentionMonths));
+        changes.Track("İşlem kayıtlarının saklama süresi", AuditValueFormat.Months(company.AuditLogRetentionMonths), AuditValueFormat.Months(request.AuditLogRetentionMonths));
+        // Komuttaki dört alan şirkete AYNI isimle kopyalanır.
         mapper.Map(request, company);
 
         // (YENİ) Bir şey değiştiyse kayda yaz. Kayıt aşağıdaki SaveChangesAsync'le BİRLİKTE gider:
@@ -62,19 +61,7 @@ public class UpdateReportSettingsHandler(
         return BaseResult<bool>.Success(true);
     }
 
-    // Kayıtta değerler okunur metin olarak durur: "15 dk", "90 gün", "24 ay"
-    private static string Minutes(int value)
-    {
-        return $"{value} dk";
-    }
 
-    private static string Days(int value)
-    {
-        return $"{value} gün";
-    }
 
-    private static string Months(int value)
-    {
-        return $"{value} ay";
-    }
+
 }
