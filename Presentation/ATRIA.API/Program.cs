@@ -21,6 +21,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplicationServices(builder.Configuration);
 builder.Services.AddPersistenceServices(builder.Configuration);
 builder.Services.AddInfrastructureServices(builder.Configuration);
+builder.Services.AddVerificationCodeSender(builder.Configuration, builder.Environment);   // SMS doğrulama kodu (Sms:Provider)
+
+
 
 builder.Services.AddSignalR();   // SignalR servisleri (hub'lar, bağlantı yönetimi)
 

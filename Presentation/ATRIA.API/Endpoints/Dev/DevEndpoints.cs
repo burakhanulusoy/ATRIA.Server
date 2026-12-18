@@ -4,12 +4,15 @@ using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Reports.Jobs;
+using ATRIA.Application.Helpers;
 using ATRIA.Domain.Constants;
+using ATRIA.Domain.Entities;
+using Microsoft.AspNetCore.Identity;
 
 namespace ATRIA.API.Endpoints.Dev;
 
 // SADECE GELİŞTİRME: /api/dev. Canlıda bu uçlar hiç tanımlanmaz (EndpointRegistrations ortamı kontrol eder).
-// Kararlar: proje notları, "Örnek veri kararları (16 Aralık 2026)".
+// Kararlar: proje notları, "Örnek veri kararları (16 Aralık 2026)", "Profilim P2 kararları (18 Aralık 2026)".
 public static class DevEndpoints
 {
     public static void MapDevEndpoints(this IEndpointRouteBuilder app)
@@ -70,15 +73,37 @@ public static class DevEndpoints
         });
 
 
+        // POST /api/dev/sms-test
+        // NE YAPAR: Giriş yapan kişinin KENDİ kayıtlı cep telefonuna doğrulama kodu gönderir (gövde yok, başka numara verilemez).
+        //           Sms:Provider "Log" ise kod sadece log'a yazılır; "TurkeySms" ise gerçek SMS gider ve 1 kredi harcanır.
+        //           Cevaptaki code, telefona gelenle karşılaştırmak için (sadece bu geliştirme ucunda döner).
+        // KİM: Şirketteki herkes.
+        dev.MapPost("/sms-test", async (
+            ICurrentUserService currentUser,
+            UserManager<AppUser> userManager,
+            IVerificationCodeSender codeSender,
+            IConfiguration configuration,
+            CancellationToken cancellationToken) =>
+        {
+            AppUser? user = await userManager.FindByIdAsync(currentUser.UserId!.Value.ToString());
+            if (user is null || string.IsNullOrWhiteSpace(user.PhoneNumber))
+            {
+                return BaseResult<SmsTestResult>.Fail("Hesabında kayıtlı cep telefonu yok.").ToHttpResult();
+            }
 
+            VerificationCodeSendResult sent = await codeSender.SendAsync(user.PhoneNumber, cancellationToken);
 
+            var result = new SmsTestResult(
+                Provider: configuration["Sms:Provider"] ?? string.Empty,
+                MaskedPhone: ContactMask.Phone(user.PhoneNumber),
+                Succeeded: sent.Succeeded,
+                Code: sent.Code,
+                FailureReason: sent.FailureReason);
 
-
-
-
-
-
-
-
+            return BaseResult<SmsTestResult>.Success(result).ToHttpResult();
+        });
     }
 }
+
+// POST /api/dev/sms-test cevabı
+public record SmsTestResult(string Provider, string MaskedPhone, bool Succeeded, string? Code, string? FailureReason);
