@@ -162,7 +162,8 @@ public static class ServiceRegistration
         services.AddScoped<PasswordResetAccountFinder>();  // Şifremi unuttum: kod gönderilebilecek hesabı bulur (P4)
         services.AddScoped<SessionTerminator>();           // Oturumları kapatma: refresh token iptali, damga önbelleği, SessionsChanged (P5)
 
-
+        services.AddScoped<SuspiciousActivityLinks>();     // "Bu işlemi ben yapmadım" bağlantısının bileti: verme, okuma, iptal (P8)
+        services.AddScoped<AccountSecuredNotifier>();      // Hesap güvenliğe alındı: İK'lara ve müdüre e-posta ve sinyal (P8)
 
         services.AddScoped<CurrentPasswordChecker>();      // Profilim'de mevcut şifre: hatalı deneme sayacı ve kilit (P5, P6, P7)
         services.AddScoped<EmailChangeGuard>();            // E-postayı değiştir: 24 saat kuralı ve yeni adresin uygunluğu (P6)

@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218160009_mig_password_reset";
+    public override string LastMigrationId => "20261218195741_mig_account_secured";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -269,6 +269,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("ProfilePhotoPath")
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)");
+
+                b.Property<DateTime?>("SecuredAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("SecurityStamp")
                     .HasColumnType("text");
@@ -1668,6 +1671,20 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
+
+                b.Property<string>("ContextDevice")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<IPAddress>("ContextIpAddress")
+                    .HasColumnType("inet");
+
+                b.Property<DateTime?>("ContextOccurredAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ContextTitle")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");

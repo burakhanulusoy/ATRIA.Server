@@ -48,8 +48,9 @@ public class PasswordResetAccountFinder(
             return null;
         }
 
-        // Sadece aktif hesap (kilitli olsa da): ilk girişi bekleyenin şifresi geçici, İK yeniden gönderir
-        if (user.Status != AccountStatus.Active || string.IsNullOrWhiteSpace(user.PhoneNumber))
+        // Sadece aktif hesap (kilitli olsa da): ilk girişi bekleyenin şifresi geçici, İK yeniden gönderir.
+        // Güvenliğe alınmış hesap (P8) da yok sayılır: cevap her zamanki gibi, kod gitmez.
+        if (user.Status != AccountStatus.Active || user.SecuredAt is not null || string.IsNullOrWhiteSpace(user.PhoneNumber))
         {
             return null;
         }

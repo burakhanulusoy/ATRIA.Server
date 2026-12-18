@@ -12,6 +12,7 @@ public static class LoginFailureReasons
     public const string WrongPassword = "Şifre hatalı";
     public const string AccountClosed = "Hesap kapatılmış";
     public const string AccountDraft = "Hesap henüz açılmamış";
+    public const string AccountSecured = "Hesap güvenliğe alınmış";   // "Bu işlemi ben yapmadım" (Profilim P8)
 
 
     // Giriş değil: Profilim'de "Şifreyi değiştir"de mevcut şifre yanlış girildi (Profilim P5). Girişle aynı sayaca sayılır.

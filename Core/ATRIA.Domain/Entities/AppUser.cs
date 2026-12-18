@@ -62,6 +62,12 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     public DateTime? PasswordChangedAt { get; set; }
 
 
+    // Kişi bir güvenlik e-postasındaki "Bu işlemi ben yapmadım" ile hesabını güvenliğe aldığı an (UTC; Profilim P8).
+    // Doluyken giriş, Şifremi unuttum ve token yenileme kapalı. Durum (Status) değişmez: kişi sohbette, raporda, ofiste görünür.
+    // İK "Geçici şifre gönder" ile açar (alan boşalır, durum İlk giriş bekleniyor olur).
+    public DateTime? SecuredAt { get; set; }
+
+
     // Kişinin KENDİ seçtiği durum (Müsait / Meşgul / Sahada). Veritabanında durur: sunucu yeniden başlasa da kaybolmaz.
     // Ekranda görünen durum bundan ve canlı bilgilerden hesaplanır (bağlı değilse Çevrimdışı, toplantıdaysa Toplantıda...).
     public PresenceStatus ChosenStatus { get; set; } = PresenceStatus.Available;

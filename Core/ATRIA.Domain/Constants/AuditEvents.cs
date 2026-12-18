@@ -93,6 +93,11 @@ public static class AuditEvents
     public static readonly AuditEventDefinition PasswordResetRequested = new("auth.password_reset_requested", AuditCategory.Security, AuditSeverity.Info, "Şifre sıfırlama kodu gönderildi");
     public static readonly AuditEventDefinition PasswordReset = new("auth.password_reset", AuditCategory.Security, AuditSeverity.Important, "Şifre sıfırlandı");
 
+
+    // Bu işlemi ben yapmadım (Profilim P8)
+    public static readonly AuditEventDefinition SuspiciousActivityReported = new("auth.suspicious_activity_reported", AuditCategory.Security, AuditSeverity.Critical, "Hesap güvenliğe alındı",
+    "Kişi bir güvenlik e-postasındaki \"Bu işlemi ben yapmadım\" bağlantısıyla hesabını güvenliğe aldı; bütün oturumları kapatıldı, giriş İK açana kadar kapalı.");
+
     // Hepsi bir arada (kodla arama ve ileride Angular'a olay listesi vermek için).
     // DİKKAT: Bu liste yukarıdaki alanlardan SONRA yazılmalı; statik alanlar yukarıdan aşağıya sırayla dolar.
     public static readonly IReadOnlyList<AuditEventDefinition> All =
@@ -109,7 +114,8 @@ public static class AuditEvents
         InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited,
         PasswordChanged, EmailChanged, PhoneChanged,
         VerificationFailed, SmsLimitReached, SmsPumpingSuspected,
-        PasswordResetRequested, PasswordReset
+             PasswordResetRequested, PasswordReset,
+        SuspiciousActivityReported
     ];
 
 

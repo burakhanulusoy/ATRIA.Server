@@ -17,10 +17,11 @@ public class AuditLogWriter(
     IAuditLogStore auditLogStore,
     IUnitOfWork unitOfWork) : IAuditLog
 {
-    public async Task AddAsync(AuditEntry entry, CancellationToken cancellationToken = default)
+    public async Task<AuditLog> AddAsync(AuditEntry entry, CancellationToken cancellationToken = default)
     {
         AuditLog log = await BuildAsync(entry);
         auditLogStore.Add(log);
+        return log;
     }
 
     public async Task AddAndSaveAsync(AuditEntry entry, CancellationToken cancellationToken = default)

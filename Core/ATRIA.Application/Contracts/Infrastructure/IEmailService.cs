@@ -38,6 +38,9 @@ public interface IEmailService
     // Hesap sahibine: "Hesabınız geçici olarak kilitlendi" (art arda hatalı şifre); zaman, IP ve cihazla
     Task SendAccountLockedAsync(AccountLockedEmail email, CancellationToken cancellationToken = default);
 
+    // İK'lara ve müdüre: "<kişi> hesabını güvenliğe aldı" ("Bu işlemi ben yapmadım", Profilim P8)
+    Task SendAccountSecuredAsync(AccountSecuredEmail email, CancellationToken cancellationToken = default);
+
     // Hesap sahibine: "Telefon numaranız değiştirildi" (İK ya da müdür değiştirdi); yeni numara maskeli
     Task SendPhoneNumberChangedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default);
 
@@ -123,6 +126,19 @@ public record AccountLockedEmail(
     string UnlocksAtText,      // "14:32"
     string IpAddressText,      // "88.241.12.7" ya da "Bilinmiyor"
     string DeviceText);        // "Chrome · Windows" ya da "Bilinmiyor"
+
+// "<kişi> hesabını güvenliğe aldı" e-postasının verileri (İK'lara ve müdüre; hepsi ekrana hazır metin).
+public record AccountSecuredEmail(
+    string ToEmail,
+    string ToName,
+    string CompanyName,
+    string PersonName,         // Hesabını güvenliğe alan kişi: "Ahmet Yılmaz"
+    string ReportNumber,       // "K-2026-018502" (işlem kaydı numarası; kişi İK ile görüşürken söyler)
+    string SecuredAtText,      // "18 Aralık 2026, 14:32" (Türkiye saati)
+    string SourceTitle,        // Bağlantının geldiği e-posta: "Şifreniz değiştirildi"
+    string IpAddressText,
+    string DeviceText);
+
 
 // "Atria hesabınız hazır" e-postasının verileri ("Yeni şirket kur" tasarımındaki e-posta).
 public record LoginCredentialsEmail(

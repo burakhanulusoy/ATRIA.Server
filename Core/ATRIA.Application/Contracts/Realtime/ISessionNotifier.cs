@@ -5,4 +5,7 @@
 public interface ISessionNotifier
 {
     Task SessionsChangedAsync(Guid userId);
+
+    // Bir kişi hesabını güvenliğe aldı (Profilim P8): İK'lara ve müdüre AccountSecured gider; Angular Kişiler'i yeniler
+    Task AccountSecuredAsync(IReadOnlyCollection<Guid> recipientIds, Guid securedUserId);
 }

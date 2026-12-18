@@ -120,6 +120,11 @@ public interface IAppClient
     // Angular token'ını yeniler; eski oturumsa yenileme 401 alır ve giriş ekranına döner. Mesajda bilgi yok.
     Task SessionsChanged();
 
+
+    // (İK'lara ve müdüre) Bir kişi "Bu işlemi ben yapmadım" ile hesabını güvenliğe aldı (Profilim P8).
+    // Angular bildirim gösterir, Kişiler listesini ve açıksa kişinin sayfasını yeniler. Ayrıntı API'den okunur.
+    Task AccountSecured(AccountSecuredMessage message);
+
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }
@@ -167,6 +172,9 @@ public record CallAcceptedMessage(Guid CallId);
 public record CallEndedMessage(Guid CallId, CallOutcome Outcome, CallEndReason Reason, Guid? EndedById);
 
 
+
+// ---------- OTURUM VE HESAP GÜVENLİĞİ ----------
+public record AccountSecuredMessage(Guid UserId);
 
 
 

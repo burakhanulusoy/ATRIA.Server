@@ -117,6 +117,13 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
 
+
+    public async Task SendAccountSecuredAsync(AccountSecuredEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.AccountSecured(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
     public async Task SendPhoneNumberChangedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default)
     {
         var (subject, htmlBody, textBody) = EmailTemplates.PhoneNumberChanged(email, emailOptions.Value.AppUrl);

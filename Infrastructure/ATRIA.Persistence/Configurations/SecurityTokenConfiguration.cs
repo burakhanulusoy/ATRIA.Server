@@ -19,6 +19,11 @@ public class SecurityTokenConfiguration : IEntityTypeConfiguration<SecurityToken
         // Kişinin bu amaçtaki açık biletlerini iptal etmek için
         builder.HasIndex(t => new { t.UserId, t.Purpose });
 
+
+        // "Bu işlemi ben yapmadım" sayfasının bilgisi (P8); IP inet sütunu
+        builder.Property(t => t.ContextTitle).HasMaxLength(200);
+        builder.Property(t => t.ContextDevice).HasMaxLength(200);
+
         // Kullanıcılar silinmediği (kapatıldığı) için Restrict.
         builder.HasOne(t => t.User)
                .WithMany()

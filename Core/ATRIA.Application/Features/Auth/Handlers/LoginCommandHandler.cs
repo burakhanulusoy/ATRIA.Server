@@ -113,6 +113,13 @@ public class LoginCommandHandler(
             return BaseResult<LoginResult>.Forbidden("Hesabınız kapatılmış. Şirketinizin yöneticisi veya İK ile iletişime geçin.");
         }
 
+        // Kişi "Bu işlemi ben yapmadım" ile hesabını güvenliğe aldı (Profilim P8): İK açana kadar giriş yok
+        if (user.SecuredAt is not null)
+        {
+            await RecordFailedAsync(LoginFailureReasons.AccountSecured, user, company, cancellationToken);
+            return BaseResult<LoginResult>.Forbidden(SecureAccountMessages.LoginClosed);
+        }
+
         if (user.Status == AccountStatus.Draft)
         {
             // Taslak kişinin henüz hesabı yok (şifresi de olmaz); buraya normalde hiç gelinmez.

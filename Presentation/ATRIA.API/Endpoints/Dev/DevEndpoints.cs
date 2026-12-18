@@ -4,6 +4,7 @@ using ATRIA.API.Security;
 using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Features.Reports.Jobs;
 using ATRIA.Application.Features.Verification.Models;
 using ATRIA.Application.Features.Verification.Services;
@@ -164,6 +165,43 @@ public static class DevEndpoints
 
             return BaseResult<CodeVerifyResult>.Success(result).ToHttpResult();
         });
+
+
+
+        // POST /api/dev/secure-account-link   (gövde yok)
+        // NE YAPAR: P8a'yı e-posta düğmeleri (P8b) gelmeden denemek için: giriş yapan kişinin KENDİ hesabı için
+        //           "Bu işlemi ben yapmadım" bileti verir ("Şifreniz değiştirildi (deneme)", 7 gün) ve değerini döner.
+        //           Bilet /api/auth/secure-account/preview, /confirm ve /dismiss uçlarında kullanılır.
+        // KİM: Şirketteki herkes.
+        dev.MapPost("/secure-account-link", async (
+            ICurrentUserService currentUser,
+            UserManager<AppUser> userManager,
+            SuspiciousActivityLinks links,
+            IUnitOfWork unitOfWork,
+            CancellationToken cancellationToken) =>
+        {
+            AppUser? user = await userManager.FindByIdAsync(currentUser.UserId!.Value.ToString());
+            if (user is null)
+            {
+                return BaseResult<IssuedLink>.Unauthorized("Oturumun sona erdi. Lütfen tekrar giriş yap.").ToHttpResult();
+            }
+
+            IssuedLink link = links.Issue(user, "Şifreniz değiştirildi (deneme)", DateTime.UtcNow);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return BaseResult<IssuedLink>.Success(link).ToHttpResult();
+        });
+
+
+
+
+
+
+
+
+
+
+
     }
 }
 

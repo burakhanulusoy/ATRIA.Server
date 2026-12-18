@@ -97,6 +97,40 @@ public static class AuthEndpoints
 
 
 
+        // ---------- BU İŞLEMİ BEN YAPMADIM (Profilim P8) ----------
+        // Güvenlik e-postasındaki bağlantı Angular'ın sayfasını açar (/secure-account?token=...); sayfa bileti gövdeyle gönderir.
+        // Kararlar: proje notları, "Profilim P8 kararları (18 Aralık 2026)".
+
+        // POST /api/auth/secure-account/preview → { token } → { eventTitle, occurredAt, deviceText, ipAddressText, personName, companyName, expiresAt }
+        // Sayfa açılınca. Bileti HARCAMAZ (e-posta tarayıcıları bağlantıları açar).
+        auth.MapPost("/secure-account/preview", async (PreviewSecureAccountCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Auth);
+
+        // POST /api/auth/secure-account/confirm → { token } → { reportNumber, securedAt }
+        // "Hesabımı güvenliğe al": bütün oturumlar kapanır, giriş ve Şifremi unuttum İK açana kadar kapalı, İK'ya ve müdüre haber.
+        auth.MapPost("/secure-account/confirm", async (ConfirmSecureAccountCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Auth);
+
+        // POST /api/auth/secure-account/dismiss → { token }
+        // "Bu işlemi ben yaptım": bağlantı geçersiz olur, başka bir şey yapılmaz.
+        auth.MapPost("/secure-account/dismiss", async (DismissSecureAccountCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Auth);
+
 
     }
 }

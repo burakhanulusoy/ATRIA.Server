@@ -1,0 +1,12 @@
+﻿namespace ATRIA.Application.Features.Auth.Helpers;
+
+// "Bu işlemi ben yapmadım" (Profilim P8) mesajları ("siz" dili, giriş tarafı ekranları).
+// Kararlar: proje notları, "Profilim P8 kararları (18 Aralık 2026)".
+public static class SecureAccountMessages
+{
+    // Süresi dolan, kullanılmış, iptal edilmiş ya da hiç olmayan bilet: hepsi aynı mesaj
+    public const string LinkInvalid = "Bu bağlantı artık geçerli değil. Bağlantılar 7 gün geçerlidir ve bir kez kullanılabilir. Hesabınızla ilgili bir sorun varsa şirketinizin İK birimine başvurun.";
+
+    // Giriş ekranı: sadece şifre doğru girildiğinde gösterilir
+    public const string LoginClosed = "Hesabınız güvenliğe alındı. Giriş ve şifre sıfırlama şu an kapalı. Hesabınızı açmak için şirketinizin İK birimine başvurun.";
+}

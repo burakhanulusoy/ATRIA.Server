@@ -358,6 +358,32 @@ public static class EmailTemplates
             TableTitle: "Giriş denemesi",
             Category: "Güvenlik bildirimi"));
     }
+    // İK'lara ve müdüre: kişi "Bu işlemi ben yapmadım" ile hesabını güvenliğe aldı (Profilim P8).
+    // Bildirim numarası kişinin İK ile görüşürken söyleyeceği numaradır (işlem kaydı numarası).
+    public static (string Subject, string HtmlBody, string TextBody) AccountSecured(AccountSecuredEmail email, string appUrl)
+    {
+        string subject = $"{email.PersonName} hesabını güvenliğe aldı";
+
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: subject,
+            Heading: subject,
+            Intro: $"{email.PersonName}, \"{email.SourceTitle}\" e-postasındaki \"Bu işlemi ben yapmadım\" bağlantısıyla hesabını güvenliğe aldı. Bütün oturumları kapatıldı; giriş ve şifre sıfırlama siz açana kadar kapalı.",
+            Preheader: $"Bildirim {email.ReportNumber} · {email.SecuredAtText}",
+            Rows:
+            [
+                ("Kişi", email.PersonName),
+                ("Bildirim numarası", email.ReportNumber),
+                ("Zaman", email.SecuredAtText),
+                ("Kaynak e-posta", email.SourceTitle),
+                ("IP adresi", email.IpAddressText),
+                ("Cihaz", email.DeviceText)
+            ],
+            Notes: [("Yapmanız gerekenler", "Kişiyle görüşüp kimliğini doğrulayın, gerekirse telefonunu ve e-postasını düzeltin, sonra Kişiler sayfasından geçici şifre gönderin. Geçici şifre hesabı açar.")],
+            ButtonText: "Kişiler'e git",
+            ButtonPath: "/people",
+            TableTitle: "Bildirim",
+            Category: "Güvenlik bildirimi"));
+    }
 
     // Hesap sahibine: İK ya da müdür cep telefonu numarasını değiştirdi. Numaranın tamamı yazılmaz.
     public static (string Subject, string HtmlBody, string TextBody) PhoneNumberChanged(ContactChangedEmail email, string appUrl)

@@ -72,6 +72,16 @@ public class RefreshTokenCommandHandler(
             return BaseResult<LoginResult>.Forbidden("Hesabınız kapatılmış. Şirketinizin yöneticisi veya İK ile iletişime geçin.");
         }
 
+
+        // Hesap güvenliğe alındıysa (Profilim P8) yenileme yok. Token'lar o anda iptal edildi; bu ikinci güvence.
+        if (user.SecuredAt is not null)
+        {
+            storedToken.RevokedAt = now;
+            refreshTokenRepository.Update(storedToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return BaseResult<LoginResult>.Forbidden(SecureAccountMessages.LoginClosed);
+        }
+
         // 5) ROTATION: Eski token'ı iptal et, aynı süre türüyle (30 gün / 12 saat) yenisini üret.
         storedToken.RevokedAt = now;
         refreshTokenRepository.Update(storedToken);

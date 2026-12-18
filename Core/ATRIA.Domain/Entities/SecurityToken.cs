@@ -1,5 +1,6 @@
 ﻿using ATRIA.Domain.Entities.Common;
 using ATRIA.Domain.Enums;
+using System.Net;
 
 namespace ATRIA.Domain.Entities;
 
@@ -22,4 +23,12 @@ public class SecurityToken : BaseEntity
 
     public DateTime? UsedAt { get; set; }      // Kullanıldığı an (tek kullanımlık)
     public DateTime? RevokedAt { get; set; }   // Yeni bilet verildiği için iptal edildiği an
+
+
+    // "Bu işlemi ben yapmadım" (P8) bağlantısının sayfasında gösterilen işlem: e-postanın konusu, zamanı, IP ve cihaz.
+    // Bilet e-postayla aynı istekte verildiği için IP ve cihaz o işlemi yapanınkidir. Şifre sıfırlama biletinde boş.
+    public string? ContextTitle { get; set; }           // "Şifreniz değiştirildi"
+    public DateTime? ContextOccurredAt { get; set; }    // UTC
+    public IPAddress? ContextIpAddress { get; set; }
+    public string? ContextDevice { get; set; }          // "Chrome · Windows"
 }
