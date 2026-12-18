@@ -89,6 +89,10 @@ public static class AuditEvents
     "Aynı IP adresinden 10 dakikada 3 ya da daha çok farklı hesaba doğrulama kodu istendi; SMS kredisi tüketilmeye çalışılıyor olabilir.");
 
 
+    // Şifremi unuttum (Profilim P4)
+    public static readonly AuditEventDefinition PasswordResetRequested = new("auth.password_reset_requested", AuditCategory.Security, AuditSeverity.Info, "Şifre sıfırlama kodu gönderildi");
+    public static readonly AuditEventDefinition PasswordReset = new("auth.password_reset", AuditCategory.Security, AuditSeverity.Important, "Şifre sıfırlandı");
+
     // Hepsi bir arada (kodla arama ve ileride Angular'a olay listesi vermek için).
     // DİKKAT: Bu liste yukarıdaki alanlardan SONRA yazılmalı; statik alanlar yukarıdan aşağıya sırayla dolar.
     public static readonly IReadOnlyList<AuditEventDefinition> All =
@@ -100,12 +104,14 @@ public static class AuditEvents
         LeaveApproved, LeaveRejected, LeaveCancelled, LeaveShortened, LeaveBalanceAdjusted,
         HolidayCreated, HolidayUpdated, HolidayDeleted, TurkeyHolidaysAdded,
         EmployeeDocumentViewed, LeaveDocumentViewed, PersonReportViewed, PersonReportDownloaded,
-              CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, PeopleListExported, MeetingHistoryExported, AuditLogExported,
+        CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, PeopleListExported, MeetingHistoryExported, AuditLogExported,
         LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
-                            InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited,
-               PasswordChanged, EmailChanged, PhoneChanged,
-        VerificationFailed, SmsLimitReached, SmsPumpingSuspected
+        InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited,
+        PasswordChanged, EmailChanged, PhoneChanged,
+        VerificationFailed, SmsLimitReached, SmsPumpingSuspected,
+        PasswordResetRequested, PasswordReset
     ];
+
 
     private static readonly Dictionary<string, AuditEventDefinition> ByCode = All.ToDictionary(e => e.Code);
 

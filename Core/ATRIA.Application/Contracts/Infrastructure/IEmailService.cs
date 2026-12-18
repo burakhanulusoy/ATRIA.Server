@@ -47,10 +47,25 @@ public interface IEmailService
     // YENİ adrese: "Bu adres Atria hesabınıza tanımlandı"
     Task SendEmailAddressAddedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default);
 
+
+    // Hesap sahibine: "Şifreniz sıfırlandı" (Şifremi unuttum); zaman, IP ve cihazla
+    Task SendPasswordResetAsync(PasswordChangedEmail email, CancellationToken cancellationToken = default);
+
 }
 
 
 // Telefon ve e-posta değişikliği e-postalarının verileri (hepsi ekrana hazır metin).
+
+// Şifre sıfırlandı (P4) ve şifre değiştirildi (P5) e-postalarının verileri (hepsi ekrana hazır metin).
+public record PasswordChangedEmail(
+    string ToEmail,
+    string ToName,
+    string CompanyName,
+    string ChangedAtText,      // "18 Aralık 2026, 17:40" (Türkiye saati)
+    string IpAddressText,      // "88.241.12.7" ya da "Bilinmiyor"
+    string DeviceText);        // "Chrome · Windows" ya da "Bilinmiyor"
+
+
 public record ContactChangedEmail(
     string ToEmail,
     string ToName,

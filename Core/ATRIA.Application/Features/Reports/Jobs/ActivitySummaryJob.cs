@@ -20,7 +20,7 @@ namespace ATRIA.Application.Features.Reports.Jobs;
 //   2) Saklama süresi dolan ham kayıtları ve özetleri GERÇEKTEN siler (şirketin rapor ayarları; KVKK).
 //   3) (YENİ) Saklama süresi dolan işlem kayıtlarını siler; bir şey silindiyse bunu da işlem kaydına yazar.
 // Şirketler bitince şirketsiz işlem kayıtlarını (yanlış şirket koduyla giriş denemesi) sabit 24 aya göre siler.
-// En sonda 7 günden eski doğrulama kodlarını siler (Profilim P3).
+// En sonda 7 günden eski doğrulama kodlarını (Profilim P3) ve süresi 7 günden önce dolmuş güvenlik biletlerini (P4) siler.
 // Tekrar çalışması güvenli: aynı gün yeniden özetlenirse satırlar üzerine yazılır, silinen bir daha silinmez.
 // Sorgular şirketi ELLE alır; şirket kapsamı (IBackgroundCompanyScope) gerekmez.
 public class ActivitySummaryJob(
@@ -31,6 +31,7 @@ public class ActivitySummaryJob(
     IAuditLogStore auditLogStore,
     IAuditLog auditLog,
     IVerificationCodeStore verificationCodeStore,
+     ISecurityTokenStore securityTokenStore,
     ILogger<ActivitySummaryJob> logger)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -95,6 +96,24 @@ public class ActivitySummaryJob(
             failedCount++;
             logger.LogError(exception, "Eski doğrulama kodları silinemedi.");
         }
+
+
+        // Güvenlik biletleri (şifre sıfırlama 10 dakika, P8 bağlantısı 7 gün): süresi 7 günden önce dolmuş olanlar
+        try
+        {
+            DateTime ticketsBeforeUtc = DateTime.UtcNow.AddDays(-VerificationRules.RetentionDays);
+            int tickets = await securityTokenStore.DeleteExpiredBeforeAsync(ticketsBeforeUtc, cancellationToken);
+            if (tickets > 0)
+            {
+                logger.LogInformation("Saklama temizliği: {Count} güvenlik bileti silindi", tickets);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            failedCount++;
+            logger.LogError(exception, "Eski güvenlik biletleri silinemedi.");
+        }
+
 
         // Hata olduysa işi başarısız say: Hangfire tekrar dener (özetlenmiş günler atlanır, güvenli)
         if (failedCount > 0)

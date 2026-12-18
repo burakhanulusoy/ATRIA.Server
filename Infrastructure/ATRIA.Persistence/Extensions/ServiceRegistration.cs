@@ -95,6 +95,10 @@ public static class ServiceRegistration
 
         services.AddScoped<IVerificationCodeStore, VerificationCodeStore>();  // Doğrulama kodları: ekleme, sayım, geçersiz kılma, temizlik
 
+        services.AddScoped<ISecurityTokenStore, SecurityTokenStore>();        // Tek kullanımlık güvenlik biletleri (şifre sıfırlama, P8 bağlantısı)
+
+
+
         return services;
     }
 }

@@ -58,6 +58,9 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     public DateTime? EmailChangedAt { get; set; }
     public DateTime? PhoneChangedAt { get; set; }
 
+    // Şifrenin en son değiştiği an (UTC): Şifremi unuttum (P4) ve Şifreyi değiştir (P5). Profilim'deki "Son değişiklik".
+    public DateTime? PasswordChangedAt { get; set; }
+
 
     // Kişinin KENDİ seçtiği durum (Müsait / Meşgul / Sahada). Veritabanında durur: sunucu yeniden başlasa da kaybolmaz.
     // Ekranda görünen durum bundan ve canlı bilgilerden hesaplanır (bağlı değilse Çevrimdışı, toplantıdaysa Toplantıda...).

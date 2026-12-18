@@ -21,6 +21,8 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
     // Her e-postada dosyayı yeniden okumaya gerek yok; logo uygulama çalıştığı sürece değişmez.
     private static readonly byte[] LogoBytes = LoadLogo();
 
+
+
     public async Task SendAccountCreatedAsync(LoginCredentialsEmail email, CancellationToken cancellationToken = default)
     {
         var (subject, htmlBody, textBody) = EmailTemplates.AccountCreated(email, emailOptions.Value.AppUrl);
@@ -133,6 +135,11 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
 
+    public async Task SendPasswordResetAsync(PasswordChangedEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.PasswordReset(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
 
 
     public async Task SendLeaveApprovedAsync(LeaveEmail email, CancellationToken cancellationToken = default)

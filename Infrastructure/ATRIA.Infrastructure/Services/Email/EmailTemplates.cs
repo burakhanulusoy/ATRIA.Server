@@ -384,6 +384,27 @@ public static class EmailTemplates
             intro: $"{email.ActorName} ({email.ActorRole}), bu e-posta adresini {email.CompanyName} şirketindeki Atria hesabınıza tanımladı. Atria bildirimleri bundan sonra bu adrese gönderilir.",
             valueLabel: "E-posta adresi");
     }
+    // Hesap sahibine: şifre "Şifremi unuttum" ile sıfırlandı. Şifre ya da kod yazılmaz; ne zaman, nereden.
+    public static (string Subject, string HtmlBody, string TextBody) PasswordReset(PasswordChangedEmail email, string appUrl)
+    {
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: "Şifreniz sıfırlandı",
+            Heading: "Şifreniz sıfırlandı",
+            Intro: "Atria hesabınızın şifresi \"Şifremi unuttum\" ile, telefonunuza gönderilen kod doğrulanarak sıfırlandı. Güvenliğiniz için bütün cihazlardaki oturumlarınız kapatıldı.",
+            Preheader: $"{email.ChangedAtText} · {email.IpAddressText}",
+            Rows:
+            [
+                ("Zaman", email.ChangedAtText),
+                ("IP adresi", email.IpAddressText),
+                ("Cihaz", email.DeviceText)
+            ],
+            Notes: [("Bu işlemi siz yapmadıysanız", "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")],
+            ButtonText: "Atria'ya git",
+            ButtonPath: "/",
+            TableTitle: "İşlem",
+            Category: "Güvenlik bildirimi"));
+    }
+
 
     // Telefon ve e-posta değişikliği e-postalarının ortak gövdesi: maskeli değer, zaman, değiştiren ve uyarı notu.
     // "Bu işlemi ben yapmadım" düğmesi P8'de eklenecek; şimdilik düğme Atria'ya götürür.

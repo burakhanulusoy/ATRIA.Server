@@ -61,5 +61,42 @@ public static class AuthEndpoints
         })
         .AllowAnonymous();
 
+
+
+
+        // ---------- ŞİFREMİ UNUTTUM (Profilim P4) ----------
+        // Üçü de token OLMADAN çağrılır. Kararlar: proje notları, "Profilim P4 kararları (18 Aralık 2026)".
+
+        // POST /api/auth/password-reset/request → { companyCode, loginName }
+        // Hesap olsun olmasın HEP aynı cevap ve en az 1,5 saniye (hesabın varlığı belli edilmez).
+        auth.MapPost("/password-reset/request", async (RequestPasswordResetCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.VerificationCode);
+
+        // POST /api/auth/password-reset/verify → { companyCode, loginName, code } → { resetToken, expiresAt } (10 dakika)
+        auth.MapPost("/password-reset/verify", async (VerifyPasswordResetCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Auth);
+
+        // POST /api/auth/password-reset/complete → { resetToken, newPassword, confirmPassword }
+        auth.MapPost("/password-reset/complete", async (CompletePasswordResetCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Auth);
+
+
+
+
     }
 }

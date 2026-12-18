@@ -156,6 +156,12 @@ public static class ServiceRegistration
         services.AddSingleton<VerificationCodeHasher>();   // Anahtar bir kez okunur, durum tutmaz
         services.AddScoped<VerificationCodeService>();     // Kod gönderme, sınırlar, doğrulama (P4-P7 handler'ları kullanır)
 
+
+
+        services.AddScoped<PasswordResetAccountFinder>();  // Şifremi unuttum: kod gönderilebilecek hesabı bulur (P4)
+
+
+
         return services;
     }
 

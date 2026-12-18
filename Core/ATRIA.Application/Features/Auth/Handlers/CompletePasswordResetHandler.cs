@@ -1,0 +1,128 @@
+﻿using ATRIA.Application.Base;
+using ATRIA.Application.Constants;
+using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
+using ATRIA.Application.Features.Auth.Commands;
+using ATRIA.Application.Features.Auth.Helpers;
+using ATRIA.Application.Helpers;
+using ATRIA.Domain.Constants;
+using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
+using MediatR;
+using Microsoft.AspNetCore.Identity;
+using System.Globalization;
+
+namespace ATRIA.Application.Features.Auth.Handlers;
+
+// Şifremi unuttum, 3. ekran: bilet geçerliyse yeni şifreyi kaydeder.
+// Başarıda: kilit ve hatalı deneme sayacı sıfırlanır, güvenlik damgası yenilenir, BÜTÜN refresh token'lar iptal edilir
+// (bütün cihazlardaki oturumlar kapanır), PasswordChangedAt dolar, "Şifreniz sıfırlandı" e-postası gider.
+// Bilinen sınır: açık erişim token'ları en fazla 60 dakika daha çalışır; hemen düşürme P5'teki damga kontrolüyle gelir.
+// Kararlar: proje notları, "Profilim P4 kararları (18 Aralık 2026)".
+public class CompletePasswordResetHandler(
+    ISecurityTokenStore tokenStore,
+    UserManager<AppUser> userManager,
+    IRepository<RefreshToken> refreshTokenRepository,
+    IRepository<Company> companyRepository,
+    IAuditLog auditLog,
+    IEmailQueue emailQueue,
+    IRequestContext requestContext) : IRequestHandler<CompletePasswordResetCommand, BaseResult<bool>>
+{
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
+    private const string UnknownText = "Bilinmiyor";
+
+    public async Task<BaseResult<bool>> Handle(CompletePasswordResetCommand request, CancellationToken cancellationToken)
+    {
+        DateTime now = DateTime.UtcNow;
+
+        // 1) Bilet: kullanılmamış, iptal edilmemiş ve 10 dakikası dolmamış olmalı
+        SecurityToken? ticket = await tokenStore.GetValidAsync(
+            SecureToken.Hash(request.ResetToken), SecurityTokenPurpose.PasswordReset, now, cancellationToken);
+        if (ticket is null)
+        {
+            return BaseResult<bool>.Fail(PasswordResetMessages.TicketExpired);
+        }
+
+        // 2) Hesap hâlâ aktif mi (bilet alındıktan sonra kapatılmış olabilir)
+        AppUser? user = await userManager.FindByIdAsync(ticket.UserId.ToString());
+        if (user is null || user.Status != AccountStatus.Active)
+        {
+            return BaseResult<bool>.Fail(PasswordResetMessages.TicketExpired);
+        }
+
+        // 3) Yeni şifre şu ankinden farklı olmalı; Identity'nin kuralları da son kez kontrol edilir
+        if (await userManager.CheckPasswordAsync(user, request.NewPassword))
+        {
+            return BaseResult<bool>.Fail(nameof(request.NewPassword), PasswordResetMessages.SameAsCurrent);
+        }
+
+        foreach (IPasswordValidator<AppUser> passwordValidator in userManager.PasswordValidators)
+        {
+            IdentityResult validation = await passwordValidator.ValidateAsync(userManager, user, request.NewPassword);
+            if (!validation.Succeeded)
+            {
+                return BaseResult<bool>.Fail(validation.Errors);
+            }
+        }
+
+        // 4) Şifre, kilit, bilet, oturumlar ve kayıt: hepsi aşağıdaki TEK kayıtla yazılır (UpdateSecurityStampAsync
+        //    aynı DbContext'in SaveChanges'ini çağırır): ikisi birlikte kaydedilir ya da hiçbiri.
+        user.PasswordHash = userManager.PasswordHasher.HashPassword(user, request.NewPassword);
+        user.PasswordChangedAt = now;
+        user.AccessFailedCount = 0;
+        user.LockoutEnd = null;
+
+        ticket.UsedAt = now;   // Tek kullanımlık
+
+        List<RefreshToken> activeTokens = await refreshTokenRepository.GetWhereAsync(t => t.UserId == user.Id && t.RevokedAt == null);
+        foreach (RefreshToken token in activeTokens)
+        {
+            token.RevokedAt = now;
+            refreshTokenRepository.Update(token);
+        }
+
+        await auditLog.AddAsync(new AuditEntry
+        {
+            Event = AuditEvents.PasswordReset,
+            TargetType = AuditTargetType.Person,
+            TargetId = user.Id,
+            TargetName = user.FullName,
+            Summary = "Şifremi unuttum ile, telefon koduyla",
+            Details = [new AuditLogDetail { Label = "Kapatılan oturum", Value = activeTokens.Count.ToString(Turkish) }],
+            CompanyId = user.CompanyId,
+            ActorKind = AuditActorKind.Anonymous
+        }, cancellationToken);
+
+        IdentityResult saved = await userManager.UpdateSecurityStampAsync(user);
+        if (!saved.Succeeded)
+        {
+            return BaseResult<bool>.Fail(saved.Errors);
+        }
+
+        // 5) Bilgi e-postası kayıttan SONRA kuyruğa girer: kayıt başarısızsa e-posta gitmez
+        if (!string.IsNullOrWhiteSpace(user.Email))
+        {
+            PasswordChangedEmail email = await BuildEmailAsync(user, user.Email, now);
+            emailQueue.Enqueue(service => service.SendPasswordResetAsync(email, CancellationToken.None));
+        }
+
+        return BaseResult<bool>.Success(true);
+    }
+
+    private async Task<PasswordChangedEmail> BuildEmailAsync(AppUser user, string toEmail, DateTime now)
+    {
+        Company? company = user.CompanyId is Guid companyId ? await companyRepository.GetByIdAsync(companyId) : null;
+
+        return new PasswordChangedEmail(
+            ToEmail: toEmail,
+            ToName: user.FullName,
+            CompanyName: company?.Name ?? "Atria",
+            ChangedAtText: AppTimeZone.ToTurkeyTime(now).ToString("d MMMM yyyy, HH:mm", Turkish),
+            IpAddressText: IpAddressDisplay.Format(requestContext.IpAddress),
+            DeviceText: requestContext.Device ?? UnknownText);
+    }
+}
