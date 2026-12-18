@@ -109,7 +109,8 @@ public static class DevEndpoints
 
 
         // POST /api/dev/verification-code/send   gövde: { "purpose": "PasswordChange" }
-        // NE YAPAR: Kod altyapısını (P3) P4'ten önce denemek için: giriş yapan kişinin KENDİ numarasına o amaçla kod gönderir.
+        // NE YAPAR: Kod altyapısını (P3) P4'ten önce denemek için: giriş yapan kişinin KENDİ numarasına o amaçla kod gönderir
+        //           (e-posta amaçlarında kendi kayıtlı adresine).
         //           60 saniye, saatte 5 / günde 10 sınırları ve IP başına dakikada 5 istek kuralı burada da işler.
         //           Sms:Provider "Log" ise kod konsolda; cevapta kod DÖNMEZ (gerçek akıştaki gibi).
         // KİM: Şirketteki herkes.
@@ -126,12 +127,12 @@ public static class DevEndpoints
                 return BaseResult<CodeSendResult>.Fail("Hesabında kayıtlı cep telefonu yok.").ToHttpResult();
             }
 
-            if (request.Purpose == VerificationPurpose.PhoneChangeEmail)
-            {
-                return BaseResult<CodeSendResult>.Fail("Bu amacın kodu e-postayla gönderilir (P7).").ToHttpResult();
-            }
+            // E-posta amaçları (P6 yeni adres, P7 telefon değişikliği) kişinin kayıtlı adresine gider
+            CodeSendResult result = VerificationRules.ChannelFor(request.Purpose) == VerificationChannel.Email
+                ? await codeService.SendEmailAsync(user, request.Purpose, user.Email!, cancellationToken)
+                : await codeService.SendSmsAsync(user, request.Purpose, user.PhoneNumber, cancellationToken);
 
-            CodeSendResult result = await codeService.SendSmsAsync(user, request.Purpose, user.PhoneNumber, cancellationToken);
+
             return BaseResult<CodeSendResult>.Success(result).ToHttpResult();
         })
         .RequireRateLimiting(RateLimitPolicies.VerificationCode);
@@ -158,7 +159,9 @@ public static class DevEndpoints
                 return BaseResult<CodeVerifyResult>.Fail("Code", "Kodu yaz.").ToHttpResult();
             }
 
-            CodeVerifyResult result = await codeService.VerifyAsync(user, request.Purpose, request.Code, user.PhoneNumber, cancellationToken);
+            string destination = VerificationRules.ChannelFor(request.Purpose) == VerificationChannel.Email ? user.Email! : user.PhoneNumber;
+            CodeVerifyResult result = await codeService.VerifyAsync(user, request.Purpose, request.Code, destination, cancellationToken);
+
             return BaseResult<CodeVerifyResult>.Success(result).ToHttpResult();
         });
     }

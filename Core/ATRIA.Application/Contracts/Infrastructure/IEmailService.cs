@@ -55,12 +55,41 @@ public interface IEmailService
     Task SendPasswordChangedAsync(PasswordChangedEmail email, CancellationToken cancellationToken = default);
 
 
+    // Doğrulama kodu (P6 yeni adres, P7 telefon değişikliği). Kuyruğa GİRMEZ, beklenerek gönderilir: kod Hangfire'da saklanmasın.
+    Task SendVerificationCodeAsync(VerificationCodeEmail email, CancellationToken cancellationToken = default);
+
+    // ESKİ adrese: "E-posta adresiniz değiştirildi" (kişi Profilim'den kendisi değiştirdi); yeni adres maskeli
+    Task SendSelfEmailChangedAsync(SelfContactChangedEmail email, CancellationToken cancellationToken = default);
 
 
 }
 
 
 // Telefon ve e-posta değişikliği e-postalarının verileri (hepsi ekrana hazır metin).
+
+// Doğrulama kodu e-postasının verileri. Kod sadece bu e-postanın içinde durur; hiçbir yerde saklanmaz.
+public record VerificationCodeEmail(
+    string ToEmail,
+    string ToName,
+    string CompanyName,
+    string Code,               // "482913"
+    string PurposeText,        // "E-posta değiştirme (yeni adres)"
+    int LifetimeMinutes);      // 3
+
+// Kişinin Profilim'den KENDİ yaptığı e-posta (P6) ve telefon (P7) değişikliği e-postalarının verileri.
+public record SelfContactChangedEmail(
+    string ToEmail,
+    string ToName,
+    string CompanyName,
+    string NewValueText,       // Maskeli yeni değer: "ah***@abcyazilim.com" ya da "0533 *** ** 60"
+    string ChangedAtText,      // "18 Aralık 2026, 20:45" (Türkiye saati)
+    string IpAddressText,
+    string DeviceText);
+
+
+
+
+
 
 // Şifre sıfırlandı (P4) ve şifre değiştirildi (P5) e-postalarının verileri (hepsi ekrana hazır metin).
 public record PasswordChangedEmail(

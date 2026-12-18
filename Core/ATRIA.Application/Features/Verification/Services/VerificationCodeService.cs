@@ -6,41 +6,94 @@ using ATRIA.Application.Features.Verification.Models;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
+using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
 
 namespace ATRIA.Application.Features.Verification.Services;
 
 // Doğrulama kodu altyapısı: gönderme, sınırlar ve doğrulama. P4-P7'nin handler'ları bunu kullanır.
 //
-// Kurallar (VerificationRules): 6 hane, 3 dakika, 5 deneme, aynı amaçla 60 saniyede bir, hesap başına saatte 5 ve
-// günde 10 SMS; yeni kod eskisini geçersiz kılar; kod amacına ve gittiği numaraya bağlı; HMAC özetiyle saklanır.
-// IP başına dakikada 5 istek sınırı burada değil, endpoint'teki rate limiter kuralında (verification-code).
+// Kurallar (VerificationRules): 6 hane, 3 dakika, 5 deneme, aynı amaçla 60 saniyede bir; hesap başına SMS ve e-posta
+// kanalı ayrı ayrı saatte 5 ve günde 10; yeni kod eskisini geçersiz kılar; kod amacına ve gittiği numaraya ya da adrese
+// bağlı; HMAC özetiyle saklanır. IP başına dakikada 5 istek sınırı endpoint'teki rate limiter kuralında (verification-code).
 //
-// Kayıtlar: hesap sınırı aşılınca security.sms_limit_reached (hesap başına saatte bir), aynı IP'den 10 dakikada
-// 3+ hesaba kod istenince auth.sms_pumping_suspected (IP başına 10 dakikada bir), 5 hak bitince auth.verification_failed.
-// Kararlar: proje notları, "Profilim P3 kararları (18 Aralık 2026)".
+// SMS kodunu TurkeySMS üretir; e-posta kodunu biz üretip beklemeden (kuyruksuz) göndeririz: kod Hangfire tablosunda da durmaz.
+//
+// Kayıtlar: SMS sınırı aşılınca security.sms_limit_reached (hesap başına saatte bir), aynı IP'den 10 dakikada
+// 3+ hesaba SMS kodu istenince auth.sms_pumping_suspected (IP başına 10 dakikada bir), 5 hak bitince auth.verification_failed.
+// Kararlar: proje notları, "Profilim P3 kararları" ve "Profilim P6 kararları (18 Aralık 2026)".
 public class VerificationCodeService(
     IVerificationCodeStore codeStore,
     IVerificationCodeSender codeSender,
+    IEmailService emailService,
+    IRepository<Company> companyRepository,
     VerificationCodeHasher hasher,
     IUnitOfWork unitOfWork,
     IAuditLog auditLog,
     IAuditLogStore auditLogStore,
     IRequestContext requestContext,
-    ICurrentUserService currentUser)
+    ICurrentUserService currentUser,
+    ILogger<VerificationCodeService> logger)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
+    private const int EmailCodeLength = 6;
 
     // SMS ile kod gönderir. phoneNumber: kodun gideceği numara (+905321234567); P7'de yeni numara, diğerlerinde kayıtlı numara.
     public async Task<CodeSendResult> SendSmsAsync(
         AppUser user, VerificationPurpose purpose, string phoneNumber, CancellationToken cancellationToken)
     {
-        if (purpose == VerificationPurpose.PhoneChangeEmail)
-        {
-            throw new InvalidOperationException("PhoneChangeEmail kodu e-postayla gönderilir, SMS ile değil.");
-        }
+        EnsureChannel(purpose, VerificationChannel.Sms);
 
+        return await SendAsync(user, purpose, VerificationChannel.Sms, phoneNumber, async () =>
+        {
+            // Kodu TurkeySMS üretir (geliştirmede LogCodeSender)
+            VerificationCodeSendResult sent = await codeSender.SendAsync(phoneNumber, cancellationToken);
+            return sent.Succeeded ? sent.Code : null;
+        }, cancellationToken);
+    }
+
+    // E-posta ile kod gönderir. email: kodun gideceği adres (P6'da yeni adres, P7'de kayıtlı adres).
+    public async Task<CodeSendResult> SendEmailAsync(
+        AppUser user, VerificationPurpose purpose, string email, CancellationToken cancellationToken)
+    {
+        EnsureChannel(purpose, VerificationChannel.Email);
+
+        return await SendAsync(user, purpose, VerificationChannel.Email, email, async () =>
+        {
+            string code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString($"D{EmailCodeLength}");
+            try
+            {
+                VerificationCodeEmail message = await BuildCodeEmailAsync(user, email, purpose, code);
+                await emailService.SendVerificationCodeAsync(message, cancellationToken);
+                return code;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // Adres ve kod log'a yazılmaz
+                logger.LogWarning(exception, "Doğrulama kodu e-postası gönderilemedi (kişi {UserId}).", user.Id);
+                return null;
+            }
+        }, cancellationToken);
+    }
+
+    // Kişinin bu amaçla, bu hedefe gönderilmiş açık (kullanılmamış, geçersiz kılınmamış) bir kodu var mı?
+    // P6'da e-posta kodunu tekrar göndermeden önce: yeni adrese kod ancak telefon kodu doğrulandıysa gitmiş olur.
+    public async Task<bool> HasOpenCodeAsync(
+        AppUser user, VerificationPurpose purpose, string destination, CancellationToken cancellationToken)
+    {
+        VerificationCode? active = await codeStore.GetActiveAsync(user.Id, purpose, cancellationToken);
+        return active is not null && VerificationCodeHasher.AreEqual(active.DestinationHash, hasher.HashDestination(destination));
+    }
+
+    // İki kanalın ortak akışı: 60 saniye, kanal sınırı, gönder, eskiyi geçersiz kıl, özeti kaydet.
+    // deliver: kodu gönderir ve gönderilen kodu döner; gönderilemezse null (kayıt açılmaz, sınıra sayılmaz).
+    private async Task<CodeSendResult> SendAsync(
+        AppUser user, VerificationPurpose purpose, VerificationChannel channel, string destination,
+        Func<Task<string?>> deliver, CancellationToken cancellationToken)
+    {
         DateTime now = DateTime.UtcNow;
 
         // 1) Aynı amaçla 60 saniye dolmadan yeni kod yok
@@ -51,18 +104,26 @@ public class VerificationCodeService(
             return new CodeSendResult(CodeSendStatus.TooSoon, RetryAfterSeconds: seconds);
         }
 
-        // 2) Hesabın saatlik ve günlük SMS sınırı (bütün amaçlar)
-        int lastHour = await codeStore.CountSentSinceAsync(user.Id, VerificationChannel.Sms, now.AddHours(-1), cancellationToken);
-        int lastDay = await codeStore.CountSentSinceAsync(user.Id, VerificationChannel.Sms, now.AddDays(-1), cancellationToken);
-        if (lastHour >= VerificationRules.HourlySmsLimit || lastDay >= VerificationRules.DailySmsLimit)
+        // 2) Kanalın saatlik ve günlük sınırı (o kanaldaki bütün amaçlar)
+        int lastHour = await codeStore.CountSentSinceAsync(user.Id, channel, now.AddHours(-1), cancellationToken);
+        int lastDay = await codeStore.CountSentSinceAsync(user.Id, channel, now.AddDays(-1), cancellationToken);
+        bool isSms = channel == VerificationChannel.Sms;
+        int hourlyLimit = isSms ? VerificationRules.HourlySmsLimit : VerificationRules.HourlyEmailLimit;
+        int dailyLimit = isSms ? VerificationRules.DailySmsLimit : VerificationRules.DailyEmailLimit;
+
+        if (lastHour >= hourlyLimit || lastDay >= dailyLimit)
         {
-            await RecordLimitReachedAsync(user, lastHour, lastDay, now, cancellationToken);
+            if (isSms)
+            {
+                await RecordLimitReachedAsync(user, lastHour, lastDay, now, cancellationToken);
+            }
+
             return new CodeSendResult(CodeSendStatus.LimitReached);
         }
 
-        // 3) Gönder. Kodu TurkeySMS üretir (geliştirmede LogCodeSender); başarısızsa kayıt açılmaz, sınıra da sayılmaz.
-        VerificationCodeSendResult sent = await codeSender.SendAsync(phoneNumber, cancellationToken);
-        if (!sent.Succeeded || sent.Code is null)
+        // 3) Gönder; başarısızsa kayıt açılmaz, sınıra da sayılmaz
+        string? sentCode = await deliver();
+        if (sentCode is null)
         {
             return new CodeSendResult(CodeSendStatus.SendFailed);
         }
@@ -74,23 +135,48 @@ public class VerificationCodeService(
         {
             UserId = user.Id,
             Purpose = purpose,
-            Channel = VerificationChannel.Sms,
-            DestinationHash = hasher.HashDestination(phoneNumber),
+            Channel = channel,
+            DestinationHash = hasher.HashDestination(destination),
             ExpiresAt = now + VerificationRules.CodeLifetime,
             IpAddress = requestContext.IpAddress
         };
-        code.CodeHash = hasher.HashCode(code.Id, purpose, sent.Code);
+        code.CodeHash = hasher.HashCode(code.Id, purpose, sentCode);
 
         codeStore.Add(code);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // 5) Aynı IP'den birçok hesaba kod isteniyor mu (SMS kredisini tüketme saldırısı)
-        await CheckPumpingAsync(user, now, cancellationToken);
+        // 5) Aynı IP'den birçok hesaba SMS kodu isteniyor mu (SMS kredisini tüketme saldırısı)
+        if (isSms)
+        {
+            await CheckPumpingAsync(user, now, cancellationToken);
+        }
 
         return new CodeSendResult(CodeSendStatus.Sent, code.ExpiresAt, now + VerificationRules.ResendInterval);
     }
 
-    // Kodu doğrular. destination: kodun gönderildiği numara (P7'de yeni numara); başka bir hedefle kod geçmez.
+    // Programlama hatasına karşı: e-posta amacı SMS ile (ya da tersi) gönderilmez
+    private static void EnsureChannel(VerificationPurpose purpose, VerificationChannel expected)
+    {
+        if (VerificationRules.ChannelFor(purpose) != expected)
+        {
+            throw new InvalidOperationException($"{purpose} kodu {VerificationRules.ChannelFor(purpose)} kanalıyla gönderilir.");
+        }
+    }
+
+    private async Task<VerificationCodeEmail> BuildCodeEmailAsync(AppUser user, string email, VerificationPurpose purpose, string code)
+    {
+        Company? company = user.CompanyId is Guid companyId ? await companyRepository.GetByIdAsync(companyId) : null;
+
+        return new VerificationCodeEmail(
+            ToEmail: email,
+            ToName: user.FullName,
+            CompanyName: company?.Name ?? "Atria",
+            Code: code,
+            PurposeText: DescribePurpose(purpose),
+            LifetimeMinutes: (int)VerificationRules.CodeLifetime.TotalMinutes);
+    }
+
+    // Kodu doğrular. destination: kodun gönderildiği numara ya da adres; başka bir hedefle kod geçmez.
     public async Task<CodeVerifyResult> VerifyAsync(
         AppUser user, VerificationPurpose purpose, string code, string destination, CancellationToken cancellationToken)
     {
@@ -225,6 +311,7 @@ public class VerificationCodeService(
             VerificationPurpose.EmailChange => "E-posta değiştirme",
             VerificationPurpose.PhoneChangeEmail => "Telefon değiştirme (e-posta kodu)",
             VerificationPurpose.PhoneChangeNewPhone => "Telefon değiştirme (yeni numara)",
+            VerificationPurpose.EmailChangeNewEmail => "E-posta değiştirme (yeni adres)",
             _ => purpose.ToString()
         };
     }

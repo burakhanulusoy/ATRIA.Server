@@ -426,6 +426,48 @@ public static class EmailTemplates
             TableTitle: "İşlem",
             Category: "Güvenlik bildirimi"));
     }
+    // Doğrulama kodu (P6 yeni adres, P7 telefon değişikliği). Kod konu satırına yazılmaz (bildirim önizlemesinde görünmesin).
+    public static (string Subject, string HtmlBody, string TextBody) VerificationCode(VerificationCodeEmail email, string appUrl)
+    {
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: "Atria doğrulama kodunuz",
+            Heading: "Doğrulama kodunuz",
+            Intro: $"Atria'da başlattığınız işlem için doğrulama kodunuz aşağıda. Kod {email.LifetimeMinutes} dakika geçerlidir.",
+            Preheader: $"Kod {email.LifetimeMinutes} dakika geçerli. Kimseyle paylaşmayın.",
+            Rows:
+            [
+                ("Kod", email.Code),
+                ("İşlem", email.PurposeText),
+                ("Geçerlilik", $"{email.LifetimeMinutes} dakika")
+            ],
+            Notes: [("Bu işlemi siz başlatmadıysanız", "Kodu kimseyle paylaşmayın; şifrenizi değiştirin ve şirketinizin İK birimine haber verin.")],
+            ButtonText: "Atria'ya git",
+            ButtonPath: "/",
+            TableTitle: "Doğrulama",
+            Category: "Güvenlik bildirimi"));
+    }
+
+    // ESKİ adrese: kişi e-posta adresini Profilim'den kendisi değiştirdi (telefon ve yeni adres koduyla). Yeni adres maskeli.
+    public static (string Subject, string HtmlBody, string TextBody) SelfEmailChanged(SelfContactChangedEmail email, string appUrl)
+    {
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: "E-posta adresiniz değiştirildi",
+            Heading: "E-posta adresiniz değiştirildi",
+            Intro: "Atria hesabınızın e-posta adresi Profilim sayfasından, telefonunuza ve yeni adrese gönderilen kodlar doğrulanarak değiştirildi. Atria bildirimleri bundan sonra yeni adrese gönderilir.",
+            Preheader: $"Yeni adres: {email.NewValueText} · {email.ChangedAtText}",
+            Rows:
+            [
+                ("Yeni adres", email.NewValueText),
+                ("Zaman", email.ChangedAtText),
+                ("IP adresi", email.IpAddressText),
+                ("Cihaz", email.DeviceText)
+            ],
+            Notes: [("Bu işlemi siz yapmadıysanız", "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")],
+            ButtonText: "Atria'ya git",
+            ButtonPath: "/",
+            TableTitle: "Değişiklik",
+            Category: "Güvenlik bildirimi"));
+    }
 
 
     // Telefon ve e-posta değişikliği e-postalarının ortak gövdesi: maskeli değer, zaman, değiştiren ve uyarı notu.

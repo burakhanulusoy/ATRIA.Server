@@ -4,5 +4,5 @@
 public enum VerificationChannel
 {
     Sms = 1,
-    Email = 2       // P7'de eklenecek (telefon değişikliğinin ilk kodu)
+    Email = 2       // P6 yeni adres kodu, P7 telefon değişikliğinin ilk kodu
 }

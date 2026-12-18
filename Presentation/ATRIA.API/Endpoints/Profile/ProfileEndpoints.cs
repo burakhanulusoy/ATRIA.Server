@@ -6,7 +6,7 @@ using MediatR;
 namespace ATRIA.API.Endpoints.Profile;
 
 // Profilim: giriş yapmış herkesin kendi hesabı (uygulama sahibi de). Kural yazılmadı: varsayılan kural
-// (giriş yapmış ve ilk girişini tamamlamış) geçerli. Kararlar: proje notları, "Profilim P5 kararları (18 Aralık 2026)".
+// (giriş yapmış ve ilk girişini tamamlamış) geçerli. Kararlar: proje notları, "Profilim P5 kararları" ve "Profilim P6 kararları".
 public static class ProfileEndpoints
 {
     public static void MapProfileEndpoints(this IEndpointRouteBuilder app)
@@ -30,6 +30,51 @@ public static class ProfileEndpoints
         // NE YAPAR: 2. adım. Kod doğruysa şifreyi değiştirir; diğer cihazlardaki oturumlar kapanır.
         // CEVAP: bu cihaz için YENİ token çifti (giriş cevabıyla aynı); Angular eskisini bununla değiştirir.
         profile.MapPost("/password/change", async (ChangePasswordCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.Auth);
+
+
+        // ---------- E-POSTAYI DEĞİŞTİR (Profilim P6) ----------
+        // Onaylı tasarımdaki 3 adım: şifre ve yeni adres → telefon kodu → yeni adresi onayla.
+        // Kararlar: proje notları, "Profilim P6 kararları (18 Aralık 2026)".
+
+        // POST /api/profile/email/request-code   gövde: { "currentPassword": "...", "newEmail": "a.yilmaz@abcyazilim.com" }
+        // NE YAPAR: 1. adım. 24 saat kuralı, mevcut şifre ve yeni adres uygunsa kayıtlı telefona SMS kodu.
+        //           "Kodu tekrar gönder" (SMS) aynı gövdeyle bu ucu yeniden çağırır.
+        // CEVAP: { maskedDestination (telefon), expiresAt, resendAvailableAt }
+        profile.MapPost("/email/request-code", async (RequestEmailChangeCodeCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.VerificationCode);
+
+        // POST /api/profile/email/verify-phone   gövde: { "code": "482913", "newEmail": "a.yilmaz@abcyazilim.com" }
+        // NE YAPAR: 2. adım. Telefon kodu doğruysa YENİ adrese e-posta kodu gönderir.
+        // CEVAP: { maskedDestination (yeni adres), expiresAt, resendAvailableAt }
+        profile.MapPost("/email/verify-phone", async (VerifyEmailChangePhoneCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.VerificationCode);
+
+        // POST /api/profile/email/resend-email-code   gövde: { "newEmail": "a.yilmaz@abcyazilim.com" }
+        // NE YAPAR: 3. adımda "Kodu tekrar gönder". Sadece o adrese açık bir kod varsa (telefon kodu doğrulandıysa).
+        profile.MapPost("/email/resend-email-code", async (ResendEmailChangeCodeCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.VerificationCode);
+
+        // POST /api/profile/email/confirm   gövde: { "code": "731045", "newEmail": "a.yilmaz@abcyazilim.com" }
+        // NE YAPAR: 3. adım. Yeni adrese gelen kod doğruysa adres değişir; eski adrese bilgi e-postası gider.
+        //           Oturumlar kapanmaz; telefon 24 saat değiştirilemez.
+        profile.MapPost("/email/confirm", async (ConfirmEmailChangeCommand command, IMediator mediator) =>
         {
             var response = await mediator.Send(command);
             return response.ToHttpResult();

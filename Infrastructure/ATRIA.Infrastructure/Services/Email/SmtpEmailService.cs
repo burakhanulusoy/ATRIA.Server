@@ -149,6 +149,19 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
     }
 
 
+    public async Task SendVerificationCodeAsync(VerificationCodeEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.VerificationCode(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendSelfEmailChangedAsync(SelfContactChangedEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.SelfEmailChanged(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+
     public async Task SendLeaveApprovedAsync(LeaveEmail email, CancellationToken cancellationToken = default)
     {
         var (subject, htmlBody, textBody) = EmailTemplates.LeaveApproved(email, emailOptions.Value.AppUrl);

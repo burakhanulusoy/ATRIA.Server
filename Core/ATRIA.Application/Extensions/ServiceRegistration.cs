@@ -9,6 +9,7 @@ using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Application.Features.Meetings.Jobs;
 using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
+using ATRIA.Application.Features.MyProfile.Services;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Office.Services;
 using ATRIA.Application.Features.People.Services;
@@ -161,6 +162,10 @@ public static class ServiceRegistration
         services.AddScoped<PasswordResetAccountFinder>();  // Şifremi unuttum: kod gönderilebilecek hesabı bulur (P4)
         services.AddScoped<SessionTerminator>();           // Oturumları kapatma: refresh token iptali, damga önbelleği, SessionsChanged (P5)
 
+
+
+        services.AddScoped<CurrentPasswordChecker>();      // Profilim'de mevcut şifre: hatalı deneme sayacı ve kilit (P5, P6, P7)
+        services.AddScoped<EmailChangeGuard>();            // E-postayı değiştir: 24 saat kuralı ve yeni adresin uygunluğu (P6)
 
         return services;
     }
