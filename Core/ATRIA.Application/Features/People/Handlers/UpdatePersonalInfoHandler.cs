@@ -6,6 +6,7 @@ using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Helpers;
+using ATRIA.Application.Features.People.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -20,6 +21,7 @@ public class UpdatePersonalInfoHandler(
     IUserReadService userReadService,
     IRepository<EmployeeProfile> profileRepository,
     IAuditLog auditLog, AuditPersonDescriber personDescriber,
+    PersonContactChangeService contactChangeService,
     ICurrentUserService currentUser,
     IMapper mapper) : IRequestHandler<UpdatePersonalInfoCommand, BaseResult<bool>>
 {
@@ -45,7 +47,7 @@ public class UpdatePersonalInfoHandler(
             return BaseResult<bool>.NotFound("Kişinin özlük bilgileri bulunamadı.");
         }
 
-        // 3) Değişikliklerden ÖNCEKİ e-postayı sakla, sonra yeni değerleri mevcut nesnelerin üstüne yaz
+        // 3) Değişikliklerden ÖNCEKİ e-postayı ve telefonu sakla, sonra yeni değerleri mevcut nesnelerin üstüne yaz
         string? previousEmail = user.Email;
         string? previousPhoneNumber = user.PhoneNumber;
         PersonalInfoSnapshot before = PersonalInfoSnapshot.Take(user, profile);
@@ -58,7 +60,6 @@ public class UpdatePersonalInfoHandler(
         {
             return BaseResult<bool>.Conflict("Bu e-posta adresi başka bir hesapta kullanılıyor.");
         }
-
 
         // 4b) Açılmış hesapta (ilk giriş bekleyen ya da aktif) cep telefonu zorunlu: doğrulama kodları buraya gider.
         // Taslakta isteğe bağlı; hesap açılırken ActivatePersonHandler ister.
@@ -74,20 +75,21 @@ public class UpdatePersonalInfoHandler(
             return BaseResult<bool>.Fail(nameof(user.PhoneNumber), PhoneNumberMessages.Taken, ErrorType.Conflict);
         }
 
-
-
         // 5) Kimlik no başka bir kişide olmamalı (kendisi hariç)
         if (profile.NationalId is not null &&
-                         await profileRepository.AnyAsync(p => p.NationalId == profile.NationalId && p.UserId != user.Id))
+            await profileRepository.AnyAsync(p => p.NationalId == profile.NationalId && p.UserId != user.Id))
         {
             return BaseResult<bool>.Conflict("Bu T.C. kimlik numarasıyla kayıtlı bir kişi zaten var.");
         }
 
-
+        // Açılmış hesapta (ilk giriş bekleyen ya da aktif) telefon ve e-posta güvenlik bilgisidir:
+        // ayrı kayda (account.phone_changed, account.email_changed) yazılır, kişiye bilgi e-postası gider.
+        // Taslakta diğer kişisel bilgilerle birlikte kalır (proje notları, "Profilim P1b kararları").
+        bool isOpenedAccount = user.Status != AccountStatus.Draft;
 
         // İşlem kaydı (sadece değişen alanlar; KVKK alanlarında değer yazılmaz). Aşağıdaki kayıtla birlikte yazılır.
         var changes = new AuditChangeList();
-        before.TrackChangesTo(PersonalInfoSnapshot.Take(user, profile), changes);
+        before.TrackChangesTo(PersonalInfoSnapshot.Take(user, profile), changes, includeContactFields: !isOpenedAccount);
         if (changes.HasChanges)
         {
             await auditLog.AddAsync(new AuditEntry
@@ -102,6 +104,10 @@ public class UpdatePersonalInfoHandler(
             }, cancellationToken);
         }
 
+        // Telefon ve e-posta: güvenlik kayıtları eklenir, PhoneChangedAt ve EmailChangedAt dolar (hepsi aşağıdaki kayıtla birlikte)
+        ContactChangeEmails contactEmails = isOpenedAccount
+            ? await contactChangeService.PrepareAsync(user, previousEmail, previousPhoneNumber, cancellationToken)
+            : ContactChangeEmails.None;
 
         // 6) Kaydet. UpdateAsync kullanıcıyı doğrular, NormalizedEmail'i günceller ve SaveChanges çağırır.
         // Profil de AYNI DbContext'te takip edildiği için aynı SaveChanges'te kaydedilir: ikisi birlikte kaydedilir ya da hiçbiri.
@@ -110,6 +116,9 @@ public class UpdatePersonalInfoHandler(
         {
             return BaseResult<bool>.Fail(result.Errors);
         }
+
+        // 7) Bilgi e-postaları kayıttan SONRA kuyruğa girer: kayıt başarısızsa e-posta gitmez
+        contactChangeService.EnqueueEmails(contactEmails);
 
         return BaseResult<bool>.Success(true);
     }

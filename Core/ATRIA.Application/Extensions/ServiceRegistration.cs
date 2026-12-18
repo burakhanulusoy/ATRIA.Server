@@ -11,6 +11,7 @@ using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Office.Services;
+using ATRIA.Application.Features.People.Services;
 using ATRIA.Application.Features.Reports.Jobs;
 using ATRIA.Application.Features.Reports.Services;
 using ATRIA.Application.Features.WorkTasks.Services;
@@ -141,7 +142,7 @@ public static class ServiceRegistration
         services.AddScoped<LoginAttemptMonitor>();         // Aynı IP'den yoğun deneme ve birden çok hesap uyarısı
 
 
-
+        services.AddScoped<PersonContactChangeService>();  // Açılmış hesapta telefon ve e-posta değişikliği: güvenlik kaydı ve bilgi e-postaları
 
 
         return services;

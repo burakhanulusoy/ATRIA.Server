@@ -32,13 +32,19 @@ public record PersonalInfoSnapshot(
             profile.EmergencyContactPhone);
     }
 
-    // Bu (önceki) halden "after"a ne değişti
-    public void TrackChangesTo(PersonalInfoSnapshot after, AuditChangeList changes)
+    // includeContactFields false: e-posta ve telefon atlanır. Açılmış hesapta bu ikisi ayrı güvenlik kaydına yazılır
+    // (account.email_changed, account.phone_changed); aynı değişiklik iki kez kaydedilmesin.
+    public void TrackChangesTo(PersonalInfoSnapshot after, AuditChangeList changes, bool includeContactFields = true)
     {
         changes.Track("Ad", FirstName, after.FirstName);
         changes.Track("Soyad", LastName, after.LastName);
-        changes.TrackHidden("E-posta", Email, after.Email);
-        changes.TrackHidden("Telefon", PhoneNumber, after.PhoneNumber);
+
+        if (includeContactFields)
+        {
+            changes.TrackHidden("E-posta", Email, after.Email);
+            changes.TrackHidden("Telefon", PhoneNumber, after.PhoneNumber);
+        }
+
         changes.TrackHidden("T.C. kimlik no", NationalId, after.NationalId);
         changes.TrackHidden("Doğum tarihi", AuditValueFormat.Date(BirthDate), AuditValueFormat.Date(after.BirthDate));
         changes.TrackHidden("Adres", Address, after.Address);

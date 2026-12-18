@@ -38,8 +38,27 @@ public interface IEmailService
     // Hesap sahibine: "Hesabınız geçici olarak kilitlendi" (art arda hatalı şifre); zaman, IP ve cihazla
     Task SendAccountLockedAsync(AccountLockedEmail email, CancellationToken cancellationToken = default);
 
+    // Hesap sahibine: "Telefon numaranız değiştirildi" (İK ya da müdür değiştirdi); yeni numara maskeli
+    Task SendPhoneNumberChangedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default);
+
+    // ESKİ adrese: "E-posta adresiniz değiştirildi"; yeni adres maskeli
+    Task SendEmailAddressChangedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default);
+
+    // YENİ adrese: "Bu adres Atria hesabınıza tanımlandı"
+    Task SendEmailAddressAddedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default);
+
 }
 
+
+// Telefon ve e-posta değişikliği e-postalarının verileri (hepsi ekrana hazır metin).
+public record ContactChangedEmail(
+    string ToEmail,
+    string ToName,
+    string CompanyName,
+    string NewValueText,       // Maskeli yeni değer: "0533 *** ** 60" ya da "ah***@abcyazilim.com"
+    string ChangedAtText,      // "18 Aralık 2026, 14:52" (Türkiye saati)
+    string ActorName,          // Değiştiren: "Gül Kara"
+    string ActorRole);         // Türkçe: "İnsan Kaynakları"
 
 
 // Hesap kilitlendi e-postasının verileri (hepsi ekrana hazır metin; LeaveEmail'deki açıklama burada da geçerli).

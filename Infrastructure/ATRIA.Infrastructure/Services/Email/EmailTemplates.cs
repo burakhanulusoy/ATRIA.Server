@@ -357,6 +357,58 @@ public static class EmailTemplates
             TableTitle: "Giriş denemesi",
             Category: "Güvenlik bildirimi"));
     }
+
+    // Hesap sahibine: İK ya da müdür cep telefonu numarasını değiştirdi. Numaranın tamamı yazılmaz.
+    public static (string Subject, string HtmlBody, string TextBody) PhoneNumberChanged(ContactChangedEmail email, string appUrl)
+    {
+        return ContactChangedBody(email, appUrl,
+            subject: "Telefon numaranız değiştirildi",
+            intro: $"{email.ActorName} ({email.ActorRole}), Atria hesabınızdaki cep telefonu numarasını değiştirdi. Hesabınızla ilgili doğrulama kodları bundan sonra yeni numaranıza gönderilir.",
+            valueLabel: "Yeni numara");
+    }
+
+    // ESKİ adrese: hesabın e-posta adresi değiştirildi. Bu adrese Atria'dan başka e-posta gelmeyecek.
+    public static (string Subject, string HtmlBody, string TextBody) EmailAddressChanged(ContactChangedEmail email, string appUrl)
+    {
+        return ContactChangedBody(email, appUrl,
+            subject: "E-posta adresiniz değiştirildi",
+            intro: $"{email.ActorName} ({email.ActorRole}), Atria hesabınızın e-posta adresini değiştirdi. Atria bildirimleri bundan sonra yeni adrese gönderilir.",
+            valueLabel: "Yeni adres");
+    }
+
+    // YENİ adrese: bu adres hesaba tanımlandı
+    public static (string Subject, string HtmlBody, string TextBody) EmailAddressAdded(ContactChangedEmail email, string appUrl)
+    {
+        return ContactChangedBody(email, appUrl,
+            subject: "Bu adres Atria hesabınıza tanımlandı",
+            intro: $"{email.ActorName} ({email.ActorRole}), bu e-posta adresini {email.CompanyName} şirketindeki Atria hesabınıza tanımladı. Atria bildirimleri bundan sonra bu adrese gönderilir.",
+            valueLabel: "E-posta adresi");
+    }
+
+    // Telefon ve e-posta değişikliği e-postalarının ortak gövdesi: maskeli değer, zaman, değiştiren ve uyarı notu.
+    // "Bu işlemi ben yapmadım" düğmesi P8'de eklenecek; şimdilik düğme Atria'ya götürür.
+    private static (string Subject, string HtmlBody, string TextBody) ContactChangedBody(
+        ContactChangedEmail email, string appUrl, string subject, string intro, string valueLabel)
+    {
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: subject,
+            Heading: subject,
+            Intro: intro,
+            Preheader: $"{valueLabel}: {email.NewValueText} · {email.ChangedAtText}",
+            Rows:
+            [
+                (valueLabel, email.NewValueText),
+                ("Zaman", email.ChangedAtText),
+                ("Değiştiren", $"{email.ActorName} · {email.ActorRole}")
+            ],
+            Notes: [("Bu değişikliği siz istemediyseniz", "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")],
+            ButtonText: "Atria'ya git",
+            ButtonPath: "/",
+            TableTitle: "Değişiklik",
+            Category: "Güvenlik bildirimi"));
+    }
+
+
     // ================== İZİN: ORTAK PARÇALAR (YENİ) ==================
 
     // Bir izin e-postasının değişen kısımları. Sadece bu dosyanın içinde kullanılır (private).

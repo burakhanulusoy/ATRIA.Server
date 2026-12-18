@@ -114,6 +114,27 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         var (subject, htmlBody, textBody) = EmailTemplates.AccountLocked(email, emailOptions.Value.AppUrl);
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
+
+    public async Task SendPhoneNumberChangedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.PhoneNumberChanged(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendEmailAddressChangedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.EmailAddressChanged(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendEmailAddressAddedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.EmailAddressAdded(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+
+
     public async Task SendLeaveApprovedAsync(LeaveEmail email, CancellationToken cancellationToken = default)
     {
         var (subject, htmlBody, textBody) = EmailTemplates.LeaveApproved(email, emailOptions.Value.AppUrl);
@@ -162,5 +183,7 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         var (subject, htmlBody, textBody) = EmailTemplates.LeaveEntitlementChanged(email, emailOptions.Value.AppUrl);
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
+
+
 
 }

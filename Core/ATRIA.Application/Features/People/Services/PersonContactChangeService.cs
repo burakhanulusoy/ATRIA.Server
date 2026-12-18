@@ -1,0 +1,177 @@
+﻿using ATRIA.Application.Constants;
+using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
+using ATRIA.Application.Helpers;
+using ATRIA.Domain.Constants;
+using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
+using Microsoft.AspNetCore.Identity;
+using System.Globalization;
+
+namespace ATRIA.Application.Features.People.Services;
+
+// İK'nın (ya da müdürün) AÇILMIŞ bir hesapta telefon veya e-posta değiştirmesi.
+// Taslakta çağrılmaz: orada bu iki alan sıradan kişisel bilgidir (people.personal_info_changed).
+//
+// Kullanım (UpdatePersonalInfoHandler):
+//   1) PrepareAsync: zaman alanlarını doldurur, güvenlik kayıtlarını EKLER (kaydetmez) ve e-postaları hazırlar
+//   2) handler kaydeder (UpdateAsync)
+//   3) EnqueueEmails: e-postalar kayıttan SONRA kuyruğa girer; kayıt başarısızsa e-posta gitmez
+//
+// Kararlar: proje notları, "Profilim P1b kararları (18 Aralık 2026)".
+public class PersonContactChangeService(
+    UserManager<AppUser> userManager,
+    ICurrentUserService currentUser,
+    IRepository<Company> companyRepository,
+    IAuditLog auditLog,
+    AuditPersonDescriber personDescriber,
+    IEmailQueue emailQueue)
+{
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
+    private const string EmailSentNote = "Gönderildi";
+    private const string EmailSentToBothNote = "Eski ve yeni adrese gönderildi";
+
+    public async Task<ContactChangeEmails> PrepareAsync(
+        AppUser user, string? previousEmail, string? previousPhoneNumber, CancellationToken cancellationToken)
+    {
+        bool phoneChanged = user.PhoneNumber != previousPhoneNumber;
+
+        // Sadece büyük-küçük harf farkı aynı posta kutusudur: değişiklik sayılmaz
+        bool emailChanged = !string.Equals(previousEmail, user.Email, StringComparison.OrdinalIgnoreCase);
+
+        if (!phoneChanged && !emailChanged)
+        {
+            return ContactChangeEmails.None;
+        }
+
+        DateTime now = DateTime.UtcNow;
+        ChangeContext context = await GetContextAsync(user, now, cancellationToken);
+        var emails = new List<(ContactEmailKind Kind, ContactChangedEmail Email)>();
+
+        if (phoneChanged)
+        {
+            user.PhoneChangedAt = now;
+            await auditLog.AddAsync(BuildEntry(AuditEvents.PhoneChanged, "Telefon", previousPhoneNumber, user.PhoneNumber,
+                user, context, EmailSentNote), cancellationToken);
+
+            emails.Add((ContactEmailKind.PhoneChanged, BuildEmail(user.Email!, user, context, ContactMask.Phone(user.PhoneNumber))));
+        }
+
+        if (emailChanged)
+        {
+            user.EmailChangedAt = now;
+            await auditLog.AddAsync(BuildEntry(AuditEvents.EmailChanged, "E-posta", previousEmail, user.Email,
+                user, context, EmailSentToBothNote), cancellationToken);
+
+            string maskedEmail = ContactMask.Email(user.Email);
+            if (!string.IsNullOrWhiteSpace(previousEmail))
+            {
+                emails.Add((ContactEmailKind.EmailChanged, BuildEmail(previousEmail, user, context, maskedEmail)));
+            }
+
+            emails.Add((ContactEmailKind.EmailAdded, BuildEmail(user.Email!, user, context, maskedEmail)));
+        }
+
+        return new ContactChangeEmails(emails);
+    }
+
+    // Hazırlanan e-postaları kuyruğa bırakır. Sadece değişiklik KAYDEDİLDİKTEN sonra çağrılır.
+    public void EnqueueEmails(ContactChangeEmails emails)
+    {
+        foreach (var (kind, email) in emails.Items)
+        {
+            // Expression içindeki değer yerel değişkenden okunur; Hangfire onu JSON olarak saklar
+            ContactChangedEmail data = email;
+            switch (kind)
+            {
+                case ContactEmailKind.PhoneChanged:
+                    emailQueue.Enqueue(service => service.SendPhoneNumberChangedAsync(data, CancellationToken.None));
+                    break;
+                case ContactEmailKind.EmailChanged:
+                    emailQueue.Enqueue(service => service.SendEmailAddressChangedAsync(data, CancellationToken.None));
+                    break;
+                case ContactEmailKind.EmailAdded:
+                    emailQueue.Enqueue(service => service.SendEmailAddressAddedAsync(data, CancellationToken.None));
+                    break;
+            }
+        }
+    }
+
+    // Kayıtta değer yazılmaz (KVKK), sadece "Telefon değişti". Özette kimin rolüyle değiştirildiği yazar.
+    private static AuditEntry BuildEntry(AuditEventDefinition auditEvent, string field, string? before, string? after,
+        AppUser user, ChangeContext context, string emailNote)
+    {
+        var changes = new AuditChangeList();
+        changes.TrackHidden(field, before, after);
+
+        return new AuditEntry
+        {
+            Event = auditEvent,
+            TargetType = AuditTargetType.Person,
+            TargetId = user.Id,
+            TargetName = user.FullName,
+            TargetDetail = context.PersonDetail,
+            Summary = string.IsNullOrEmpty(context.ActorRole) ? "Değiştirildi" : $"{context.ActorRole} tarafından değiştirildi",
+            Changes = changes.Items,
+            Details = [new AuditLogDetail { Label = "E-posta bildirimi", Value = emailNote }]
+        };
+    }
+
+    private static ContactChangedEmail BuildEmail(string toEmail, AppUser user, ChangeContext context, string newValueText)
+    {
+        return new ContactChangedEmail(
+            ToEmail: toEmail,
+            ToName: user.FullName,
+            CompanyName: context.CompanyName,
+            NewValueText: newValueText,
+            ChangedAtText: context.ChangedAtText,
+            ActorName: context.ActorName,
+            ActorRole: context.ActorRole);
+    }
+
+    // Kayıt ve e-postaların ortak bilgileri: değiştiren kişi ve rolü, şirket adı, zaman, kişinin departmanı
+    private async Task<ChangeContext> GetContextAsync(AppUser user, DateTime now, CancellationToken cancellationToken)
+    {
+        // FindByIdAsync aynı istekte yüklenmiş kullanıcıyı tekrar veritabanından çekmez
+        AppUser actor = await userManager.FindByIdAsync(currentUser.UserId!.Value.ToString())
+            ?? throw new InvalidOperationException($"İşlemi yapan kullanıcı bulunamadı: {currentUser.UserId}");
+
+        // Atria'da her kişinin tek rolü var
+        IList<string> roles = await userManager.GetRolesAsync(actor);
+
+        Company? company = await companyRepository.GetByIdAsync(user.CompanyId!.Value);
+
+        return new ChangeContext(
+            ActorName: actor.FullName,
+            ActorRole: DisplayNames.ForRole(roles.FirstOrDefault()),
+            CompanyName: company?.Name ?? "Atria",
+            ChangedAtText: AppTimeZone.ToTurkeyTime(now).ToString("d MMMM yyyy, HH:mm", Turkish),
+            PersonDetail: await personDescriber.DescribeAsync(user));
+    }
+
+    private sealed record ChangeContext(string ActorName, string ActorRole, string CompanyName, string ChangedAtText, string? PersonDetail);
+}
+
+// Kaydedildikten sonra gidecek bilgi e-postaları. Handler içini bilmez, sadece EnqueueEmails'e geri verir.
+public sealed class ContactChangeEmails
+{
+    public static readonly ContactChangeEmails None = new([]);
+
+    internal ContactChangeEmails(IReadOnlyList<(ContactEmailKind Kind, ContactChangedEmail Email)> items)
+    {
+        Items = items;
+    }
+
+    internal IReadOnlyList<(ContactEmailKind Kind, ContactChangedEmail Email)> Items { get; }
+}
+
+internal enum ContactEmailKind
+{
+    PhoneChanged,     // Kişiye: "Telefon numaranız değiştirildi"
+    EmailChanged,     // Eski adrese: "E-posta adresiniz değiştirildi"
+    EmailAdded        // Yeni adrese: "Bu adres Atria hesabınıza tanımlandı"
+}
