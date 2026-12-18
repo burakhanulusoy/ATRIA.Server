@@ -92,6 +92,9 @@ public static class ServiceRegistration
 
         services.AddScoped<IAuditLogReadService, AuditLogReadService>();    // İşlem kaydı ekranı: liste, ayrıntı (kartlar 4b, Excel 4c)
 
+
+        services.AddScoped<IVerificationCodeStore, VerificationCodeStore>();  // Doğrulama kodları: ekleme, sayım, geçersiz kılma, temizlik
+
         return services;
     }
 }

@@ -59,6 +59,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     }
 
     public DbSet<AuditLog> AuditLogs { get { return Set<AuditLog>(); } }   // (YENİ) İşlem kaydı
+    public DbSet<VerificationCode> VerificationCodes { get { return Set<VerificationCode>(); } }   // Doğrulama kodları (Profilim P3)
+
     public DbSet<ActivityEvent> ActivityEvents { get { return Set<ActivityEvent>(); } }
     public DbSet<ActivityDailySummary> ActivityDailySummaries { get { return Set<ActivityDailySummary>(); } }
 

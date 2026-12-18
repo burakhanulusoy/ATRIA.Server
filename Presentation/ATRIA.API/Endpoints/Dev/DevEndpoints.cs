@@ -1,18 +1,22 @@
 ﻿using ATRIA.API.Authorization;
 using ATRIA.API.Extensions;
+using ATRIA.API.Security;
 using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Reports.Jobs;
+using ATRIA.Application.Features.Verification.Models;
+using ATRIA.Application.Features.Verification.Services;
 using ATRIA.Application.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
 
 namespace ATRIA.API.Endpoints.Dev;
 
 // SADECE GELİŞTİRME: /api/dev. Canlıda bu uçlar hiç tanımlanmaz (EndpointRegistrations ortamı kontrol eder).
-// Kararlar: proje notları, "Örnek veri kararları (16 Aralık 2026)", "Profilim P2 kararları (18 Aralık 2026)".
+// Kararlar: proje notları, "Örnek veri kararları (16 Aralık 2026)", "Profilim P2 kararları" ve "Profilim P3 kararları (18 Aralık 2026)".
 public static class DevEndpoints
 {
     public static void MapDevEndpoints(this IEndpointRouteBuilder app)
@@ -102,8 +106,66 @@ public static class DevEndpoints
 
             return BaseResult<SmsTestResult>.Success(result).ToHttpResult();
         });
+
+
+        // POST /api/dev/verification-code/send   gövde: { "purpose": "PasswordChange" }
+        // NE YAPAR: Kod altyapısını (P3) P4'ten önce denemek için: giriş yapan kişinin KENDİ numarasına o amaçla kod gönderir.
+        //           60 saniye, saatte 5 / günde 10 sınırları ve IP başına dakikada 5 istek kuralı burada da işler.
+        //           Sms:Provider "Log" ise kod konsolda; cevapta kod DÖNMEZ (gerçek akıştaki gibi).
+        // KİM: Şirketteki herkes.
+        dev.MapPost("/verification-code/send", async (
+            DevVerificationCodeRequest request,
+            ICurrentUserService currentUser,
+            UserManager<AppUser> userManager,
+            VerificationCodeService codeService,
+            CancellationToken cancellationToken) =>
+        {
+            AppUser? user = await userManager.FindByIdAsync(currentUser.UserId!.Value.ToString());
+            if (user is null || string.IsNullOrWhiteSpace(user.PhoneNumber))
+            {
+                return BaseResult<CodeSendResult>.Fail("Hesabında kayıtlı cep telefonu yok.").ToHttpResult();
+            }
+
+            if (request.Purpose == VerificationPurpose.PhoneChangeEmail)
+            {
+                return BaseResult<CodeSendResult>.Fail("Bu amacın kodu e-postayla gönderilir (P7).").ToHttpResult();
+            }
+
+            CodeSendResult result = await codeService.SendSmsAsync(user, request.Purpose, user.PhoneNumber, cancellationToken);
+            return BaseResult<CodeSendResult>.Success(result).ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.VerificationCode);
+
+
+        // POST /api/dev/verification-code/verify   gövde: { "purpose": "PasswordChange", "code": "482913" }
+        // NE YAPAR: Kişinin o amaçtaki son kodunu kendi numarasıyla doğrular (5 hak, 3 dakika, tek kullanımlık).
+        // KİM: Şirketteki herkes.
+        dev.MapPost("/verification-code/verify", async (
+            DevVerificationCodeRequest request,
+            ICurrentUserService currentUser,
+            UserManager<AppUser> userManager,
+            VerificationCodeService codeService,
+            CancellationToken cancellationToken) =>
+        {
+            AppUser? user = await userManager.FindByIdAsync(currentUser.UserId!.Value.ToString());
+            if (user is null || string.IsNullOrWhiteSpace(user.PhoneNumber))
+            {
+                return BaseResult<CodeVerifyResult>.Fail("Hesabında kayıtlı cep telefonu yok.").ToHttpResult();
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Code))
+            {
+                return BaseResult<CodeVerifyResult>.Fail("Code", "Kodu yaz.").ToHttpResult();
+            }
+
+            CodeVerifyResult result = await codeService.VerifyAsync(user, request.Purpose, request.Code, user.PhoneNumber, cancellationToken);
+            return BaseResult<CodeVerifyResult>.Success(result).ToHttpResult();
+        });
     }
 }
 
 // POST /api/dev/sms-test cevabı
 public record SmsTestResult(string Provider, string MaskedPhone, bool Succeeded, string? Code, string? FailureReason);
+
+// POST /api/dev/verification-code/send ve /verify gövdesi (send'de Code boş kalır)
+public record DevVerificationCodeRequest(VerificationPurpose Purpose, string? Code);

@@ -1,0 +1,12 @@
+﻿namespace ATRIA.Domain.Enums;
+
+// Doğrulama kodunun amacı. Bir amacın kodu başka amaçta geçmez (şifre sıfırlama kodu e-posta değiştirmede kullanılamaz).
+// Veritabanında metin olarak tutulur.
+public enum VerificationPurpose
+{
+    PasswordReset = 1,          // P4 Şifremi unuttum (SMS)
+    PasswordChange = 2,         // P5 Şifreyi değiştir (SMS)
+    EmailChange = 3,            // P6 E-postayı değiştir (SMS)
+    PhoneChangeEmail = 4,       // P7 Telefonu değiştir, 1. kod: e-postaya (eski kanal)
+    PhoneChangeNewPhone = 5     // P7 Telefonu değiştir, 2. kod: yeni numaraya (SMS)
+}

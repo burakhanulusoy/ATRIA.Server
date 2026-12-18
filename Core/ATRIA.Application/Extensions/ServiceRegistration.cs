@@ -14,7 +14,9 @@ using ATRIA.Application.Features.Office.Services;
 using ATRIA.Application.Features.People.Services;
 using ATRIA.Application.Features.Reports.Jobs;
 using ATRIA.Application.Features.Reports.Services;
+using ATRIA.Application.Features.Verification.Services;
 using ATRIA.Application.Features.WorkTasks.Services;
+using ATRIA.Application.Options;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -145,6 +147,31 @@ public static class ServiceRegistration
         services.AddScoped<PersonContactChangeService>();  // Açılmış hesapta telefon ve e-posta değişikliği: güvenlik kaydı ve bilgi e-postaları
 
 
+
+        // ---------- DOĞRULAMA KODLARI (Profilim P3) ----------
+        // HMAC anahtarı Secrets.json'da (VerificationCodes:HmacKey). Yoksa ya da kısaysa uygulama AÇILIŞTA durur.
+        string hmacKey = ReadVerificationKey(configuration[$"{VerificationCodeOptions.SectionName}:{nameof(VerificationCodeOptions.HmacKey)}"]);
+        services.Configure<VerificationCodeOptions>(options => options.HmacKey = hmacKey);
+
+        services.AddSingleton<VerificationCodeHasher>();   // Anahtar bir kez okunur, durum tutmaz
+        services.AddScoped<VerificationCodeService>();     // Kod gönderme, sınırlar, doğrulama (P4-P7 handler'ları kullanır)
+
         return services;
+    }
+
+
+    // Base64 olmalı ve en az 32 bayt: kısa anahtarla HMAC özeti tahmin edilebilir hale gelir
+    private static string ReadVerificationKey(string? base64Key)
+    {
+        byte[] buffer = new byte[256];
+        if (string.IsNullOrWhiteSpace(base64Key) ||
+            !Convert.TryFromBase64String(base64Key, buffer, out int length) ||
+            length < VerificationCodeOptions.MinimumKeyBytes)
+        {
+            throw new InvalidOperationException(
+                $"Secrets.json'da 'VerificationCodes:HmacKey' bulunamadı ya da {VerificationCodeOptions.MinimumKeyBytes} bayttan kısa (Base64 olmalı).");
+        }
+
+        return base64Key;
     }
 }

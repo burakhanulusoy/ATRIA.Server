@@ -80,6 +80,15 @@ public static class AuditEvents
     public static readonly AuditEventDefinition PhoneChanged = new("account.phone_changed", AuditCategory.Security, AuditSeverity.Important, "Telefon numarası değiştirildi");
 
 
+    // Doğrulama kodları (Profilim P3)
+    public static readonly AuditEventDefinition VerificationFailed = new("auth.verification_failed", AuditCategory.Security, AuditSeverity.Important, "Doğrulama kodu hakkı bitti",
+    "Bir doğrulama kodu 5 kez yanlış girildi; kod geçersiz sayıldı.");
+    public static readonly AuditEventDefinition SmsLimitReached = new("security.sms_limit_reached", AuditCategory.Security, AuditSeverity.Important, "SMS gönderim sınırına ulaşıldı",
+    "Bir hesaba saatte 5 ya da günde 10 doğrulama SMS'i gönderildi; yeni kod gönderilmedi.");
+    public static readonly AuditEventDefinition SmsPumpingSuspected = new("auth.sms_pumping_suspected", AuditCategory.Security, AuditSeverity.Critical, "Şüpheli doğrulama kodu istekleri",
+    "Aynı IP adresinden 10 dakikada 3 ya da daha çok farklı hesaba doğrulama kodu istendi; SMS kredisi tüketilmeye çalışılıyor olabilir.");
+
+
     // Hepsi bir arada (kodla arama ve ileride Angular'a olay listesi vermek için).
     // DİKKAT: Bu liste yukarıdaki alanlardan SONRA yazılmalı; statik alanlar yukarıdan aşağıya sırayla dolar.
     public static readonly IReadOnlyList<AuditEventDefinition> All =
@@ -94,7 +103,8 @@ public static class AuditEvents
               CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, PeopleListExported, MeetingHistoryExported, AuditLogExported,
         LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
                             InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited,
-        PasswordChanged, EmailChanged, PhoneChanged
+               PasswordChanged, EmailChanged, PhoneChanged,
+        VerificationFailed, SmsLimitReached, SmsPumpingSuspected
     ];
 
     private static readonly Dictionary<string, AuditEventDefinition> ByCode = All.ToDictionary(e => e.Code);

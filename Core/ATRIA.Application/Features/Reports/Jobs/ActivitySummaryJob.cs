@@ -3,6 +3,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Reports.Services;
+using ATRIA.Application.Features.Verification.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -19,6 +20,7 @@ namespace ATRIA.Application.Features.Reports.Jobs;
 //   2) Saklama süresi dolan ham kayıtları ve özetleri GERÇEKTEN siler (şirketin rapor ayarları; KVKK).
 //   3) (YENİ) Saklama süresi dolan işlem kayıtlarını siler; bir şey silindiyse bunu da işlem kaydına yazar.
 // Şirketler bitince şirketsiz işlem kayıtlarını (yanlış şirket koduyla giriş denemesi) sabit 24 aya göre siler.
+// En sonda 7 günden eski doğrulama kodlarını siler (Profilim P3).
 // Tekrar çalışması güvenli: aynı gün yeniden özetlenirse satırlar üzerine yazılır, silinen bir daha silinmez.
 // Sorgular şirketi ELLE alır; şirket kapsamı (IBackgroundCompanyScope) gerekmez.
 public class ActivitySummaryJob(
@@ -28,6 +30,7 @@ public class ActivitySummaryJob(
     ActivityDaySummarizer daySummarizer,
     IAuditLogStore auditLogStore,
     IAuditLog auditLog,
+    IVerificationCodeStore verificationCodeStore,
     ILogger<ActivitySummaryJob> logger)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -73,6 +76,24 @@ public class ActivitySummaryJob(
         {
             failedCount++;
             logger.LogError(exception, "Şirketsiz işlem kayıtları silinemedi.");
+        }
+
+
+
+        // Doğrulama kodları: şirketten bağımsız, 7 günden eskiler (günlük sınır 24 saate bakar; fazlası geriye bakmak için)
+        try
+        {
+            DateTime codesBeforeUtc = DateTime.UtcNow.AddDays(-VerificationRules.RetentionDays);
+            int codes = await verificationCodeStore.DeleteOlderThanAsync(codesBeforeUtc, cancellationToken);
+            if (codes > 0)
+            {
+                logger.LogInformation("Saklama temizliği: {Count} doğrulama kodu silindi", codes);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            failedCount++;
+            logger.LogError(exception, "Eski doğrulama kodları silinemedi.");
         }
 
         // Hata olduysa işi başarısız say: Hangfire tekrar dener (özetlenmiş günler atlanır, güvenli)

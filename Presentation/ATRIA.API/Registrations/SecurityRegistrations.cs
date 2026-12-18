@@ -91,6 +91,12 @@ public static class SecurityRegistrations
                 return CreateIpPartition(context, RateLimitPolicies.Auth, RateLimitPolicies.AuthPermitLimit);
             });
 
+
+            options.AddPolicy(RateLimitPolicies.VerificationCode, context =>
+            {
+                return CreateIpPartition(context, RateLimitPolicies.VerificationCode, RateLimitPolicies.VerificationCodePermitLimit);
+            });
+
             options.OnRejected = OnRejectedAsync;
         });
     }
