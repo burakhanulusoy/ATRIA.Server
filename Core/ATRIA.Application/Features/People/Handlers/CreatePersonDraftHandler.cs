@@ -4,6 +4,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
+using ATRIA.Application.Features.People.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -18,6 +19,7 @@ public class CreatePersonDraftHandler(
     IRepository<EmployeeProfile> profileRepository,
     IRepository<Company> companyRepository,
     IAuditLog auditLog,
+    IUserReadService userReadService,
     ICurrentUserService currentUser,
     IMapper mapper) : IRequestHandler<CreatePersonDraftCommand, BaseResult<Guid>>
 {
@@ -39,6 +41,14 @@ public class CreatePersonDraftHandler(
         if (await userManager.FindByEmailAsync(user.Email!) is not null)
         {
             return BaseResult<Guid>.Conflict("Bu e-posta adresi başka bir hesapta kullanılıyor.");
+        }
+
+
+        // 3b) Cep telefonu şirkette tek hesapta olmalı: doğrulama kodu yanlış kişiye gitmesin. Taslakta telefon isteğe bağlı.
+        if (user.PhoneNumber is not null &&
+            await userReadService.IsPhoneNumberTakenAsync(companyId.Value, user.PhoneNumber, null, cancellationToken))
+        {
+            return BaseResult<Guid>.Fail(nameof(user.PhoneNumber), PhoneNumberMessages.Taken, ErrorType.Conflict);
         }
 
         // 4) Kimlik no şirket içinde tek olmalı. Şirket filtresi sayesinde sadece BU şirketin profillerine bakılır.

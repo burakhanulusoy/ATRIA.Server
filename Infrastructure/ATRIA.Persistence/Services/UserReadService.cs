@@ -68,6 +68,20 @@ public class UserReadService(AppDbContext context) : IUserReadService
         return (rows, totalCount);
     }
 
+
+
+    // Tek SQL (EXISTS). Kural Users tablosundaki kısmi tekil indeksle aynı: kapatılmış hesaplar sayılmaz.
+    public async Task<bool> IsPhoneNumberTakenAsync(Guid companyId, string phoneNumber, Guid? exceptUserId, CancellationToken cancellationToken = default)
+    {
+        return await context.Users.AnyAsync(u =>
+            u.CompanyId == companyId                                // Şirket ELLE
+            && u.PhoneNumber == phoneNumber
+            && u.Status != AccountStatus.Closed
+            && (exceptUserId == null || u.Id != exceptUserId),
+            cancellationToken);
+    }
+
+
     public async Task<int> CountDraftsAsync(Guid companyId, CancellationToken cancellationToken = default)
     {
         return await context.Users

@@ -154,6 +154,10 @@ public static class DatabaseSeeder
         // Test kullanıcılarının özlük kaydı (EmployeeProfile): iş bilgileri ekranı ve yıllık izin hakkı buradan okunur.
         // Kişiler modülünden eklenen herkesin kaydı zaten var; test kullanıcıları seed ile açıldığı için burada eklenir.
         await EnsureEmployeeProfilesAsync(context, company);
+
+        // Açılmış hesapta telefon zorunlu ve şirket içinde tek: telefonu boş olanlara sahte numara (uygulama sahibi dahil)
+        await TestPhoneNumbers.FillMissingAsync(context);
+
     }
 
     // Şirkette özlük kaydı olmayan kullanıcılara varsayılan bir kayıt ekler. Her açılışta çalışır;

@@ -17,6 +17,7 @@ namespace ATRIA.Application.Features.People.Handlers;
 
 public class UpdatePersonalInfoHandler(
     UserManager<AppUser> userManager,
+    IUserReadService userReadService,
     IRepository<EmployeeProfile> profileRepository,
     IAuditLog auditLog, AuditPersonDescriber personDescriber,
     ICurrentUserService currentUser,
@@ -46,6 +47,7 @@ public class UpdatePersonalInfoHandler(
 
         // 3) Değişikliklerden ÖNCEKİ e-postayı sakla, sonra yeni değerleri mevcut nesnelerin üstüne yaz
         string? previousEmail = user.Email;
+        string? previousPhoneNumber = user.PhoneNumber;
         PersonalInfoSnapshot before = PersonalInfoSnapshot.Take(user, profile);
         mapper.Map(request, user);
         mapper.Map(request, profile);
@@ -56,6 +58,23 @@ public class UpdatePersonalInfoHandler(
         {
             return BaseResult<bool>.Conflict("Bu e-posta adresi başka bir hesapta kullanılıyor.");
         }
+
+
+        // 4b) Açılmış hesapta (ilk giriş bekleyen ya da aktif) cep telefonu zorunlu: doğrulama kodları buraya gider.
+        // Taslakta isteğe bağlı; hesap açılırken ActivatePersonHandler ister.
+        if (user.Status != AccountStatus.Draft && user.PhoneNumber is null)
+        {
+            return BaseResult<bool>.Fail(nameof(user.PhoneNumber), PhoneNumberMessages.Required);
+        }
+
+        // 4c) Telefon değiştiyse yenisi şirkette başka bir hesapta olmamalı
+        if (user.PhoneNumber is not null && user.PhoneNumber != previousPhoneNumber &&
+            await userReadService.IsPhoneNumberTakenAsync(user.CompanyId!.Value, user.PhoneNumber, user.Id, cancellationToken))
+        {
+            return BaseResult<bool>.Fail(nameof(user.PhoneNumber), PhoneNumberMessages.Taken, ErrorType.Conflict);
+        }
+
+
 
         // 5) Kimlik no başka bir kişide olmamalı (kendisi hariç)
         if (profile.NationalId is not null &&

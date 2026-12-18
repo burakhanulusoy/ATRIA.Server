@@ -446,6 +446,9 @@ public class DemoDataService(
         }
 
         await context.SaveChangesAsync(cancellationToken);
+
+        // Örnek kişilerin de birer (sahte) cep telefonu olsun: açılmış hesapta telefon zorunlu
+        await TestPhoneNumbers.FillMissingAsync(context, cancellationToken);
         return persons;
     }
 

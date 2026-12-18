@@ -62,6 +62,13 @@ public class ActivatePersonHandler(
             return BaseResult<ActivatePersonResult>.Fail(failures);
         }
 
+
+        // Telefon taslakta kaydedilirken kontrol edildi; hesap açılırken bir kez daha bakılır (o arada başkasına verilmiş olabilir)
+        if (await userReadService.IsPhoneNumberTakenAsync(company.Id, user.PhoneNumber!, user.Id, cancellationToken))
+        {
+            return BaseResult<ActivatePersonResult>.Fail(nameof(user.PhoneNumber), PhoneNumberMessages.Taken, ErrorType.Conflict);
+        }
+
         // ---------- 3) YER VAR MI? ----------
         // Eksik kontrolü DepartmentId'nin dolu olduğunu garanti etti
         Department? department = await departmentRepository.GetByIdAsync(user.DepartmentId!.Value, d => d.Users, d => d.Manager);

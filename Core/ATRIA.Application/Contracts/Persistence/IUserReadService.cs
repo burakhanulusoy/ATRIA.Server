@@ -36,4 +36,11 @@ public interface IUserReadService
     // (YENİ) Şirkette verilen roldeki AKTİF kişiler (ad ve e-posta). İzin onaylayıcılarını ve bildirim alıcılarını bulmak için.
     // Örnek: GetActiveUsersInRoleAsync(companyId, RoleNames.HumanResources) → şirketin aktif İK çalışanları
     Task<IReadOnlyList<UserContactRow>> GetActiveUsersInRoleAsync(Guid companyId, string roleName, CancellationToken cancellationToken = default);
+
+
+    // Cep telefonu şirkette başka bir hesapta kayıtlı mı? Taslaklar sayılır, kapatılmış hesaplar sayılmaz.
+    // exceptUserId: güncellenen kişinin kendisi (kendi numarası "başkasında" sayılmasın).
+    Task<bool> IsPhoneNumberTakenAsync(Guid companyId, string phoneNumber, Guid? exceptUserId, CancellationToken cancellationToken = default);
+
+
 }

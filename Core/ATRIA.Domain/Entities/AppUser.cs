@@ -53,6 +53,12 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
 
 
 
+    // E-posta ve cep telefonunun en son değiştiği an (UTC). Biri değişince kişi diğerini 24 saat değiştiremez
+    // (Profilim'deki kendi değişikliğinde; İK'nın değişikliğini bu kural engellemez).
+    public DateTime? EmailChangedAt { get; set; }
+    public DateTime? PhoneChangedAt { get; set; }
+
+
     // Kişinin KENDİ seçtiği durum (Müsait / Meşgul / Sahada). Veritabanında durur: sunucu yeniden başlasa da kaybolmaz.
     // Ekranda görünen durum bundan ve canlı bilgilerden hesaplanır (bağlı değilse Çevrimdışı, toplantıdaysa Toplantıda...).
     public PresenceStatus ChosenStatus { get; set; } = PresenceStatus.Available;

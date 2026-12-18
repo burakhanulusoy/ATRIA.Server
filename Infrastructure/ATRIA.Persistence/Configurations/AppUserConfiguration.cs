@@ -26,6 +26,15 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         // Kullanıcı adı ŞİRKET İÇİNDE benzersiz: ABC'de bir "ahmet.yilmaz", Nova'da başka bir "ahmet.yilmaz" olabilir.
         builder.HasIndex(u => new { u.CompanyId, u.LoginName }).IsUnique();
 
+
+        // Cep telefonu ŞİRKET İÇİNDE tek hesapta olabilir: doğrulama kodu yanlış kişiye gitmesin.
+        // Telefonu olmayanlar ve kapatılmış hesaplar sayılmaz (ayrılan kişinin numarası yeni gelene verilebilir).
+        // Handler'lar önceden kontrol edip açık bir mesaj döner; indeks aynı anda gelen iki kayda karşı son güvencedir.
+        builder.HasIndex(u => new { u.CompanyId, u.PhoneNumber })
+            .IsUnique()
+            .HasFilter("\"PhoneNumber\" IS NOT NULL AND \"Status\" <> 'Closed'");
+
+
         // ŞİRKET İLİŞKİSİ. CompanyId nullable: uygulama sahibinin şirketi yok.
         // (Departman ilişkisini DepartmentConfiguration'da tanımladık; aynı ilişkiyi iki yerde yazmıyoruz.)
         builder.HasOne(u => u.Company)

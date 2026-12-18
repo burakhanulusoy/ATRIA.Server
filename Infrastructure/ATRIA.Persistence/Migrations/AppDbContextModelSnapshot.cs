@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217104039_mig_audit_log_ip_index";
+    public override string LastMigrationId => "20261218112518_mig_user_contact_rules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -205,6 +205,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(256)
                     .HasColumnType("character varying(256)");
 
+                b.Property<DateTime?>("EmailChangedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<bool>("EmailConfirmed")
                     .HasColumnType("boolean");
 
@@ -250,6 +253,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("PasswordHash")
                     .HasColumnType("text");
+
+                b.Property<DateTime?>("PhoneChangedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("PhoneNumber")
                     .HasColumnType("text");
@@ -297,6 +303,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CompanyId", "LoginName")
                     .IsUnique();
+
+                b.HasIndex("CompanyId", "PhoneNumber")
+                    .IsUnique()
+                    .HasFilter("\"PhoneNumber\" IS NOT NULL AND \"Status\" <> 'Closed'");
 
                 b.HasIndex("DeskGroupId", "DeskIndex")
                     .IsUnique()
