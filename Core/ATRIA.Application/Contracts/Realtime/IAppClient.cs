@@ -115,6 +115,11 @@ public interface IAppClient
 
 
 
+    // ---------- OTURUM (Profilim P5) ----------
+    // (Kişinin bütün sekmelerine) Oturumların değişti: şifre değişti, sıfırlandı ya da hesap kapandı.
+    // Angular token'ını yeniler; eski oturumsa yenileme 401 alır ve giriş ekranına döner. Mesajda bilgi yok.
+    Task SessionsChanged();
+
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }

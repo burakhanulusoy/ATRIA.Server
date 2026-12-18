@@ -10,6 +10,7 @@ using ATRIA.Persistence.Extensions;
 using ATRIA.Persistence.Seeds;
 using Hangfire;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.SignalR;
 using Scalar.AspNetCore;
 using System.Text.Json.Serialization;
 
@@ -25,7 +26,8 @@ builder.Services.AddVerificationCodeSender(builder.Configuration, builder.Enviro
 
 
 
-builder.Services.AddSignalR();   // SignalR servisleri (hub'lar, bağlantı yönetimi)
+// SignalR servisleri (hub'lar, bağlantı yönetimi). Süzgeç: açık bağlantıdaki her çağrıda oturum damgası kontrolü (Profilim P5).
+builder.Services.AddSignalR(options => options.AddFilter<SessionStampHubFilter>());
 
 // JSON'da enum'lar metin olarak okunur ve yazılır: "Annual", "PendingManager".
 // Sayı göndermek de çalışmaya devam eder ("type": 1).
@@ -68,6 +70,7 @@ builder.Services.AddSingleton<ILeaveNotifier, LeaveNotifier>();   // (YENİ) İz
 builder.Services.AddSingleton<IWorkTaskNotifier, WorkTaskNotifier>();   // Görev onayı: onay listesi ve onay/iade sonucu
 builder.Services.AddHostedService<AwayDetectionService>();   // Hareketsizleri "Uzakta" yapan arka plan görevi
 builder.Services.AddSingleton<ICallNotifier, CallNotifier>();   // Birebir arama: çalıyor, açıldı, bitti
+builder.Services.AddSingleton<ISessionNotifier, SessionNotifier>();   // Oturumların değişti (şifre değişti, hesap kapandı)
 builder.Services.AddHostedService<ActivitySessionService>(); // Raporlar: açılışta ve kapanışta açık aktiflik oturumlarını kapatır
 
 

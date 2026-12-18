@@ -51,6 +51,12 @@ public interface IEmailService
     // Hesap sahibine: "Şifreniz sıfırlandı" (Şifremi unuttum); zaman, IP ve cihazla
     Task SendPasswordResetAsync(PasswordChangedEmail email, CancellationToken cancellationToken = default);
 
+    // Hesap sahibine: "Şifreniz değiştirildi" (Profilim > Şifreyi değiştir); zaman, IP ve cihazla
+    Task SendPasswordChangedAsync(PasswordChangedEmail email, CancellationToken cancellationToken = default);
+
+
+
+
 }
 
 

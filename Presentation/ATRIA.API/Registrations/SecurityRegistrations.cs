@@ -1,5 +1,7 @@
 ﻿using ATRIA.API.Security;
 using ATRIA.Application.Base;
+using ATRIA.Application.Constants;
+using ATRIA.Application.Contracts.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
@@ -15,12 +17,17 @@ public static class SecurityRegistrations
 {
     private const string RateLimitedMessage = "Çok fazla istek gönderildi. Lütfen biraz bekleyip tekrar deneyin.";
 
+    // Token geçerli ama oturum bitmiş (şifre değişti, sıfırlandı, hesap kapandı): damga tutmuyor
+    private const string SessionEndedReason = "session_ended";
+    private const string SessionEndedMessage = "Oturumun sona erdi. Lütfen tekrar giriş yap.";
+
     public static IServiceCollection AddSecurityAudit(this IServiceCollection services)
     {
         services.AddMemoryCache();
         services.AddSingleton<SecurityEventRecorder>();
 
         AddInvalidTokenAudit(services);
+        AddSessionStampCheck(services);
         AddRateLimits(services);
 
         return services;
@@ -43,6 +50,49 @@ public static class SecurityRegistrations
 
                 SecurityEventRecorder recorder = context.HttpContext.RequestServices.GetRequiredService<SecurityEventRecorder>();
                 await recorder.RecordInvalidTokenAsync(context.HttpContext, reason);
+            };
+        });
+    }
+
+    // Oturumun hemen düşmesi (Profilim P5): imzası ve süresi geçerli token'daki damga özeti kişinin GÜNCEL damgasıyla
+    // karşılaştırılır (SessionStampValidator, 1 dakika önbellek). Tutmazsa 401 ve Türkçe mesaj.
+    // SignalR bağlantısı kurulurken de bu çalışır; açık bağlantıdaki çağrılar SessionStampHubFilter'da.
+    // Kararlar: proje notları, "Profilim P5 kararları (18 Aralık 2026)".
+    private static void AddSessionStampCheck(IServiceCollection services)
+    {
+        services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+        {
+            options.Events ??= new JwtBearerEvents();
+
+            options.Events.OnTokenValidated = async context =>
+            {
+                ClaimsPrincipal? principal = context.Principal;
+                string? fingerprint = principal?.FindFirst(ClaimNames.SecurityStamp)?.Value;
+
+                if (!Guid.TryParse(principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
+                {
+                    context.Fail(SessionEndedReason);
+                    return;
+                }
+
+                ISessionStampValidator validator = context.HttpContext.RequestServices.GetRequiredService<ISessionStampValidator>();
+                if (!await validator.IsCurrentAsync(userId, fingerprint, context.HttpContext.RequestAborted))
+                {
+                    context.Fail(SessionEndedReason);
+                }
+            };
+
+            // Sadece damga tutmadığında cevaba mesaj yazılır; diğer 401'ler eskisi gibi boş döner
+            options.Events.OnChallenge = async context =>
+            {
+                if (context.AuthenticateFailure?.Message != SessionEndedReason)
+                {
+                    return;
+                }
+
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await context.Response.WriteAsJsonAsync(BaseResult<bool>.Unauthorized(SessionEndedMessage));
             };
         });
     }

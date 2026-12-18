@@ -4,6 +4,7 @@ using Amazon.S3;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Options;
 using ATRIA.Infrastructure.Options;
+using ATRIA.Infrastructure.Services.Auth;
 using ATRIA.Infrastructure.Services.BackgroundJobs;
 using ATRIA.Infrastructure.Services.CurrentUser;
 using ATRIA.Infrastructure.Services.Email;
@@ -44,6 +45,11 @@ public static class ServiceRegistration
         // Secrets.json'daki "JwtOptions" bölümünü JwtOptions sınıfına bağla; IOptions<JwtOptions> isteyen her yer bunu alır.
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.AddScoped<IJwtService, JwtService>();
+
+
+        // Token'daki damga özeti güncel mi (her istek ve her hub çağrısı). Güncel özet kişi başına 1 dakika bellekte.
+        services.AddMemoryCache();
+        services.AddScoped<ISessionStampValidator, SessionStampValidator>();
 
         // ---------- JWT DOĞRULAMA (YENİ) ----------
         // Gelen her istekteki token'ı nasıl kontrol edeceğimizi söylüyoruz.

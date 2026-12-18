@@ -1,10 +1,10 @@
-﻿using ATRIA.Application.Contracts.Persistence.Models;
+﻿using AutoMapper;
+using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Results;
 using ATRIA.Application.Mappings;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
-using AutoMapper;
 
 namespace ATRIA.Application.Features.People;
 

@@ -9,6 +9,7 @@ using ATRIA.API.Endpoints.Meetings;
 using ATRIA.API.Endpoints.Messaging;
 using ATRIA.API.Endpoints.Office;
 using ATRIA.API.Endpoints.People;
+using ATRIA.API.Endpoints.Profile;
 using ATRIA.API.Endpoints.Reports;
 using ATRIA.API.Endpoints.WorkTasks;
 
@@ -32,7 +33,7 @@ public static class EndpointRegistrations
         app.MapCallEndpoints();
         app.MapReportEndpoints();
         app.MapAuditLogEndpoints();
-
+        app.MapProfileEndpoints();
         // Sadece geliştirmede: örnek veri üretme ve silme (/api/dev). Canlıda tanımlanmaz.
         if (app.ServiceProvider.GetRequiredService<IWebHostEnvironment>().IsDevelopment())
         {

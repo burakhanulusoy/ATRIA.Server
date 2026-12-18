@@ -4,6 +4,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Extensions;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
+using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Results;
 using ATRIA.Domain.Constants;
@@ -18,6 +19,7 @@ public class CloseAccountHandler(
     UserManager<AppUser> userManager,
     IAuditLog auditLog,
     IRepository<Department> departmentRepository,
+    SessionTerminator sessionTerminator,
     IRepository<RefreshToken> refreshTokenRepository,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser) : IRequestHandler<CloseAccountCommand, BaseResult<ManagerVacancyResult>>
@@ -112,6 +114,10 @@ public class CloseAccountHandler(
             // Güvenlik damgası: kişiye bağlı Identity işaretlerini (şifre sıfırlama bağlantısı gibi) geçersiz kılar
             (await userManager.UpdateSecurityStampAsync(user)).EnsureSucceeded();
         }, cancellationToken);
+
+
+        // Açık erişim token'ları bir sonraki istekte düşer (damga kontrolü), açık sekmeler haberdar olur (Profilim P5)
+        await sessionTerminator.AfterStampChangedAsync(user.Id);
 
         return BaseResult<ManagerVacancyResult>.Success(new ManagerVacancyResult(wasManager, wasManager ? department!.Name : null));
     }

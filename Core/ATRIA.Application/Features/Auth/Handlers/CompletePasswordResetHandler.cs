@@ -7,6 +7,7 @@ using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Commands;
 using ATRIA.Application.Features.Auth.Helpers;
+using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
@@ -20,12 +21,12 @@ namespace ATRIA.Application.Features.Auth.Handlers;
 // Şifremi unuttum, 3. ekran: bilet geçerliyse yeni şifreyi kaydeder.
 // Başarıda: kilit ve hatalı deneme sayacı sıfırlanır, güvenlik damgası yenilenir, BÜTÜN refresh token'lar iptal edilir
 // (bütün cihazlardaki oturumlar kapanır), PasswordChangedAt dolar, "Şifreniz sıfırlandı" e-postası gider.
-// Bilinen sınır: açık erişim token'ları en fazla 60 dakika daha çalışır; hemen düşürme P5'teki damga kontrolüyle gelir.
+// Açık erişim token'ları damga kontrolüyle (P5) bir sonraki istekte düşer; açık sekmelere SessionsChanged gider.
 // Kararlar: proje notları, "Profilim P4 kararları (18 Aralık 2026)".
 public class CompletePasswordResetHandler(
     ISecurityTokenStore tokenStore,
     UserManager<AppUser> userManager,
-    IRepository<RefreshToken> refreshTokenRepository,
+    SessionTerminator sessionTerminator,
     IRepository<Company> companyRepository,
     IAuditLog auditLog,
     IEmailQueue emailQueue,
@@ -78,12 +79,7 @@ public class CompletePasswordResetHandler(
 
         ticket.UsedAt = now;   // Tek kullanımlık
 
-        List<RefreshToken> activeTokens = await refreshTokenRepository.GetWhereAsync(t => t.UserId == user.Id && t.RevokedAt == null);
-        foreach (RefreshToken token in activeTokens)
-        {
-            token.RevokedAt = now;
-            refreshTokenRepository.Update(token);
-        }
+        IReadOnlyList<RefreshToken> revokedTokens = await sessionTerminator.RevokeRefreshTokensAsync(user.Id, now);
 
         await auditLog.AddAsync(new AuditEntry
         {
@@ -92,7 +88,7 @@ public class CompletePasswordResetHandler(
             TargetId = user.Id,
             TargetName = user.FullName,
             Summary = "Şifremi unuttum ile, telefon koduyla",
-            Details = [new AuditLogDetail { Label = "Kapatılan oturum", Value = activeTokens.Count.ToString(Turkish) }],
+            Details = [new AuditLogDetail { Label = "Kapatılan oturum", Value = revokedTokens.Count.ToString(Turkish) }],
             CompanyId = user.CompanyId,
             ActorKind = AuditActorKind.Anonymous
         }, cancellationToken);
@@ -102,6 +98,9 @@ public class CompletePasswordResetHandler(
         {
             return BaseResult<bool>.Fail(saved.Errors);
         }
+
+        // Eski erişim token'ları bir sonraki istekte düşer, açık sekmeler haberdar olur
+        await sessionTerminator.AfterStampChangedAsync(user.Id);
 
         // 5) Bilgi e-postası kayıttan SONRA kuyruğa girer: kayıt başarısızsa e-posta gitmez
         if (!string.IsNullOrWhiteSpace(user.Email))

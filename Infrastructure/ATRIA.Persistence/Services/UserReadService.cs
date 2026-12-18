@@ -207,6 +207,20 @@ public class UserReadService(AppDbContext context) : IUserReadService
 
 
 
+    public async Task<string?> GetSecurityStampAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var row = await context.Users
+            .Where(u => u.Id == userId)
+            .Select(u => new { u.SecurityStamp })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // Kişi yoksa null; damgası boşsa (olmamalı) boş metin: hiçbir token'la eşleşmez
+        return row is null ? null : row.SecurityStamp ?? string.Empty;
+    }
+
+
+
+
     public async Task<IReadOnlyList<ConversationMemberRow>> GetConversationMembersAsync(Guid companyId, Guid? departmentId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default)
     {
         // AppUser'da şirket filtresi yok: CompanyId AÇIKÇA kontrol edilir

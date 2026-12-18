@@ -159,7 +159,7 @@ public static class ServiceRegistration
 
 
         services.AddScoped<PasswordResetAccountFinder>();  // Şifremi unuttum: kod gönderilebilecek hesabı bulur (P4)
-
+        services.AddScoped<SessionTerminator>();           // Oturumları kapatma: refresh token iptali, damga önbelleği, SessionsChanged (P5)
 
 
         return services;

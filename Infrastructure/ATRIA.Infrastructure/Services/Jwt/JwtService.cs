@@ -1,5 +1,6 @@
 ﻿using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Helpers;
 using ATRIA.Application.Options;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
@@ -32,10 +33,11 @@ public class JwtService(IOptions<JwtOptions> jwtOptions) : IJwtService
             // Ad soyad (loglarda ve gerektiğinde kolaylık)
             new Claim(ClaimTypes.Name, user.FullName),
 
-            // Jti: token'ın kendi benzersiz kimliği. İleride bir token'ı tek başına geçersiz kılmak istersek işe yarar.
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-        };
+              new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
 
+            // Güvenlik damgasının özeti: şifre değişince eski token'lar hemen düşsün (SessionStampValidator)
+            new Claim(ClaimNames.SecurityStamp, SecurityStampFingerprint.Create(user.SecurityStamp))
+        };
         // Şirket Id'si → CurrentUserService.CompanyId bunu okur → şirket filtresi bunu kullanır.
         // Uygulama sahibinin şirketi yok; ona bu claim hiç eklenmez (CompanyId null kalır, filtre hiçbir şey göstermez).
         if (user.CompanyId != null)

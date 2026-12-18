@@ -351,9 +351,10 @@ public static class EmailTemplates
                 ("IP adresi", email.IpAddressText),
                 ("Cihaz", email.DeviceText)
             ],
-            Notes: [("Bu denemeler size ait değilse", "Şifrenizi değiştirin ve şirketinizin yöneticisine ya da İK'ya haber verin.")],
-            ButtonText: "Atria'ya git",
-            ButtonPath: "/",
+                        Notes: [("Bu denemeler size ait değilse", "\"Şifremi unuttum\" ile şifrenizi yenileyin ve şirketinizin yöneticisine ya da İK'ya haber verin.")],
+            // Kilitli kişi giriş yapamaz, Profilim'e ulaşamaz: düğme giriş tarafındaki sıfırlama ekranına götürür (Profilim P5)
+            ButtonText: "Şifremi unuttum",
+            ButtonPath: "/forgot-password",
             TableTitle: "Giriş denemesi",
             Category: "Güvenlik bildirimi"));
     }
@@ -391,6 +392,27 @@ public static class EmailTemplates
             Subject: "Şifreniz sıfırlandı",
             Heading: "Şifreniz sıfırlandı",
             Intro: "Atria hesabınızın şifresi \"Şifremi unuttum\" ile, telefonunuza gönderilen kod doğrulanarak sıfırlandı. Güvenliğiniz için bütün cihazlardaki oturumlarınız kapatıldı.",
+            Preheader: $"{email.ChangedAtText} · {email.IpAddressText}",
+            Rows:
+            [
+                ("Zaman", email.ChangedAtText),
+                ("IP adresi", email.IpAddressText),
+                ("Cihaz", email.DeviceText)
+            ],
+            Notes: [("Bu işlemi siz yapmadıysanız", "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")],
+            ButtonText: "Atria'ya git",
+            ButtonPath: "/",
+            TableTitle: "İşlem",
+            Category: "Güvenlik bildirimi"));
+    }
+
+    // Hesap sahibine: şifre Profilim'den, mevcut şifre ve telefon koduyla değiştirildi. Şifre ya da kod yazılmaz.
+    public static (string Subject, string HtmlBody, string TextBody) PasswordChanged(PasswordChangedEmail email, string appUrl)
+    {
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: "Şifreniz değiştirildi",
+            Heading: "Şifreniz değiştirildi",
+            Intro: "Atria hesabınızın şifresi Profilim sayfasından, telefonunuza gönderilen kod doğrulanarak değiştirildi. İşlemin yapıldığı cihaz dışındaki bütün oturumlarınız kapatıldı.",
             Preheader: $"{email.ChangedAtText} · {email.IpAddressText}",
             Rows:
             [

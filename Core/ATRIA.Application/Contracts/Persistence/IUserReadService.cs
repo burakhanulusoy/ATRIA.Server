@@ -42,5 +42,7 @@ public interface IUserReadService
     // exceptUserId: güncellenen kişinin kendisi (kendi numarası "başkasında" sayılmasın).
     Task<bool> IsPhoneNumberTakenAsync(Guid companyId, string phoneNumber, Guid? exceptUserId, CancellationToken cancellationToken = default);
 
+    // Kişinin güncel güvenlik damgası (oturum kontrolü, SessionStampValidator). Kişi yoksa null.
+    Task<string?> GetSecurityStampAsync(Guid userId, CancellationToken cancellationToken = default);
 
 }

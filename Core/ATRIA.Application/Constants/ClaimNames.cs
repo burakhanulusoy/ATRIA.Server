@@ -14,6 +14,9 @@ public static class ClaimNames
     // Böyle bir token'la sadece ilk giriş endpoint'leri çalışır; diğer her yer 403 döner.
     public const string SetupRequired = "setupRequired";
 
+    // Güvenlik damgasının kısa özeti (SecurityStampFingerprint). Her istekte kişinin güncel damgasıyla karşılaştırılır;
+    // şifre değişince, sıfırlanınca ya da hesap kapanınca eski token'lar hemen düşer (Profilim P5).
+    public const string SecurityStamp = "sstamp";
 
 
 

@@ -81,7 +81,8 @@ public class LoginAuditService(
         var details = new List<AuditLogDetail>();
 
         // Kalan deneme sadece yanlış şifrede ve hesap henüz kilitlenmediyse anlamlı
-        if (user is not null && failure.Reason == LoginFailureReasons.WrongPassword && !failure.LockedNow)
+        bool wrongPassword = failure.Reason == LoginFailureReasons.WrongPassword || failure.Reason == LoginFailureReasons.WrongCurrentPassword;
+        if (user is not null && wrongPassword && !failure.LockedNow)
         {
             int remaining = userManager.Options.Lockout.MaxFailedAccessAttempts - user.AccessFailedCount;
             details.Add(new AuditLogDetail { Label = "Kalan deneme", Value = remaining.ToString(Turkish) });
@@ -98,7 +99,8 @@ public class LoginAuditService(
             Summary = failure.Reason,
             Details = details,
             CompanyId = user?.CompanyId,
-            ActorKind = AuditActorKind.Anonymous
+            // Şifre değiştirmede kişi giriş yapmış: işlemi yapan kendisi (token'dan). Girişte "Oturum açılmadı".
+            ActorKind = failure.Reason == LoginFailureReasons.WrongCurrentPassword ? null : AuditActorKind.Anonymous
         };
     }
 
