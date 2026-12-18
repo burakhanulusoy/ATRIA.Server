@@ -167,6 +167,12 @@ public static class ServiceRegistration
         services.AddScoped<CurrentPasswordChecker>();      // Profilim'de mevcut şifre: hatalı deneme sayacı ve kilit (P5, P6, P7)
         services.AddScoped<EmailChangeGuard>();            // E-postayı değiştir: 24 saat kuralı ve yeni adresin uygunluğu (P6)
 
+
+        services.AddScoped<PhoneChangeGuard>();            // Telefonu değiştir: 24 saat kuralı ve yeni numaranın uygunluğu (P7)
+
+
+
+
         return services;
     }
 

@@ -470,6 +470,28 @@ public static class EmailTemplates
     }
 
 
+    // Kayıtlı adrese: kişi cep telefonunu Profilim'den kendisi değiştirdi (e-posta ve yeni numara koduyla). Yeni numara maskeli.
+    public static (string Subject, string HtmlBody, string TextBody) SelfPhoneChanged(SelfContactChangedEmail email, string appUrl)
+    {
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: "Telefon numaranız değiştirildi",
+            Heading: "Telefon numaranız değiştirildi",
+            Intro: "Atria hesabınızın cep telefonu numarası Profilim sayfasından, e-postanıza ve yeni numaraya gönderilen kodlar doğrulanarak değiştirildi. Doğrulama kodları bundan sonra yeni numaraya gönderilir.",
+            Preheader: $"Yeni numara: {email.NewValueText} · {email.ChangedAtText}",
+            Rows:
+            [
+                ("Yeni numara", email.NewValueText),
+                ("Zaman", email.ChangedAtText),
+                ("IP adresi", email.IpAddressText),
+                ("Cihaz", email.DeviceText)
+            ],
+            Notes: [("Bu işlemi siz yapmadıysanız", "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")],
+            ButtonText: "Atria'ya git",
+            ButtonPath: "/",
+            TableTitle: "Değişiklik",
+            Category: "Güvenlik bildirimi"));
+    }
+
     // Telefon ve e-posta değişikliği e-postalarının ortak gövdesi: maskeli değer, zaman, değiştiren ve uyarı notu.
     // "Bu işlemi ben yapmadım" düğmesi P8'de eklenecek; şimdilik düğme Atria'ya götürür.
     private static (string Subject, string HtmlBody, string TextBody) ContactChangedBody(

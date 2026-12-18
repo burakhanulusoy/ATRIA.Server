@@ -3,7 +3,7 @@
 namespace ATRIA.Application.Features.MyProfile.Helpers;
 
 // Profilim pencerelerinin mesajları ("sen" dili). Kod mesajları P6 ve P7'de de kullanılır.
-// Kararlar: proje notları, "Profilim P5 kararları" ve "Profilim P6 kararları (18 Aralık 2026)".
+// Kararlar: proje notları, "Profilim P5 kararları", "Profilim P6 kararları" ve "Profilim P7 kararları (18 Aralık 2026)".
 public static class ProfileMessages
 {
     public const string WrongCurrentPassword = "Mevcut şifren hatalı.";
@@ -20,6 +20,16 @@ public static class ProfileMessages
     public static string EmailCooldown(string availableAt)
     {
         return $"Telefonunu yakın zamanda değiştirdin. E-postanı şu tarihten sonra değiştirebilirsin: {availableAt}.";
+    }
+
+    // Telefonu değiştir (P7). Numara başka hesaptaysa P1a'nın PhoneNumberMessages.Taken metni döner.
+    public const string NoEmail = "Hesabında kayıtlı e-posta adresi yok. Şirketinin İK birimine başvur.";
+    public const string PhoneSameAsCurrent = "Yeni numara şu anki numarandan farklı olmalı.";
+    public const string PhoneCodeMissing = "Bu numaraya gönderilmiş açık bir kod yok. Baştan başla.";
+
+    public static string PhoneCooldown(string availableAt)
+    {
+        return $"E-postanı yakın zamanda değiştirdin. Telefonunu şu tarihten sonra değiştirebilirsin: {availableAt}.";
     }
 
     // Kod gönderilemediyse ekrana yazılacak mesaj

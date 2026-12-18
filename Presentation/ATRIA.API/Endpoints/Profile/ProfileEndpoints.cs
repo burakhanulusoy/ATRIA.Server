@@ -6,7 +6,7 @@ using MediatR;
 namespace ATRIA.API.Endpoints.Profile;
 
 // Profilim: giriş yapmış herkesin kendi hesabı (uygulama sahibi de). Kural yazılmadı: varsayılan kural
-// (giriş yapmış ve ilk girişini tamamlamış) geçerli. Kararlar: proje notları, "Profilim P5 kararları" ve "Profilim P6 kararları".
+// (giriş yapmış ve ilk girişini tamamlamış) geçerli. Kararlar: proje notları, "Profilim P5 kararları", "Profilim P6 kararları" ve "Profilim P7 kararları".
 public static class ProfileEndpoints
 {
     public static void MapProfileEndpoints(this IEndpointRouteBuilder app)
@@ -75,6 +75,51 @@ public static class ProfileEndpoints
         // NE YAPAR: 3. adım. Yeni adrese gelen kod doğruysa adres değişir; eski adrese bilgi e-postası gider.
         //           Oturumlar kapanmaz; telefon 24 saat değiştirilemez.
         profile.MapPost("/email/confirm", async (ConfirmEmailChangeCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.Auth);
+
+
+        // ---------- TELEFONU DEĞİŞTİR (Profilim P7) ----------
+        // Onaylı tasarımdaki 3 adım: şifre ve numara → e-posta kodu → numarayı onayla.
+        // Kararlar: proje notları, "Profilim P7 kararları (18 Aralık 2026)".
+
+        // POST /api/profile/phone/request-code   gövde: { "currentPassword": "...", "newPhoneNumber": "+905331234560" }
+        // NE YAPAR: 1. adım. 24 saat kuralı, mevcut şifre ve yeni numara uygunsa kayıtlı e-postaya kod.
+        //           "Kodu tekrar gönder" (e-posta) aynı gövdeyle bu ucu yeniden çağırır.
+        // CEVAP: { maskedDestination (e-posta), expiresAt, resendAvailableAt }
+        profile.MapPost("/phone/request-code", async (RequestPhoneChangeCodeCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.VerificationCode);
+
+        // POST /api/profile/phone/verify-email   gövde: { "code": "482913", "newPhoneNumber": "+905331234560" }
+        // NE YAPAR: 2. adım. E-posta kodu doğruysa YENİ numaraya SMS kodu gönderir.
+        // CEVAP: { maskedDestination (yeni numara), expiresAt, resendAvailableAt }
+        profile.MapPost("/phone/verify-email", async (VerifyPhoneChangeEmailCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.VerificationCode);
+
+        // POST /api/profile/phone/resend-sms-code   gövde: { "newPhoneNumber": "+905331234560" }
+        // NE YAPAR: 3. adımda "Kodu tekrar gönder". Sadece o numaraya açık bir kod varsa (e-posta kodu doğrulandıysa).
+        profile.MapPost("/phone/resend-sms-code", async (ResendPhoneChangeCodeCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.VerificationCode);
+
+        // POST /api/profile/phone/confirm   gövde: { "code": "731045", "newPhoneNumber": "+905331234560" }
+        // NE YAPAR: 3. adım. Yeni numaraya gelen kod doğruysa numara değişir; kayıtlı adrese bilgi e-postası gider.
+        //           Oturumlar kapanmaz; e-posta 24 saat değiştirilemez.
+        profile.MapPost("/phone/confirm", async (ConfirmPhoneChangeCommand command, IMediator mediator) =>
         {
             var response = await mediator.Send(command);
             return response.ToHttpResult();

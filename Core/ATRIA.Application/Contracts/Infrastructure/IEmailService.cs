@@ -62,6 +62,8 @@ public interface IEmailService
     Task SendSelfEmailChangedAsync(SelfContactChangedEmail email, CancellationToken cancellationToken = default);
 
 
+    // Kayıtlı adrese: "Telefon numaranız değiştirildi" (kişi Profilim'den kendisi değiştirdi); yeni numara maskeli
+    Task SendSelfPhoneChangedAsync(SelfContactChangedEmail email, CancellationToken cancellationToken = default);
 }
 
 
