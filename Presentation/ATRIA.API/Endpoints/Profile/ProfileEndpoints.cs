@@ -1,17 +1,71 @@
 ﻿using ATRIA.API.Extensions;
 using ATRIA.API.Security;
+using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Features.MyProfile.Commands;
+using ATRIA.Application.Features.MyProfile.Queries;
+using ATRIA.Application.Features.People.Commands;
+using ATRIA.Application.Features.People.Queries;
 using MediatR;
 
 namespace ATRIA.API.Endpoints.Profile;
 
 // Profilim: giriş yapmış herkesin kendi hesabı (uygulama sahibi de). Kural yazılmadı: varsayılan kural
-// (giriş yapmış ve ilk girişini tamamlamış) geçerli. Kararlar: proje notları, "Profilim P5 kararları", "Profilim P6 kararları" ve "Profilim P7 kararları".
+// (giriş yapmış ve ilk girişini tamamlamış) geçerli. Kararlar: proje notları, "Profilim P5 kararları", "Profilim P6 kararları",
+// "Profilim P7 kararları" ve "Profilim P9 kararları".
 public static class ProfileEndpoints
 {
     public static void MapProfileEndpoints(this IEndpointRouteBuilder app)
     {
         RouteGroupBuilder profile = app.MapGroup("/api/profile").WithTags("Profile");
+
+
+        // ---------- PROFİLİM SAYFASI (P9) ----------
+
+        // GET /api/profile
+        // NE YAPAR: Profilim sayfasının tamamı: üst kart, hesap güvenliği (24 saat kuralı dahil), kişisel ve iş bilgileri,
+        //           özlük dosyası, bildirim ayarları, KVKK onayı, son 7 günde İK değişikliği bandı.
+        profile.MapGet("", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetMyProfileQuery(), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // PUT /api/profile/photo   form-data, alan adı "file" (JPG ya da PNG)
+        // NE YAPAR: Kendi fotoğrafını yükler ya da değiştirir. Kişinin kendi fotoğrafı işlem kaydına girmez.
+        profile.MapPut("/photo", async (IFormFile file, ICurrentUserService currentUser, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            await using Stream content = file.OpenReadStream();
+
+            var command = new UploadProfilePhotoCommand(currentUser.UserId!.Value, content, file.ContentType, file.Length);
+            var response = await mediator.Send(command, cancellationToken);
+            return response.ToHttpResult();
+        })
+        // JWT Authorization başlığında: çerezli sitelere karşı olan CSRF koruması burada gerekmez (Kişiler'deki uçla aynı)
+        .DisableAntiforgery();
+
+        // DELETE /api/profile/photo
+        // NE YAPAR: Kendi fotoğrafını kaldırır (Angular baş harfleri gösterir).
+        profile.MapDelete("/photo", async (ICurrentUserService currentUser, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new RemoveProfilePhotoCommand(currentUser.UserId!.Value), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/profile/documents/{documentId}/link
+        // NE YAPAR: Özlük dosyamdaki bir belgeyi açar (kısa süreli imzalı bağlantı). Kendi belgesi işlem kaydına girmez.
+        profile.MapGet("/documents/{documentId:guid}/link", async (Guid documentId, ICurrentUserService currentUser, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetEmployeeDocumentLinkQuery(currentUser.UserId!.Value, documentId), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // PUT /api/profile/notifications   gövde: { "messageSoundEnabled": true, "meetingAlertsEnabled": true, "muteDuringMeetings": true, "desktopNotificationsEnabled": false }
+        // NE YAPAR: Bildirim ayarlarını kaydeder (dördü birlikte). Backend sadece saklar, uygulayan Angular'dır.
+        profile.MapPut("/notifications", async (UpdateNotificationSettingsCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command, cancellationToken);
+            return response.ToHttpResult();
+        });
 
 
         // POST /api/profile/password/request-code   gövde: { "currentPassword": "..." }

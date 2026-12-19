@@ -1,6 +1,6 @@
 ﻿namespace ATRIA.Application.Helpers;
 
-// Telefon ve e-postanın maskeli hali: kime ait olduğu anlaşılır, tamamı görünmez.
+// Telefon, e-posta ve T.C. kimlik numarasının maskeli hali: kime ait olduğu anlaşılır, tamamı görünmez.
 // Bilgi e-postalarında ve Profilim ekranlarında aynı biçim kullanılır.
 // Kararlar: proje notları, "Profilim P1b kararları (18 Aralık 2026)".
 public static class ContactMask
@@ -51,5 +51,17 @@ public static class ContactMask
         int visible = localPart.Length > 2 ? 2 : 1;
 
         return $"{localPart[..visible]}{Hidden}@{domain}";
+    }
+
+    // "12345678204" → "*******8204" (son 4 hane görünür; Profilim P9)
+    public static string NationalId(string? nationalId)
+    {
+        if (string.IsNullOrWhiteSpace(nationalId))
+        {
+            return string.Empty;
+        }
+
+        string value = nationalId.Trim();
+        return value.Length <= 4 ? Hidden : new string('*', value.Length - 4) + value[^4..];
     }
 }

@@ -28,6 +28,11 @@ public interface IAuditLogStore
     // "Güvenliğe alındı" bandı için (P8). Yoksa null.
     Task<AuditLog?> GetLatestAsync(string eventCode, Guid targetId, CancellationToken cancellationToken = default);
 
+
+    // Bu hedef için, belli bir andan beri BAŞKASININ (işlemi yapan kişi hedef değil) yazdırdığı bu olaylardan en sonuncusu.
+    // Profilim'deki "İK bilgini değiştirdi" bandı için (P9). Kendi şirketinde. Yoksa null.
+    Task<AuditLog?> GetLatestByOthersAsync(IReadOnlyCollection<string> eventCodes, Guid targetId, DateTime sinceUtc, CancellationToken cancellationToken = default);
+
     // Bir IP'nin belli bir andan beri yazılmış olayları (bütün şirketlerde): kaç kayıt, kaç farklı hesap.
     Task<AuditIpActivity> GetIpActivityAsync(string eventCode, IPAddress ipAddress, DateTime sinceUtc, CancellationToken cancellationToken = default);
 }

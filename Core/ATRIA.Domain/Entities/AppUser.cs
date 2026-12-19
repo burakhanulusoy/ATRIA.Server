@@ -68,6 +68,14 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     public DateTime? SecuredAt { get; set; }
 
 
+    // Profilim > Bildirimler (P9). Sunucuda saklanır ki her cihazda aynı olsun; uygulayan Angular'dır
+    // (masaüstü bildirimi için tarayıcı ayrıca her cihazda izin ister). Hepsi varsayılan açık.
+    public bool MessageSoundEnabled { get; set; } = true;          // Özel mesaj ve bahsedilmede kısa ses
+    public bool MeetingAlertsEnabled { get; set; } = true;         // Toplantı daveti ve görev onayı isteğinde ses ve bildirim
+    public bool MuteDuringMeetings { get; set; } = true;           // Toplantıdayken mesaj sesleri kapalı
+    public bool DesktopNotificationsEnabled { get; set; } = true;  // Sekme arka plandayken de bildirim
+
+
     // Kişinin KENDİ seçtiği durum (Müsait / Meşgul / Sahada). Veritabanında durur: sunucu yeniden başlasa da kaybolmaz.
     // Ekranda görünen durum bundan ve canlı bilgilerden hesaplanır (bağlı değilse Çevrimdışı, toplantıdaysa Toplantıda...).
     public PresenceStatus ChosenStatus { get; set; } = PresenceStatus.Available;

@@ -51,6 +51,17 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
             .HasDefaultValue(PresenceStatus.Available);
 
 
+
+
+        // Profilim > Bildirimler (P9): migration mevcut kullanıcılara "açık" yazar.
+        // HasSentinel(true): EF true'yu "değer verilmedi" sayar ve veritabanının varsayılanını (true) kullanır;
+        // false verildiyse false yazılır. (Sentinel olmasaydı EF false'u "verilmedi" sayıp true yazardı.)
+        builder.Property(u => u.MessageSoundEnabled).HasDefaultValue(true).HasSentinel(true);
+        builder.Property(u => u.MeetingAlertsEnabled).HasDefaultValue(true).HasSentinel(true);
+        builder.Property(u => u.MuteDuringMeetings).HasDefaultValue(true).HasSentinel(true);
+        builder.Property(u => u.DesktopNotificationsEnabled).HasDefaultValue(true).HasSentinel(true);
+
+
         // Masa: bir grubun bir masasında en fazla bir kişi oturur.
         // Filtre: masası olmayanlar (NULL) kurala dahil değil.
         builder.HasOne(u => u.DeskGroup)

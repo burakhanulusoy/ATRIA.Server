@@ -41,8 +41,24 @@ public class AuditLogStore(AppDbContext context) : IAuditLogStore
             .AsNoTracking()
             .Where(a => a.EventCode == eventCode && a.TargetId == targetId)
             .OrderByDescending(a => a.OccurredAt)
+
+
             .FirstOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<AuditLog?> GetLatestByOthersAsync(IReadOnlyCollection<string> eventCodes, Guid targetId, DateTime sinceUtc, CancellationToken cancellationToken = default)
+    {
+        return await context.AuditLogs
+            .AsNoTracking()
+            .Where(a => eventCodes.Contains(a.EventCode)
+                && a.TargetId == targetId
+                && a.OccurredAt >= sinceUtc
+                && a.ActorUserId != null
+                && a.ActorUserId != targetId)
+            .OrderByDescending(a => a.OccurredAt)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
 
     public async Task<bool> ExistsSinceAsync(string eventCode, DateTime sinceUtc, Guid? targetId, IPAddress? ipAddress, CancellationToken cancellationToken = default)
     {

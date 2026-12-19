@@ -146,7 +146,7 @@ public static class ServiceRegistration
 
 
         services.AddScoped<PersonContactChangeService>();  // Açılmış hesapta telefon ve e-posta değişikliği: güvenlik kaydı ve bilgi e-postaları
-
+        services.AddScoped<EmployeeDocumentsReader>();     // Özlük dosyası listesi: İK'nın kişi sayfası ve Profilim (P9)
 
 
         // ---------- DOĞRULAMA KODLARI (Profilim P3) ----------
