@@ -24,6 +24,10 @@ public interface IAuditLogStore
     // Bu kişi bu hedef için belli bir andan beri bu olayı yazdırdı mı? (kişi raporunu 15 dakikada bir kez kaydetmek için)
     Task<bool> ExistsSinceByActorAsync(string eventCode, DateTime sinceUtc, Guid actorUserId, Guid targetId, CancellationToken cancellationToken = default);
 
+    // Bu hedef için bu olayın EN SON kaydı (kendi şirketinde; şirket filtresi açık). İK'nın kişi sayfasındaki
+    // "Güvenliğe alındı" bandı için (P8). Yoksa null.
+    Task<AuditLog?> GetLatestAsync(string eventCode, Guid targetId, CancellationToken cancellationToken = default);
+
     // Bir IP'nin belli bir andan beri yazılmış olayları (bütün şirketlerde): kaç kayıt, kaç farklı hesap.
     Task<AuditIpActivity> GetIpActivityAsync(string eventCode, IPAddress ipAddress, DateTime sinceUtc, CancellationToken cancellationToken = default);
 }

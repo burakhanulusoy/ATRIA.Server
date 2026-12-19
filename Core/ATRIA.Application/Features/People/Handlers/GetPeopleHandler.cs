@@ -27,8 +27,7 @@ public class GetPeopleHandler(
         int page = request.Page ?? 1;
         int pageSize = request.PageSize ?? DefaultPageSize;
 
-        var filter = new PeopleListFilter(request.Search, request.DepartmentId, request.Role, request.Status);
-
+        var filter = new PeopleListFilter(request.Search, request.DepartmentId, request.Role, request.Status, request.Secured);
         var (rows, totalCount) = await userReadService.GetPeoplePageAsync(companyId.Value, filter, page, pageSize, cancellationToken);
         int draftCount = await userReadService.CountDraftsAsync(companyId.Value, cancellationToken);
 

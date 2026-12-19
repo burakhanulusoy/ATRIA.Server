@@ -31,6 +31,7 @@ public class ChangePasswordHandler(
     ICurrentUserService currentUser,
     VerificationCodeService codeService,
     SessionTerminator sessionTerminator,
+    SuspiciousActivityLinks reportLinks,
     IRepository<RefreshToken> refreshTokenRepository,
     IRepository<Company> companyRepository,
     IUnitOfWork unitOfWork,
@@ -103,6 +104,9 @@ public class ChangePasswordHandler(
             Details = [new AuditLogDetail { Label = "Kapatılan diğer oturum", Value = otherSessions.ToString(Turkish) }]
         }, cancellationToken);
 
+        // "Bu işlemi ben yapmadım" bağlantısı (P8): bilet aşağıdaki kayıtla yazılır, değeri sadece e-postaya girer
+        IssuedLink? reportLink = string.IsNullOrWhiteSpace(user.Email) ? null : reportLinks.TryIssue(user, "Şifreniz değiştirildi", now);
+
         IdentityResult saved = await userManager.UpdateSecurityStampAsync(user);
         if (!saved.Succeeded)
         {
@@ -131,14 +135,14 @@ public class ChangePasswordHandler(
         // 6) Bilgi e-postası kayıttan SONRA kuyruğa girer
         if (!string.IsNullOrWhiteSpace(user.Email))
         {
-            PasswordChangedEmail email = await BuildEmailAsync(user, user.Email, now);
+            PasswordChangedEmail email = await BuildEmailAsync(user, user.Email, now, reportLink);
             emailQueue.Enqueue(service => service.SendPasswordChangedAsync(email, CancellationToken.None));
         }
 
         return BaseResult<LoginResult>.Success(result);
     }
 
-    private async Task<PasswordChangedEmail> BuildEmailAsync(AppUser user, string toEmail, DateTime now)
+    private async Task<PasswordChangedEmail> BuildEmailAsync(AppUser user, string toEmail, DateTime now, IssuedLink? reportLink)
     {
         Company? company = user.CompanyId is Guid companyId ? await companyRepository.GetByIdAsync(companyId) : null;
 
@@ -148,6 +152,7 @@ public class ChangePasswordHandler(
             CompanyName: company?.Name ?? "Atria",
             ChangedAtText: AppTimeZone.ToTurkeyTime(now).ToString("d MMMM yyyy, HH:mm", Turkish),
             IpAddressText: IpAddressDisplay.Format(requestContext.IpAddress),
-            DeviceText: requestContext.Device ?? UnknownText);
+            DeviceText: requestContext.Device ?? UnknownText,
+            ReportLinkToken: reportLink?.Value);
     }
 }

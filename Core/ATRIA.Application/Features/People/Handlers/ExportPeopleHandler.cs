@@ -38,7 +38,10 @@ public class ExportPeopleHandler(
         }
 
         // Liste ekranıyla AYNI filtre
-        var filter = new PeopleListFilter(request.Search, request.DepartmentId, request.Role, request.Status);
+
+        var filter = new PeopleListFilter(request.Search, request.DepartmentId, request.Role, request.Status, request.Secured);
+
+
         IReadOnlyList<PersonExportRow> rows = await userReadService.GetPeopleForExportAsync(companyId.Value, filter, cancellationToken);
 
         string filterDescription = await DescribeFilterAsync(request);

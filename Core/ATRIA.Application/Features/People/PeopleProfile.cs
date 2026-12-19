@@ -1,10 +1,10 @@
-﻿using AutoMapper;
-using ATRIA.Application.Contracts.Persistence.Models;
+﻿using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Results;
 using ATRIA.Application.Mappings;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
+using AutoMapper;
 
 namespace ATRIA.Application.Features.People;
 
@@ -34,12 +34,14 @@ public class PeopleProfile : Profile
 
         // ---------- OKUMA: iki varlık tek sonuçta birleşir ----------
         CreateMap<AppUser, PersonalInfoResult>()
+            .ForMember(d => d.Secured, o => o.Ignore())                                         // Handler işlem kaydından doldurur (P8)
             .ForMember(d => d.LastSavedAt, o => o.MapFrom(s => s.UpdatedAt ?? s.CreatedAt))   // Hiç güncellenmediyse oluşturma zamanı
                         .ForMember(d => d.ProfilePhotoUrl, o => o.ConvertUsing<ProfilePhotoUrlConverter, string?>(s => s.ProfilePhotoPath));
 
         // Profilin Id'si sonucun Id'sinin (kullanıcı Id'si) üstüne yazılmasın
         CreateMap<EmployeeProfile, PersonalInfoResult>()
-            .ForMember(d => d.Id, o => o.Ignore());
+     .ForMember(d => d.Id, o => o.Ignore())
+     .ForMember(d => d.Secured, o => o.Ignore());
 
 
         // ---------- İŞ BİLGİLERİ ----------

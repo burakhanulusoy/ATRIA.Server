@@ -61,8 +61,9 @@ public class UserReadService(AppDbContext context) : IUserReadService
                     .Count(),
                 context.EmployeeDocuments
                     .Where(d => d.UserId == u.Id && d.IsCurrent && d.Type == DocumentType.HealthReport)
-                    .Select(d => d.ExpiresOn)
-                    .FirstOrDefault()))
+                                       .Select(d => d.ExpiresOn)
+                    .FirstOrDefault(),
+                u.SecuredAt))
             .ToListAsync(cancellationToken);
 
         return (rows, totalCount);
@@ -145,6 +146,11 @@ public class UserReadService(AppDbContext context) : IUserReadService
         else
         {
             query = query.Where(u => u.Status == filter.Status);
+        }
+        // --- Güvenliğe alınmış hesaplar (Profilim P8) ---
+        if (filter.Secured == true)
+        {
+            query = query.Where(u => u.SecuredAt != null);
         }
 
         // --- Departman ---

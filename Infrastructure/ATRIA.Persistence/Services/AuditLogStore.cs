@@ -35,6 +35,15 @@ public class AuditLogStore(AppDbContext context) : IAuditLogStore
             .ExecuteDeleteAsync(cancellationToken);
     }
 
+    public async Task<AuditLog?> GetLatestAsync(string eventCode, Guid targetId, CancellationToken cancellationToken = default)
+    {
+        return await context.AuditLogs
+            .AsNoTracking()
+            .Where(a => a.EventCode == eventCode && a.TargetId == targetId)
+            .OrderByDescending(a => a.OccurredAt)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<bool> ExistsSinceAsync(string eventCode, DateTime sinceUtc, Guid? targetId, IPAddress? ipAddress, CancellationToken cancellationToken = default)
     {
         IQueryable<AuditLog> query = context.AuditLogs

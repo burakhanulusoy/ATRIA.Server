@@ -1,7 +1,7 @@
 ﻿namespace ATRIA.Application.Features.Auth.Helpers;
 
 // Başarısız girişin sebebi, işlem kaydında yazdığı haliyle. Kullanıcıya HİÇBİRİ gösterilmez:
-// ekranda hep "Şirket kodu, kullanıcı adı ya da şifre hatalı." yazar (kilitli ve kapatılmış hesap hariç).
+// ekranda hep "Şirket kodu, kullanıcı adı ya da şifre hatalı." yazar (kilitli, kapatılmış ve güvenliğe alınmış hesap hariç)
 public static class LoginFailureReasons
 {
     public const string UnknownCompany = "Şirket kodu bulunamadı";

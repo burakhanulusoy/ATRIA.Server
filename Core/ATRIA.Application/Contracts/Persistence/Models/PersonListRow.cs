@@ -17,4 +17,5 @@ public record PersonListRow(
     AccountStatus Status,
     DateTime? LastLoginAt,
     int UploadedRequiredDocumentCount,
-    DateOnly? HealthReportExpiresOn);
+    DateOnly? HealthReportExpiresOn,
+    DateTime? SecuredAt);                    // Hesabı güvenliğe alındıysa (P8): Hesap sütununda "Güvenliğe alındı"

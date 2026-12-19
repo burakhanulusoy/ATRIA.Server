@@ -40,6 +40,18 @@ public class SuspiciousActivityLinks(
         return new IssuedLink(value, expiresAt);
     }
 
+    // Güvenlik e-postaları için (P8b): hesap bağlantıyı kullanabilecek durumdaysa bilet verir, değilse null
+    // (kapatılmış, taslak ya da zaten güvenliğe alınmış hesap: e-posta düğmesiz, eskisi gibi gider).
+    public IssuedLink? TryIssue(AppUser user, string title, DateTime occurredAtUtc)
+    {
+        if (user.Status is AccountStatus.Closed or AccountStatus.Draft || user.SecuredAt is not null)
+        {
+            return null;
+        }
+
+        return Issue(user, title, occurredAtUtc);
+    }
+
     // Geçerli bilet ve sahibi. Bilet kullanılmış, iptal edilmiş, süresi dolmuş ya da hesap kapatılmış,
     // açılmamış veya zaten güvenliğe alınmışsa null (hepsi aynı "bağlantı geçerli değil" mesajı).
     public async Task<OpenLink?> FindAsync(string tokenValue, DateTime nowUtc, CancellationToken cancellationToken)

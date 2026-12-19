@@ -27,6 +27,7 @@ public class CompletePasswordResetHandler(
     ISecurityTokenStore tokenStore,
     UserManager<AppUser> userManager,
     SessionTerminator sessionTerminator,
+    SuspiciousActivityLinks reportLinks,
     IRepository<Company> companyRepository,
     IAuditLog auditLog,
     IEmailQueue emailQueue,
@@ -93,6 +94,9 @@ public class CompletePasswordResetHandler(
             ActorKind = AuditActorKind.Anonymous
         }, cancellationToken);
 
+        // "Bu işlemi ben yapmadım" bağlantısı (P8): bilet aşağıdaki kayıtla yazılır, değeri sadece e-postaya girer
+        IssuedLink? reportLink = string.IsNullOrWhiteSpace(user.Email) ? null : reportLinks.TryIssue(user, "Şifreniz sıfırlandı", now);
+
         IdentityResult saved = await userManager.UpdateSecurityStampAsync(user);
         if (!saved.Succeeded)
         {
@@ -105,14 +109,14 @@ public class CompletePasswordResetHandler(
         // 5) Bilgi e-postası kayıttan SONRA kuyruğa girer: kayıt başarısızsa e-posta gitmez
         if (!string.IsNullOrWhiteSpace(user.Email))
         {
-            PasswordChangedEmail email = await BuildEmailAsync(user, user.Email, now);
+            PasswordChangedEmail email = await BuildEmailAsync(user, user.Email, now, reportLink);
             emailQueue.Enqueue(service => service.SendPasswordResetAsync(email, CancellationToken.None));
         }
 
         return BaseResult<bool>.Success(true);
     }
 
-    private async Task<PasswordChangedEmail> BuildEmailAsync(AppUser user, string toEmail, DateTime now)
+    private async Task<PasswordChangedEmail> BuildEmailAsync(AppUser user, string toEmail, DateTime now, IssuedLink? reportLink)
     {
         Company? company = user.CompanyId is Guid companyId ? await companyRepository.GetByIdAsync(companyId) : null;
 
@@ -122,6 +126,7 @@ public class CompletePasswordResetHandler(
             CompanyName: company?.Name ?? "Atria",
             ChangedAtText: AppTimeZone.ToTurkeyTime(now).ToString("d MMMM yyyy, HH:mm", Turkish),
             IpAddressText: IpAddressDisplay.Format(requestContext.IpAddress),
-            DeviceText: requestContext.Device ?? UnknownText);
+            DeviceText: requestContext.Device ?? UnknownText,
+            ReportLinkToken: reportLink?.Value);
     }
 }

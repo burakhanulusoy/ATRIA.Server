@@ -15,6 +15,7 @@ public class PersonListItemResult
     public string? Role { get; set; }
     public AccountStatus Status { get; set; }
     public DateTime? LastLoginAt { get; set; }            // null: "Henüz giriş yapmadı"
+    public DateTime? SecuredAt { get; set; }              // Doluysa Hesap sütununda "Güvenliğe alındı" (Profilim P8)
 
     // Özlük dosyası sütunu: "6 / 6" ya da "Sağlık raporu 12 günde bitiyor"
     public int RequiredDocumentCount { get; set; }

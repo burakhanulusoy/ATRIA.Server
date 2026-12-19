@@ -7,6 +7,9 @@ public static class SecureAccountMessages
     // Süresi dolan, kullanılmış, iptal edilmiş ya da hiç olmayan bilet: hepsi aynı mesaj
     public const string LinkInvalid = "Bu bağlantı artık geçerli değil. Bağlantılar 7 gün geçerlidir ve bir kez kullanılabilir. Hesabınızla ilgili bir sorun varsa şirketinizin İK birimine başvurun.";
 
+    // Kayıttaki "Kaynak e-posta" satırının etiketi: İK'nın kişi sayfasındaki bant (P8b) bu satırı okur
+    public const string SourceDetailLabel = "Kaynak e-posta";
+
     // Giriş ekranı: sadece şifre doğru girildiğinde gösterilir
     public const string LoginClosed = "Hesabınız güvenliğe alındı. Giriş ve şifre sıfırlama şu an kapalı. Hesabınızı açmak için şirketinizin İK birimine başvurun.";
 }

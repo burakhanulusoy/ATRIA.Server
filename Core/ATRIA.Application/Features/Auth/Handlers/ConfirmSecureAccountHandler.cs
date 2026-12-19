@@ -56,7 +56,7 @@ public class ConfirmSecureAccountHandler(
 
         var details = new List<AuditLogDetail>
         {
-            new() { Label = "Kaynak e-posta", Value = sourceTitle },
+            new() { Label = SecureAccountMessages.SourceDetailLabel, Value = sourceTitle },
             new() { Label = "Kapatılan oturum", Value = revokedTokens.Count.ToString(Turkish) },
             new() { Label = "Haber verilen", Value = AccountSecuredNotifier.DescribeRecipients(recipients) }
         };

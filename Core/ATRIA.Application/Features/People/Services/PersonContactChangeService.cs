@@ -4,6 +4,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.AuditLogs.Helpers;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
+using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
@@ -21,6 +22,9 @@ namespace ATRIA.Application.Features.People.Services;
 //   2) handler kaydeder (UpdateAsync)
 //   3) EnqueueEmails: e-postalar kayıttan SONRA kuyruğa girer; kayıt başarısızsa e-posta gitmez
 //
+// Kişinin kendi adresine giden iki e-postada (telefon değişti, eski adrese "e-posta değişti") "Bu işlemi ben yapmadım"
+// bağlantısı var (P8); bilet de 1. adımda eklenir, handler'ın kaydıyla yazılır. Yeni adrese gidende bağlantı yok.
+//
 // Kararlar: proje notları, "Profilim P1b kararları (18 Aralık 2026)".
 public class PersonContactChangeService(
     UserManager<AppUser> userManager,
@@ -28,6 +32,7 @@ public class PersonContactChangeService(
     IRepository<Company> companyRepository,
     IAuditLog auditLog,
     AuditPersonDescriber personDescriber,
+    SuspiciousActivityLinks reportLinks,
     IEmailQueue emailQueue)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -58,7 +63,10 @@ public class PersonContactChangeService(
             await auditLog.AddAsync(BuildEntry(AuditEvents.PhoneChanged, "Telefon", previousPhoneNumber, user.PhoneNumber,
                 user, context, EmailSentNote), cancellationToken);
 
-            emails.Add((ContactEmailKind.PhoneChanged, BuildEmail(user.Email!, user, context, ContactMask.Phone(user.PhoneNumber))));
+            // E-posta da aynı anda değiştiyse bu e-posta YENİ adrese gider: orada bağlantı yok
+            IssuedLink? reportLink = emailChanged ? null : reportLinks.TryIssue(user, "Telefon numaranız değiştirildi", now);
+            emails.Add((ContactEmailKind.PhoneChanged,
+                BuildEmail(user.Email!, user, context, ContactMask.Phone(user.PhoneNumber), reportLink)));
         }
 
         if (emailChanged)
@@ -70,10 +78,11 @@ public class PersonContactChangeService(
             string maskedEmail = ContactMask.Email(user.Email);
             if (!string.IsNullOrWhiteSpace(previousEmail))
             {
-                emails.Add((ContactEmailKind.EmailChanged, BuildEmail(previousEmail, user, context, maskedEmail)));
+                IssuedLink? reportLink = reportLinks.TryIssue(user, "E-posta adresiniz değiştirildi", now);
+                emails.Add((ContactEmailKind.EmailChanged, BuildEmail(previousEmail, user, context, maskedEmail, reportLink)));
             }
 
-            emails.Add((ContactEmailKind.EmailAdded, BuildEmail(user.Email!, user, context, maskedEmail)));
+            emails.Add((ContactEmailKind.EmailAdded, BuildEmail(user.Email!, user, context, maskedEmail, reportLink: null)));
         }
 
         return new ContactChangeEmails(emails);
@@ -121,7 +130,8 @@ public class PersonContactChangeService(
         };
     }
 
-    private static ContactChangedEmail BuildEmail(string toEmail, AppUser user, ChangeContext context, string newValueText)
+    private static ContactChangedEmail BuildEmail(
+        string toEmail, AppUser user, ChangeContext context, string newValueText, IssuedLink? reportLink)
     {
         return new ContactChangedEmail(
             ToEmail: toEmail,
@@ -130,7 +140,8 @@ public class PersonContactChangeService(
             NewValueText: newValueText,
             ChangedAtText: context.ChangedAtText,
             ActorName: context.ActorName,
-            ActorRole: context.ActorRole);
+            ActorRole: context.ActorRole,
+            ReportLinkToken: reportLink?.Value);
     }
 
     // Kayıt ve e-postaların ortak bilgileri: değiştiren kişi ve rolü, şirket adı, zaman, kişinin departmanı

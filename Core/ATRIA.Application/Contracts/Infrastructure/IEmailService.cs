@@ -89,8 +89,8 @@ public record SelfContactChangedEmail(
     string NewValueText,       // Maskeli yeni değer: "ah***@abcyazilim.com" ya da "0533 *** ** 60"
     string ChangedAtText,      // "18 Aralık 2026, 20:45" (Türkiye saati)
     string IpAddressText,
-    string DeviceText);
-
+    string DeviceText,
+    string? ReportLinkToken = null);   // "Bu işlemi ben yapmadım" bileti (P8); boşsa düğme Atria'ya götürür
 
 
 
@@ -103,8 +103,8 @@ public record PasswordChangedEmail(
     string CompanyName,
     string ChangedAtText,      // "18 Aralık 2026, 17:40" (Türkiye saati)
     string IpAddressText,      // "88.241.12.7" ya da "Bilinmiyor"
-    string DeviceText);        // "Chrome · Windows" ya da "Bilinmiyor"
-
+    string DeviceText,         // "Chrome · Windows" ya da "Bilinmiyor"
+    string? ReportLinkToken = null);   // "Bu işlemi ben yapmadım" bileti (P8)
 
 public record ContactChangedEmail(
     string ToEmail,
@@ -113,7 +113,8 @@ public record ContactChangedEmail(
     string NewValueText,       // Maskeli yeni değer: "0533 *** ** 60" ya da "ah***@abcyazilim.com"
     string ChangedAtText,      // "18 Aralık 2026, 14:52" (Türkiye saati)
     string ActorName,          // Değiştiren: "Gül Kara"
-    string ActorRole);         // Türkçe: "İnsan Kaynakları"
+    string ActorRole,          // Türkçe: "İnsan Kaynakları"
+    string? ReportLinkToken = null);   // "Bu işlemi ben yapmadım" bileti (P8); yeni adrese giden e-postada boş
 
 
 // Hesap kilitlendi e-postasının verileri (hepsi ekrana hazır metin; LeaveEmail'deki açıklama burada da geçerli).
@@ -125,7 +126,8 @@ public record AccountLockedEmail(
     string LockedAtText,       // "17 Aralık 2026, 14:17" (Türkiye saati)
     string UnlocksAtText,      // "14:32"
     string IpAddressText,      // "88.241.12.7" ya da "Bilinmiyor"
-    string DeviceText);        // "Chrome · Windows" ya da "Bilinmiyor"
+    string DeviceText,         // "Chrome · Windows" ya da "Bilinmiyor"
+    string? ReportLinkToken = null);   // "Bu işlemi ben yapmadım" bileti (P8)
 
 // "<kişi> hesabını güvenliğe aldı" e-postasının verileri (İK'lara ve müdüre; hepsi ekrana hazır metin).
 public record AccountSecuredEmail(

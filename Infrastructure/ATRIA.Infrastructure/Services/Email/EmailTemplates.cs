@@ -351,10 +351,20 @@ public static class EmailTemplates
                 ("IP adresi", email.IpAddressText),
                 ("Cihaz", email.DeviceText)
             ],
-                        Notes: [("Bu denemeler size ait değilse", "\"Şifremi unuttum\" ile şifrenizi yenileyin ve şirketinizin yöneticisine ya da İK'ya haber verin.")],
-            // Kilitli kişi giriş yapamaz, Profilim'e ulaşamaz: düğme giriş tarafındaki sıfırlama ekranına götürür (Profilim P5)
-            ButtonText: "Şifremi unuttum",
-            ButtonPath: "/forgot-password",
+            // Bilet varsa (P8) düğme "Bu işlemi ben yapmadım"; şifresini unutan kişi giriş ekranındaki "Şifremi unuttum"u kullanır.
+            // Bilet yoksa düğme eskisi gibi sıfırlama ekranına götürür (Profilim P5).
+            Notes: email.ReportLinkToken is null
+                ? new List<(string Label, string Value)>
+                {
+                    ("Bu denemeler size ait değilse", "\"Şifremi unuttum\" ile şifrenizi yenileyin ve şirketinizin yöneticisine ya da İK'ya haber verin.")
+                }
+                : new List<(string Label, string Value)>
+                {
+                    ReportNote("Bu denemeler size ait değilse", email.ReportLinkToken),
+                    ("Şifrenizi unuttuysanız", "Giriş ekranındaki \"Şifremi unuttum\" ile yeni şifrenizi belirleyin.")
+                },
+            ButtonText: email.ReportLinkToken is null ? "Şifremi unuttum" : ReportButtonLabel,
+            ButtonPath: email.ReportLinkToken is null ? "/forgot-password" : ReportButtonPath(email.ReportLinkToken),
             TableTitle: "Giriş denemesi",
             Category: "Güvenlik bildirimi"));
     }
@@ -425,9 +435,9 @@ public static class EmailTemplates
                 ("IP adresi", email.IpAddressText),
                 ("Cihaz", email.DeviceText)
             ],
-            Notes: [("Bu işlemi siz yapmadıysanız", "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")],
-            ButtonText: "Atria'ya git",
-            ButtonPath: "/",
+                        Notes: [ReportNote("Bu işlemi siz yapmadıysanız", email.ReportLinkToken)],
+            ButtonText: ReportButtonText(email.ReportLinkToken),
+            ButtonPath: ReportButtonPath(email.ReportLinkToken),
             TableTitle: "İşlem",
             Category: "Güvenlik bildirimi"));
     }
@@ -446,9 +456,9 @@ public static class EmailTemplates
                 ("IP adresi", email.IpAddressText),
                 ("Cihaz", email.DeviceText)
             ],
-            Notes: [("Bu işlemi siz yapmadıysanız", "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")],
-            ButtonText: "Atria'ya git",
-            ButtonPath: "/",
+                       Notes: [ReportNote("Bu işlemi siz yapmadıysanız", email.ReportLinkToken)],
+            ButtonText: ReportButtonText(email.ReportLinkToken),
+            ButtonPath: ReportButtonPath(email.ReportLinkToken),
             TableTitle: "İşlem",
             Category: "Güvenlik bildirimi"));
     }
@@ -488,9 +498,9 @@ public static class EmailTemplates
                 ("IP adresi", email.IpAddressText),
                 ("Cihaz", email.DeviceText)
             ],
-            Notes: [("Bu işlemi siz yapmadıysanız", "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")],
-            ButtonText: "Atria'ya git",
-            ButtonPath: "/",
+                        Notes: [ReportNote("Bu işlemi siz yapmadıysanız", email.ReportLinkToken)],
+            ButtonText: ReportButtonText(email.ReportLinkToken),
+            ButtonPath: ReportButtonPath(email.ReportLinkToken),
             TableTitle: "Değişiklik",
             Category: "Güvenlik bildirimi"));
     }
@@ -511,12 +521,38 @@ public static class EmailTemplates
                 ("IP adresi", email.IpAddressText),
                 ("Cihaz", email.DeviceText)
             ],
-            Notes: [("Bu işlemi siz yapmadıysanız", "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")],
-            ButtonText: "Atria'ya git",
-            ButtonPath: "/",
+            Notes: [ReportNote("Bu işlemi siz yapmadıysanız", email.ReportLinkToken)],
+            ButtonText: ReportButtonText(email.ReportLinkToken),
+            ButtonPath: ReportButtonPath(email.ReportLinkToken),
             TableTitle: "Değişiklik",
             Category: "Güvenlik bildirimi"));
     }
+
+    // ---------- "BU İŞLEMİ BEN YAPMADIM" DÜĞMESİ (Profilim P8) ----------
+    // Güvenlik e-postalarında bilet varsa düğme onay sayfasına (/secure-account?token=...) götürür ve not bunu anlatır;
+    // bilet yoksa (kapatılmış ya da güvenliğe alınmış hesap) eskisi gibi Atria'ya götürür.
+    // Kararlar: proje notları, "Profilim P8 kararları (18 Aralık 2026)".
+    private const string ReportButtonLabel = "Bu işlemi ben yapmadım";
+
+    private static (string Label, string Value) ReportNote(string label, string? reportLinkToken)
+    {
+        return reportLinkToken is null
+            ? (label, "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")
+            : (label, "Aşağıdaki \"Bu işlemi ben yapmadım\" düğmesine tıklayın. Hesabınızı hemen güvenliğe alır ve şirketinizin İK birimine haber veririz. Bağlantı 7 gün geçerlidir ve bir kez kullanılabilir.");
+    }
+
+    private static string ReportButtonText(string? reportLinkToken)
+    {
+        return reportLinkToken is null ? "Atria'ya git" : ReportButtonLabel;
+    }
+
+    // Bilet Base64Url (adres satırında güvenli); yine de kodlanır
+    private static string ReportButtonPath(string? reportLinkToken)
+    {
+        return reportLinkToken is null ? "/" : "/secure-account?token=" + Uri.EscapeDataString(reportLinkToken);
+    }
+
+
 
     // Telefon ve e-posta değişikliği e-postalarının ortak gövdesi: maskeli değer, zaman, değiştiren ve uyarı notu.
     // "Bu işlemi ben yapmadım" düğmesi P8'de eklenecek; şimdilik düğme Atria'ya götürür.
@@ -534,9 +570,9 @@ public static class EmailTemplates
                 ("Zaman", email.ChangedAtText),
                 ("Değiştiren", $"{email.ActorName} · {email.ActorRole}")
             ],
-            Notes: [("Bu değişikliği siz istemediyseniz", "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")],
-            ButtonText: "Atria'ya git",
-            ButtonPath: "/",
+                       Notes: [ReportNote("Bu değişikliği siz istemediyseniz", email.ReportLinkToken)],
+            ButtonText: ReportButtonText(email.ReportLinkToken),
+            ButtonPath: ReportButtonPath(email.ReportLinkToken),
             TableTitle: "Değişiklik",
             Category: "Güvenlik bildirimi"));
     }

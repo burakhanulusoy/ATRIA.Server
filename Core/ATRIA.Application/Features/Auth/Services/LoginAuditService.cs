@@ -24,6 +24,7 @@ public class LoginAuditService(
     UserManager<AppUser> userManager,
     IRequestContext requestContext,
     IEmailQueue emailQueue,
+    SuspiciousActivityLinks reportLinks,
     LoginAttemptMonitor attemptMonitor)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -141,15 +142,20 @@ public class LoginAuditService(
             return new LockEmailPlan(null, "Gönderilmedi, hesap son bir saat içinde de kilitlenmişti");
         }
 
+        // "Bu işlemi ben yapmadım" bağlantısı (P8): bilet RecordFailedAsync'in kaydıyla yazılır
+        DateTime now = DateTime.UtcNow;
+        IssuedLink? reportLink = reportLinks.TryIssue(user, "Hesabınız geçici olarak kilitlendi", now);
+
         var email = new AccountLockedEmail(
             ToEmail: user.Email,
             ToName: user.FullName,
             CompanyName: company?.Name ?? "Atria",
             AttemptCountText: userManager.Options.Lockout.MaxFailedAccessAttempts.ToString(Turkish),
-            LockedAtText: AppTimeZone.ToTurkeyTime(DateTime.UtcNow).ToString("d MMMM yyyy, HH:mm", Turkish),
+            LockedAtText: AppTimeZone.ToTurkeyTime(now).ToString("d MMMM yyyy, HH:mm", Turkish),
             UnlocksAtText: FormatUnlockTime(user),
             IpAddressText: IpAddressDisplay.Format(requestContext.IpAddress),
-            DeviceText: requestContext.Device ?? UnknownText);
+            DeviceText: requestContext.Device ?? UnknownText,
+            ReportLinkToken: reportLink?.Value);
 
         return new LockEmailPlan(email, "Gönderildi");
     }

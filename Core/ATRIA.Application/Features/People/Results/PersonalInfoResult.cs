@@ -22,4 +22,14 @@ public class PersonalInfoResult
     public string? EmergencyContactName { get; set; }
     public EmergencyContactRelation? EmergencyContactRelation { get; set; }
     public string? EmergencyContactPhone { get; set; }
+
+    // Hesap güvenliğe alındıysa kişi sayfasının üstündeki bant (Profilim P8); değilse null
+    public SecuredAccountInfo? Secured { get; set; }
 }
+
+// "Ahmet Yılmaz hesabını güvenliğe aldı · 18 Aralık 2026, 14:32 · Bildirim K-2026-018502 · "Şifreniz değiştirildi" e-postasından"
+// "İşlem kaydında gör" (sadece müdür): GET /api/audit-logs?search=<ReportNumber>
+public record SecuredAccountInfo(
+    DateTime At,                  // UTC
+    string? ReportNumber,         // "K-2026-018502"; kayıt bulunamazsa (saklama süresi dolduysa) null
+    string? SourceTitle);         // Bağlantının geldiği e-posta: "Şifreniz değiştirildi"

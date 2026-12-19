@@ -5,6 +5,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.AuditLogs.Helpers;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
+using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Features.MyProfile.Commands;
 using ATRIA.Application.Features.MyProfile.Helpers;
 using ATRIA.Application.Features.MyProfile.Services;
@@ -29,6 +30,7 @@ public class ConfirmEmailChangeHandler(
     ICurrentUserService currentUser,
     EmailChangeGuard emailGuard,
     VerificationCodeService codeService,
+    SuspiciousActivityLinks reportLinks,
     IRepository<Company> companyRepository,
     IAuditLog auditLog,
     AuditPersonDescriber personDescriber,
@@ -91,6 +93,9 @@ public class ConfirmEmailChangeHandler(
             Details = [new AuditLogDetail { Label = "E-posta bildirimi", Value = "Eski adrese gönderildi" }]
         }, cancellationToken);
 
+        // "Bu işlemi ben yapmadım" bağlantısı (P8) ESKİ adrese giden e-postaya: bilet aşağıdaki kayıtla yazılır
+        IssuedLink? reportLink = string.IsNullOrWhiteSpace(previousEmail) ? null : reportLinks.TryIssue(user, "E-posta adresiniz değiştirildi", now);
+
         IdentityResult saved = await userManager.UpdateAsync(user);
         if (!saved.Succeeded)
         {
@@ -100,14 +105,14 @@ public class ConfirmEmailChangeHandler(
         // 4) Eski adrese bilgi e-postası (yeni adres maskeli)
         if (!string.IsNullOrWhiteSpace(previousEmail))
         {
-            SelfContactChangedEmail email = await BuildEmailAsync(user, previousEmail, ContactMask.Email(newEmail), now);
+            SelfContactChangedEmail email = await BuildEmailAsync(user, previousEmail, ContactMask.Email(newEmail), now, reportLink);
             emailQueue.Enqueue(service => service.SendSelfEmailChangedAsync(email, CancellationToken.None));
         }
 
         return BaseResult<bool>.Success(true);
     }
 
-    private async Task<SelfContactChangedEmail> BuildEmailAsync(AppUser user, string toEmail, string newValueText, DateTime now)
+    private async Task<SelfContactChangedEmail> BuildEmailAsync(AppUser user, string toEmail, string newValueText, DateTime now, IssuedLink? reportLink)
     {
         Company? company = user.CompanyId is Guid companyId ? await companyRepository.GetByIdAsync(companyId) : null;
 
@@ -118,6 +123,7 @@ public class ConfirmEmailChangeHandler(
             NewValueText: newValueText,
             ChangedAtText: AppTimeZone.ToTurkeyTime(now).ToString("d MMMM yyyy, HH:mm", Turkish),
             IpAddressText: IpAddressDisplay.Format(requestContext.IpAddress),
-            DeviceText: requestContext.Device ?? UnknownText);
+            DeviceText: requestContext.Device ?? UnknownText,
+            ReportLinkToken: reportLink?.Value);
     }
 }
