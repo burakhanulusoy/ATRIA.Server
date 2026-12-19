@@ -27,7 +27,7 @@ public record CreateCompanyCommand(
     string ManagerPhone,
     SubscriptionPlan Plan,
     int UserLimit,
-    DateOnly? SubscriptionEndDate) : IRequest<BaseResult<CreatedCompanyResult>>;
+    DateOnly? SubscriptionEndDate) : IRequest<BaseResult<CreatedCompanyResult>>, ICompanyIdentity;
 
 // Formdaki bir departman satırı: "Kat 3 | Muhasebe | 8 kişi"
 public record NewCompanyDepartment(int Floor, string Name, int Capacity);

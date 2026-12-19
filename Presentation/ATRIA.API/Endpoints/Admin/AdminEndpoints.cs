@@ -9,8 +9,9 @@ using MediatR;
 
 namespace ATRIA.API.Endpoints.Admin;
 
-// UYGULAMA SAHİBİ: /api/admin. Hangfire panelinin girişi ve şirket kurma (O1).
-// Kararlar: proje notları, "Temizlik adımı kararları (19 Aralık 2026)" ve "Uygulama sahibi O1 kararları (19 Aralık 2026)".
+// UYGULAMA SAHİBİ: /api/admin. Hangfire panelinin girişi, şirket kurma (O1) ve şirketler ekranı (O2).
+// Kararlar: proje notları, "Temizlik adımı kararları", "Uygulama sahibi O1 kararları" ve "Uygulama sahibi O2 kararları" (19 Aralık 2026).
+// Şirketlerin içeriğine (mesaj, toplantı, belge, rapor) giden bir uç burada YOK: uygulama sahibi onları göremez.
 public static class AdminEndpoints
 {
     private const string InvalidTicketMessage = "Bağlantı geçersiz ya da süresi dolmuş. Paneli Atria'dan yeniden açın.";
@@ -40,6 +41,70 @@ public static class AdminEndpoints
             var response = await mediator.Send(query, cancellationToken);
             return response.ToHttpResult();
         });
+
+
+        // GET /api/admin/companies?search=&status=&page=
+        // NE YAPAR: Şirketler listesi (20'li sayfa) ve üstteki kartlar. status: All, Active, Trial, Expiring, Suspended, Setup.
+        admin.MapGet("/companies", async ([AsParameters] GetCompaniesQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // GET /api/admin/companies/{id}
+        // NE YAPAR: Düzenleme, abonelik ve askıya alma pencereleri için şirketin kurulum ve abonelik bilgileri, müdürü.
+        admin.MapGet("/companies/{id:guid}", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetCompanyDetailQuery(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // PUT /api/admin/companies/{id}   gövde: { name, sector, taxOffice, taxNumber, phone, email, address }
+        // NE YAPAR: Şirket kimliğini değiştirir. Kod değişmez. Id adresten alınır, gövdedeki yok sayılır.
+        admin.MapPut("/companies/{id:guid}", async (Guid id, UpdateCompanyIdentityCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command with { Id = id }, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // PUT /api/admin/companies/{id}/subscription   gövde: { plan, userLimit, subscriptionEndDate }
+        // NE YAPAR: Paket, kişi sınırı, bitiş. Süresi dolduğu için askıdaki şirket ileri tarihli bitişle açılır.
+        admin.MapPut("/companies/{id:guid}/subscription", async (Guid id, UpdateSubscriptionCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command with { Id = id }, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // POST /api/admin/companies/{id}/suspend   gövde: { reason, note }
+        // NE YAPAR: Askıya alır: giriş kapanır, açık oturumlar en geç 1 dakikada düşer, veri silinmez, müdürlere e-posta.
+        admin.MapPost("/companies/{id:guid}/suspend", async (Guid id, SuspendCompanyCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command with { Id = id }, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // POST /api/admin/companies/{id}/reactivate   (gövde yok)
+        // NE YAPAR: Askıdan çıkarır: müdür ilk girişini tamamladıysa Aktif, yoksa Kurulumda.
+        admin.MapPost("/companies/{id:guid}/reactivate", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new ReactivateCompanyCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // POST /api/admin/companies/{id}/resend-manager-credentials   gövde isteğe bağlı: { managerEmail }
+        // NE YAPAR: Şirket Kurulumda iken müdüre yeni geçici şifre; e-posta yanlış yazıldıysa düzeltir.
+        admin.MapPost("/companies/{id:guid}/resend-manager-credentials", async (Guid id, ResendManagerCredentialsCommand? command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new ResendManagerCredentialsCommand(id, command?.ManagerEmail), cancellationToken);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.Auth);
 
 
         // POST /api/admin/hangfire-session   (gövde yok)

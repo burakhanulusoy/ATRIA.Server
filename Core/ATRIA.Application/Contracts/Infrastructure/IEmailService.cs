@@ -67,6 +67,17 @@ public interface IEmailService
 
     // Kayıtlı adrese: "Telefon numaranız değiştirildi" (kişi Profilim'den kendisi değiştirdi); yeni numara maskeli
     Task SendSelfPhoneChangedAsync(SelfContactChangedEmail email, CancellationToken cancellationToken = default);
+
+
+
+    // ---------- ABONELİK E-POSTALARI (uygulama sahibi O2) ----------
+    // Şirketin müdürlerine: "Şirketinizin Atria hesabı askıya alındı" (elle ya da ek süre bitince otomatik)
+    Task SendCompanySuspendedAsync(CompanySuspendedEmail email, CancellationToken cancellationToken = default);
+
+    // Şirketin müdürlerine: "Atria aboneliğiniz 7 gün sonra / yarın / bugün bitiyor" (gece işi)
+    Task SendSubscriptionExpiringAsync(SubscriptionExpiringEmail email, CancellationToken cancellationToken = default);
+
+
 }
 
 
@@ -179,3 +190,26 @@ public record LeaveBalanceEmail(
     string ActorName,      // Değişikliği yapan: "Gül Kara"
     string ActorRole,      // Türkçe: "İnsan Kaynakları"
     string Reason);
+
+
+
+
+// "Şirketinizin Atria hesabı askıya alındı" e-postasının verileri (hepsi ekrana hazır metin).
+// Uygulama sahibinin notu buraya girmez: sadece onun ekranında görünür.
+public record CompanySuspendedEmail(
+    string ToEmail,
+    string ToName,
+    string CompanyName,
+    string ReasonText,         // "Ödeme yapılmadı", "Abonelik süresi doldu"
+    string SuspendedAtText);   // "19 Aralık 2026, 14:32" (Türkiye saati)
+
+// "Atria aboneliğiniz bitiyor" e-postasının verileri (hepsi ekrana hazır metin).
+public record SubscriptionExpiringEmail(
+    string ToEmail,
+    string ToName,
+    string CompanyName,
+    bool IsTrial,              // Deneme paketinde "deneme süreniz", diğerlerinde "aboneliğiniz"
+    string PlanText,           // "Deneme", "Standart"
+    string WhenText,           // "7 gün sonra", "yarın", "bugün"
+    string EndDateText,        // "10 Ocak 2027"
+    string SuspendsOnText);    // "18 Ocak 2027": ek süre bitince askıya alınacağı gün

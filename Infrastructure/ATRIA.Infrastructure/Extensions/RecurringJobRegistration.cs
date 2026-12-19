@@ -1,4 +1,5 @@
-﻿using ATRIA.Application.Features.Leaves.Jobs;
+﻿using ATRIA.Application.Features.Companies.Jobs;
+using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.Meetings.Jobs;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Reports.Jobs;
@@ -41,6 +42,13 @@ public static class RecurringJobRegistration
             "activity-summary-nightly",
             job => job.RunAsync(CancellationToken.None),
             "30 0 * * *",
+            options);
+
+        // Her gece 01:00: abonelik uyarı e-postaları (7 ve 1 gün kala), ek süresi biten şirketi askıya alma (O2)
+        jobs.AddOrUpdate<CompanySubscriptionJob>(
+            "company-subscription-nightly",
+            job => job.RunAsync(CancellationToken.None),
+            "0 1 * * *",
             options);
 
         // 10 dakikada bir: süren toplantıları LiveKit'le eşitle (kaçan webhook'lar, hayalet toplantılar)

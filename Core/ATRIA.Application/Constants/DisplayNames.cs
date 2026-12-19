@@ -44,6 +44,20 @@ public static class DisplayNames
         }
     }
 
+
+    public static string ForSuspensionReason(CompanySuspensionReason reason)
+    {
+        switch (reason)
+        {
+            case CompanySuspensionReason.PaymentMissing: return "Ödeme yapılmadı";
+            case CompanySuspensionReason.CompanyRequest: return "Şirketin isteği";
+            case CompanySuspensionReason.Other: return "Diğer";
+            case CompanySuspensionReason.SubscriptionExpired: return "Abonelik süresi doldu";
+            default: return reason.ToString();
+        }
+    }
+
+
     public static string ForWorkType(WorkType? workType)
     {
         switch (workType)

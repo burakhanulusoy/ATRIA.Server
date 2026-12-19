@@ -124,6 +124,19 @@ public class Company : BaseEntity
     /// <summary>Kişi sınırı. Şirketteki aktif kullanıcı sayısı bunu geçemez.</summary>
     public int UserLimit { get; set; }
 
+
+    // ---------- ASKIYA ALMA VE ABONELİK UYARILARI (O2) ----------
+
+    // Askıdayken dolu, askıdan çıkınca boşalır (geçmişi işlem kaydında). Not sadece uygulama sahibinin ekranında görünür.
+    public CompanySuspensionReason? SuspensionReason { get; set; }
+    public string? SuspensionNote { get; set; }
+    public DateTime? SuspendedAt { get; set; }
+
+    // Gece işinin gönderdiği son "aboneliğiniz bitiyor" e-postası: hangi bitiş tarihi için ve hangisi (7 ya da 1 gün kala).
+    // Bitiş tarihi değişince eski kayıt kendiliğinden geçersiz olur; yeni tarih için uyarılar baştan gider.
+    public DateOnly? ExpiryWarningEndDate { get; set; }
+    public int? ExpiryWarningDaysLeft { get; set; }
+
     // ---------- İLİŞKİLER ----------
 
     /// <summary>Şirketin departmanları (ofis haritasındaki katlar).</summary>

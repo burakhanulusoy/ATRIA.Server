@@ -528,6 +528,54 @@ public static class EmailTemplates
             Category: "Güvenlik bildirimi"));
     }
 
+    // ---------- ABONELİK (uygulama sahibi O2) ----------
+
+    // Şirketin müdürlerine: şirket askıya alındı (elle ya da ek süre bitince gece işi). Veriler silinmez.
+    public static (string Subject, string HtmlBody, string TextBody) CompanySuspended(CompanySuspendedEmail email, string appUrl)
+    {
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: "Şirketinizin Atria hesabı askıya alındı",
+            Heading: "Şirketinizin Atria hesabı askıya alındı",
+            Intro: $"{email.CompanyName} şirketinin Atria hesabı askıya alındı. Siz ve çalışanlarınız şu an giriş yapamazsınız. Verileriniz silinmedi.",
+            Preheader: $"{email.ReasonText} · {email.SuspendedAtText}",
+            Rows:
+            [
+                ("Neden", email.ReasonText),
+                ("Zaman", email.SuspendedAtText)
+            ],
+            Notes: [("Hesabı yeniden açmak için", "Atria ile iletişime geçin. Sorun çözülünce hesap aynı verilerle açılır.")],
+            ButtonText: "Atria'ya git",
+            ButtonPath: "/",
+            TableTitle: "Askıya alma",
+            Category: "Abonelik bildirimi"));
+    }
+
+    // Şirketin müdürlerine: abonelik (ya da deneme) 7 gün sonra, yarın ya da bugün bitiyor (gece işi)
+    public static (string Subject, string HtmlBody, string TextBody) SubscriptionExpiring(SubscriptionExpiringEmail email, string appUrl)
+    {
+        string subject = email.IsTrial
+            ? $"Atria deneme süreniz {email.WhenText} bitiyor"
+            : $"Atria aboneliğiniz {email.WhenText} bitiyor";
+        string what = email.IsTrial ? "deneme süresi" : "aboneliği";
+
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: subject,
+            Heading: subject,
+            Intro: $"{email.CompanyName} şirketinin Atria {what} {email.EndDateText} tarihinde bitiyor. Bitişten sonra 7 gün ek süre var; yenilenmezse hesap {email.SuspendsOnText} tarihinde askıya alınır. Verileriniz silinmez.",
+            Preheader: $"Bitiş: {email.EndDateText} · Askıya alınma: {email.SuspendsOnText}",
+            Rows:
+            [
+                ("Paket", email.PlanText),
+                ("Bitiş tarihi", email.EndDateText),
+                ("Askıya alınma", email.SuspendsOnText)
+            ],
+            Notes: [("Devam etmek için", "Atria ile iletişime geçin. Abonelik yenilenince hiçbir şey değişmeden devam edersiniz.")],
+            ButtonText: "Atria'ya git",
+            ButtonPath: "/",
+            TableTitle: "Abonelik",
+            Category: "Abonelik bildirimi"));
+    }
+
     // ---------- "BU İŞLEMİ BEN YAPMADIM" DÜĞMESİ (Profilim P8) ----------
     // Güvenlik e-postalarında bilet varsa düğme onay sayfasına (/secure-account?token=...) götürür ve not bunu anlatır;
     // bilet yoksa (kapatılmış ya da güvenliğe alınmış hesap) eskisi gibi Atria'ya götürür.

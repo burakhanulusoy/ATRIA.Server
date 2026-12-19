@@ -98,6 +98,7 @@ public static class ServiceRegistration
         services.AddScoped<ISecurityTokenStore, SecurityTokenStore>();        // Tek kullanımlık güvenlik biletleri (şifre sıfırlama, P8 bağlantısı)
 
 
+        services.AddScoped<ICompanyAdminStore, CompanyAdminStore>();          // Uygulama sahibinin şirketler ekranı ve abonelik gece işi (O2)
 
         return services;
     }

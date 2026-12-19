@@ -35,6 +35,13 @@ public static class AuditEvents
     public static readonly AuditEventDefinition AuditLogsCleanedUp = new("audit.retention_cleanup", AuditCategory.CompanySettings, AuditSeverity.Info, "Süresi dolan işlem kayıtları silindi");
     // Uygulama sahibi şirketi kurdu (O1). Yeni şirketin ilk kaydı; işlemi yapan "Atria" görünür.
     public static readonly AuditEventDefinition CompanyCreated = new("company.created", AuditCategory.CompanySettings, AuditSeverity.Important, "Şirket kuruldu");
+    // Uygulama sahibinin şirketler ekranı (O2). Hepsi şirketin içine yazılır; yapan "Atria" (otomatik askıda "Atria (otomatik)").
+    public static readonly AuditEventDefinition CompanyIdentityChanged = new("company.identity_changed", AuditCategory.CompanySettings, AuditSeverity.Info, "Şirket kimliği değişti");
+    public static readonly AuditEventDefinition CompanySubscriptionChanged = new("company.subscription_changed", AuditCategory.CompanySettings, AuditSeverity.Important, "Abonelik değişti");
+    public static readonly AuditEventDefinition CompanySuspended = new("company.suspended", AuditCategory.CompanySettings, AuditSeverity.Critical, "Şirket askıya alındı");
+    public static readonly AuditEventDefinition CompanyReactivated = new("company.reactivated", AuditCategory.CompanySettings, AuditSeverity.Important, "Şirket askıdan çıkarıldı");
+    public static readonly AuditEventDefinition ManagerCredentialsResent = new("company.manager_credentials_resent", AuditCategory.People, AuditSeverity.Important, "Müdürün giriş bilgileri yeniden gönderildi");
+
 
     // ---------- İZİNLER VE TATİLLER ----------
     public static readonly AuditEventDefinition LeaveApproved = new("leaves.approved", AuditCategory.Leaves, AuditSeverity.Info, "İzin onaylandı");
@@ -108,6 +115,7 @@ public static class AuditEvents
         TemporaryPasswordResent, PhotoChanged, DocumentUploaded, DocumentDeleted,
         DepartmentCreated, DepartmentUpdated, DepartmentDeleted, DepartmentManagerChanged,
               CompanySettingsChanged, LeaveSettingsChanged, ReportSettingsChanged, LogoChanged, LogoRemoved, AuditLogsCleanedUp, CompanyCreated,
+                CompanyIdentityChanged, CompanySubscriptionChanged, CompanySuspended, CompanyReactivated, ManagerCredentialsResent,
         LeaveApproved, LeaveRejected, LeaveCancelled, LeaveShortened, LeaveBalanceAdjusted,
         HolidayCreated, HolidayUpdated, HolidayDeleted, TurkeyHolidaysAdded,
         EmployeeDocumentViewed, LeaveDocumentViewed, PersonReportViewed, PersonReportDownloaded,

@@ -1,4 +1,6 @@
-﻿namespace ATRIA.Application.Features.Auth.Results;
+﻿using ATRIA.Application.Features.Companies.Results;
+
+namespace ATRIA.Application.Features.Auth.Results;
 
 // Başarılı girişte Angular'a dönen bilgiler.
 public class LoginResult
@@ -26,4 +28,10 @@ public class LoginResult
     public int KvkkNoticeVersion { get; set; }
     // true → daha önce onaylamış, metin değişti: ekranda "Aydınlatma metni güncellendi" başlığı
     public bool IsKvkkNoticeUpdated { get; set; }
+
+
+    // Abonelik uyarısı (O2): bitişe 7 gün ya da daha az kaldıysa müdüre, süresi dolup ek süredeyse herkese. Yoksa null.
+    // Angular ekranın üstünde uyarı bandı olarak gösterir.
+    public SubscriptionNotice? Subscription { get; set; }
+
 }

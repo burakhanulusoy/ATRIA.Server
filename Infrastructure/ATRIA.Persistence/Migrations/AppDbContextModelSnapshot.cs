@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219082649_mig_notification_settings";
+    public override string LastMigrationId => "20261219121021_mig_company_suspension";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -549,6 +549,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("ExcuseLeaveDaysPerYear")
                     .HasColumnType("integer");
 
+                b.Property<int?>("ExpiryWarningDaysLeft")
+                    .HasColumnType("integer");
+
+                b.Property<DateOnly?>("ExpiryWarningEndDate")
+                    .HasColumnType("date");
+
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean");
 
@@ -595,6 +601,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateOnly>("SubscriptionEndDate")
                     .HasColumnType("date");
+
+                b.Property<DateTime?>("SuspendedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("SuspensionNote")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<string>("SuspensionReason")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
 
                 b.Property<string>("TaxNumber")
                     .IsRequired()

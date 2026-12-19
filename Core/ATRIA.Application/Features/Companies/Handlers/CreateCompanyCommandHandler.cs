@@ -36,7 +36,6 @@ public class CreateCompanyCommandHandler(
     IEmailService emailService,
     IUnitOfWork unitOfWork) : IRequestHandler<CreateCompanyCommand, BaseResult<CreatedCompanyResult>>
 {
-    private const int TrialDays = 30;
     private const string ManagerTitle = "Müdür";   // Unvan zorunlu; müdür sonradan İş bilgileri'nden değiştirebilir
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
@@ -124,7 +123,7 @@ public class CreateCompanyCommandHandler(
             Status = CompanyStatus.Setup,   // Müdür ilk girişini tamamlayınca (şifresini belirleyince) Aktif olur
             UserLimit = request.UserLimit,
             SubscriptionEndDate = request.Plan == SubscriptionPlan.Trial
-                ? today.AddDays(TrialDays)
+                                ? today.AddDays(SubscriptionRules.TrialDays)
                 : request.SubscriptionEndDate!.Value
         };
 

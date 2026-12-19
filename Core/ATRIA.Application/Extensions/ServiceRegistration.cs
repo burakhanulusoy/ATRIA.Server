@@ -3,6 +3,8 @@ using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Features.Calls.Jobs;
 using ATRIA.Application.Features.Calls.Services;
+using ATRIA.Application.Features.Companies.Jobs;
+using ATRIA.Application.Features.Companies.Services;
 using ATRIA.Application.Features.CompanySettings.Services;
 using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.Leaves.Services;
@@ -86,6 +88,8 @@ public static class ServiceRegistration
         // Hangfire'ın zamanlanmış işleri. Hangfire her çalıştırmada yeni bir kapsam açıp işi buradan alır.
         services.AddScoped<LeavePresenceJob>();   // Her gece 00:00: İzinli durumu değişenleri yayınla
         services.AddScoped<PublicHolidayJob>();   // Her yıl 1 Aralık: ertesi yılın sabit tatilleri
+
+        services.AddScoped<CompanySubscriptionJob>();   // Her gece 01:00: abonelik uyarıları ve ek süresi biten şirketin askıya alınması (O2)
 
         services.AddScoped<MeetingAccessService>();   // Toplantı içi işlemlerin ortak yetki kontrolü
         services.AddScoped<MeetingCloser>();          // Toplantıyı bitiren tek yer (yönetici ya da otomatik)
@@ -172,6 +176,7 @@ public static class ServiceRegistration
         services.AddScoped<PhoneChangeGuard>();            // Telefonu değiştir: 24 saat kuralı ve yeni numaranın uygunluğu (P7)
 
 
+        services.AddScoped<CompanySuspensionService>();    // Şirketi askıya alma ve askıdan çıkarma: uygulama sahibi ve gece işi (O2)
 
 
         return services;

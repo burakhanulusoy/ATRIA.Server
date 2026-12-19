@@ -30,6 +30,11 @@ public class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.Property(c => c.Plan).HasConversion<string>().HasMaxLength(20);
         builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(20);
 
+
+        // Askıya alma (O2): neden metin olarak ("PaymentMissing"), not en fazla 500 karakter
+        builder.Property(c => c.SuspensionReason).HasConversion<string>().HasMaxLength(30);
+        builder.Property(c => c.SuspensionNote).HasMaxLength(500);
+
         // WorkDays [Flags] olduğu için SAYI olarak kalır (31 = Pzt-Cum). Metne çevrilirse "Monday, Tuesday..." olur ve sorgulaması zorlaşır.
     }
 }

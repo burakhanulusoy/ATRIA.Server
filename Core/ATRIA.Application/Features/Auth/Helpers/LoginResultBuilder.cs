@@ -1,6 +1,8 @@
-﻿using ATRIA.Application.Contracts.Infrastructure;
+﻿using ATRIA.Application.Constants;
+using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Auth.Results;
+using ATRIA.Application.Features.Companies.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -24,12 +26,11 @@ public static class LoginResultBuilder
         IList<string> roles = await userManager.GetRolesAsync(user);
         JwtToken token = jwtService.CreateToken(user, roles);
 
-        // Şirket adı (ekranın üst köşesi). Uygulama sahibinin şirketi yok.
-        string? companyName = null;
+        // Şirket adı (ekranın üst köşesi) ve abonelik uyarısı (O2). Uygulama sahibinin şirketi yok.
+        Company? company = null;
         if (user.CompanyId != null)
         {
-            Company? company = await companyRepository.GetByIdAsync(user.CompanyId.Value);
-            companyName = company?.Name;
+            company = await companyRepository.GetByIdAsync(user.CompanyId.Value);
         }
 
         return new LoginResult
@@ -39,12 +40,13 @@ public static class LoginResultBuilder
             FullName = user.FullName,
             Title = user.Title,
             ProfilePhotoUrl = imageStorage.GetProfilePhotoUrl(user.ProfilePhotoPath),   // Yol -> 2 saatlik imzalı adres
-            CompanyName = companyName,
+            CompanyName = company?.Name,
             Roles = roles.ToList(),
             RequiresPasswordChange = user.Status == AccountStatus.PendingFirstLogin,
             RequiresKvkkConsent = !KvkkNotice.IsAcceptedBy(user),
             KvkkNoticeVersion = KvkkNotice.CurrentVersion,
-            IsKvkkNoticeUpdated = user.KvkkAcceptedAt != null && !KvkkNotice.IsAcceptedBy(user)
+            IsKvkkNoticeUpdated = user.KvkkAcceptedAt != null && !KvkkNotice.IsAcceptedBy(user),
+            Subscription = company is null ? null : SubscriptionNoticeBuilder.Build(company, roles, AppTimeZone.TodayInTurkey())
         };
     }
 }
