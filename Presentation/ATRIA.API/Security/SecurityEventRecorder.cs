@@ -1,4 +1,5 @@
-﻿using ATRIA.Application.Features.AuditLogs.Models;
+﻿using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
@@ -50,7 +51,9 @@ public class SecurityEventRecorder(
     }
 
     // İstek sınırına takıldı. Giriş yapılmamışsa (giriş ve yenileme kuralları) şirketsiz yazılır.
-    public async Task RecordRateLimitedAsync(HttpContext httpContext, string policyName)
+    // İstek sınırına takıldı. Giriş yapılmamışsa (giriş ve yenileme kuralları) şirketsiz yazılır;
+    // girişte şirket kodu biliniyorsa (LoginRequestPeek) o şirkete yazılır, müdürün "IP durumu"nda görünsün (işlem kaydı 5).
+    public async Task RecordRateLimitedAsync(HttpContext httpContext, string policyName, string? companyCode = null)
     {
         if (!TryTakeSlot(httpContext, $"rate-limited:{policyName}"))
         {
@@ -58,6 +61,7 @@ public class SecurityEventRecorder(
         }
 
         bool isAuthenticated = httpContext.User.Identity?.IsAuthenticated == true;
+        Guid? companyId = isAuthenticated ? null : await FindCompanyIdAsync(companyCode);
 
         await WriteAsync(new AuditEntry
         {
@@ -65,9 +69,35 @@ public class SecurityEventRecorder(
             TargetType = AuditTargetType.ApiEndpoint,
             TargetName = DescribeEndpoint(httpContext),
             Details = [new AuditLogDetail { Label = "Kural", Value = RateLimitPolicies.Describe(policyName) }],
+            CompanyId = companyId,
             ActorKind = isAuthenticated ? null : AuditActorKind.Anonymous
         });
     }
+
+    // Şirket kodundan şirket (kendi scope'unda). Kod yoksa, şirket bulunamazsa ya da okunamazsa null: kayıt şirketsiz kalır.
+    private async Task<Guid?> FindCompanyIdAsync(string? companyCode)
+    {
+        if (string.IsNullOrEmpty(companyCode))
+        {
+            return null;
+        }
+
+        try
+        {
+            await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
+            IRepository<Company> companyRepository = scope.ServiceProvider.GetRequiredService<IRepository<Company>>();
+            Company? company = await companyRepository.GetFirstAsync(c => c.Code == companyCode);
+            return company?.Id;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "İstek sınırı kaydı için şirket bulunamadı: {CompanyCode}", companyCode);
+            return null;
+        }
+    }
+
+
+
 
     // Bu IP için bu olay son 1 dakikada yazıldıysa false. Bellekte IP başına küçük bir giriş, 1 dakika sonra kendiliğinden silinir.
     private bool TryTakeSlot(HttpContext httpContext, string kind)

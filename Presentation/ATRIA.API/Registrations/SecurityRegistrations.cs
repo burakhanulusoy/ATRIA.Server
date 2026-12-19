@@ -187,6 +187,9 @@ public static class SecurityRegistrations
     {
         HttpContext httpContext = context.HttpContext;
 
+        // Girişte takılan denemenin şirket kodu: cevap yazılmadan ÖNCE gövdeden okunur (kayıt o şirkete yazılsın)
+        string? companyCode = await LoginRequestPeek.TryReadCompanyCodeAsync(httpContext, cancellationToken);
+
         if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retryAfter))
         {
             int seconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
@@ -196,6 +199,6 @@ public static class SecurityRegistrations
         await httpContext.Response.WriteAsJsonAsync(BaseResult<object>.Fail(RateLimitedMessage), cancellationToken);
 
         SecurityEventRecorder recorder = httpContext.RequestServices.GetRequiredService<SecurityEventRecorder>();
-        await recorder.RecordRateLimitedAsync(httpContext, RateLimitPolicies.Find(httpContext));
+        await recorder.RecordRateLimitedAsync(httpContext, RateLimitPolicies.Find(httpContext), companyCode);
     }
 }

@@ -47,14 +47,22 @@ builder.Services.AddAuthorizationPolicies();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
-
-// (YENİ) İşlem kaydı için isteği yapanın GERÇEK IP adresi. Araya bir proxy girince (Angular'ın geliştirme proxy'si,
-// ileride Cloudflare) bağlantı proxy'den gelir; asıl adres "X-Forwarded-For" başlığında taşınır.
+// İşlem kaydı ve istek sınırı için isteği yapanın GERÇEK IP adresi. Araya bir proxy girince (Angular'ın geliştirme proxy'si,
+// Cloudflare Tunnel) bağlantı proxy'den gelir; asıl adres bir başlıkta taşınır.
 // Bu başlığa sadece güvendiğimiz proxy'den gelirse inanılır. Varsayılan güvenilen proxy sadece bu bilgisayar (localhost);
-// dışarıdan biri sahte bir X-Forwarded-For gönderse bile IP değişmez. Cloudflare'in adresleri 5. adımda eklenecek.
+// dışarıdan biri sahte bir başlık gönderse bile IP değişmez.
+// Cloudflare (işlem kaydı 5): Cloudflare:Enabled açıkken gerçek IP SADECE CF-Connecting-IP'den okunur. Tünelde cloudflared
+// aynı bilgisayarda çalıştığı için istek localhost'tan gelir; X-Forwarded-For'u istemci de doldurabildiği için ona bakılmaz.
+// Kararlar: proje notları, "Cloudflare kararları (19 Aralık 2026)".
+bool cloudflareEnabled = builder.Configuration.GetValue<bool>($"{CloudflareHeaders.SectionName}:Enabled");
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+    if (cloudflareEnabled)
+    {
+        options.ForwardedForHeaderName = CloudflareHeaders.ConnectingIp;
+    }
 });
 
 
