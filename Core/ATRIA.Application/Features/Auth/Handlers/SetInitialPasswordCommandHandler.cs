@@ -69,6 +69,11 @@ public class SetInitialPasswordCommandHandler(
         user.PasswordHash = userManager.PasswordHasher.HashPassword(user, request.NewPassword);
         user.Status = AccountStatus.Active;
 
+
+        // Şirket "Kurulumda" ise (yeni kurulan şirketin müdürü ilk girişini şimdi tamamladı) artık "Aktif" olur.
+        // Aşağıdaki UpdateSecurityStampAsync aynı DbContext'i kaydettiği için şirket de şifreyle birlikte yazılır.
+        await ActivateCompanyIfInSetupAsync(user.CompanyId);
+
         // İşlem kaydı. Aşağıdaki UpdateSecurityStampAsync aynı DbContext'in SaveChanges'ini çağırır;
         // kayıt şifreyle birlikte yazılır: ikisi birlikte kaydedilir ya da hiçbiri.
         await auditLog.AddAsync(new AuditEntry
@@ -88,6 +93,21 @@ public class SetInitialPasswordCommandHandler(
         // 7) Artık her şey tamam: "setupRequired" işareti OLMAYAN tam token.
         LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository, imageStorage);
         return BaseResult<LoginResult>.Success(result);
+    }
+
+    private async Task ActivateCompanyIfInSetupAsync(Guid? companyId)
+    {
+        if (companyId is null)
+        {
+            return;
+        }
+
+        Company? company = await companyRepository.GetByIdAsync(companyId.Value);
+        if (company is not null && company.Status == CompanyStatus.Setup)
+        {
+            company.Status = CompanyStatus.Active;
+            companyRepository.Update(company);
+        }
     }
 
     private async Task<AppUser?> FindCurrentUserAsync()

@@ -135,13 +135,6 @@ public class LoginCommandHandler(
         user.LastLoginAt = DateTime.UtcNow;
         await userManager.UpdateAsync(user);
 
-        // Şirket "Kurulumda" ise (müdür henüz hiç girmemişti) artık "Aktif" olur.
-        if (company != null && company.Status == CompanyStatus.Setup)
-        {
-            company.Status = CompanyStatus.Active;
-            companyRepository.Update(company);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-        }
 
         // ---------- 7) TOKEN VE SONUÇ ----------
         LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository, imageStorage);

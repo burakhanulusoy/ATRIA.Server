@@ -3,11 +3,14 @@ using ATRIA.API.Extensions;
 using ATRIA.API.Security;
 using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Features.Companies.Commands;
+using ATRIA.Application.Features.Companies.Queries;
+using MediatR;
 
 namespace ATRIA.API.Endpoints.Admin;
 
-// UYGULAMA SAHİBİ: /api/admin. Şimdilik sadece Hangfire panelinin girişi; şirket kurma (sonraki adım) da buraya gelecek.
-// Kararlar: proje notları, "Temizlik adımı kararları (19 Aralık 2026)".
+// UYGULAMA SAHİBİ: /api/admin. Hangfire panelinin girişi ve şirket kurma (O1).
+// Kararlar: proje notları, "Temizlik adımı kararları (19 Aralık 2026)" ve "Uygulama sahibi O1 kararları (19 Aralık 2026)".
 public static class AdminEndpoints
 {
     private const string InvalidTicketMessage = "Bağlantı geçersiz ya da süresi dolmuş. Paneli Atria'dan yeniden açın.";
@@ -17,6 +20,26 @@ public static class AdminEndpoints
         RouteGroupBuilder admin = app.MapGroup("/api/admin")
             .WithTags("Admin")
             .RequireAuthorization(Policies.AppOwner);
+
+
+        // POST /api/admin/companies
+        // NE YAPAR: Yeni şirketi kurar: departmanlar ve kanalları, genel kanal, resmî tatiller, müdür hesabı (geçici şifre)
+        //           ve müdüre "Atria hesabınız hazır" e-postası. Hepsi tek işlemde; e-posta gidemezse hiçbiri kaydedilmez.
+        // CEVAP: { companyId, companyCode, managerLoginName, managerEmail, plan, subscriptionEndDate, departmentCount, holidayYears }
+        admin.MapPost("/companies", async (CreateCompanyCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // GET /api/admin/companies/preview?name=&managerFirstName=&managerLastName=
+        // NE YAPAR: "Sistemin oluşturacakları" kartı: şirket kodu örneği ve müdürün kullanıcı adı. Hiçbir şey kaydetmez.
+        admin.MapGet("/companies/preview", async ([AsParameters] PreviewCompanyQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToHttpResult();
+        });
 
 
         // POST /api/admin/hangfire-session   (gövde yok)

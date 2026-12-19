@@ -32,6 +32,18 @@ public static class DisplayNames
         }
     }
 
+    public static string ForSubscriptionPlan(SubscriptionPlan plan)
+    {
+        switch (plan)
+        {
+            case SubscriptionPlan.Trial: return "Deneme";
+            case SubscriptionPlan.Starter: return "Başlangıç";
+            case SubscriptionPlan.Standard: return "Standart";
+            case SubscriptionPlan.Enterprise: return "Kurumsal";
+            default: return plan.ToString();
+        }
+    }
+
     public static string ForWorkType(WorkType? workType)
     {
         switch (workType)

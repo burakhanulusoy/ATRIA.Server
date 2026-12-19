@@ -61,6 +61,14 @@ public class AuditLogWriter(
     {
         AuditActorKind kind = entry.ActorKind ?? PickDefaultActorKind(entry);
         log.ActorKind = kind;
+        if (kind == AuditActorKind.System && entry.PlatformActor)
+        {
+            // Şirketin işlem kaydında uygulama sahibinin kendisi değil "Atria" görünür; isteğin IP'si ve cihazı da onundur, yazılmaz
+            log.ActorName = AuditActorNames.Platform;
+            log.IpAddress = null;
+            log.Device = null;
+            return;
+        }
 
         if (kind == AuditActorKind.System)
         {

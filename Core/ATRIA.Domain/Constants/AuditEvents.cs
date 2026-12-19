@@ -33,6 +33,8 @@ public static class AuditEvents
     public static readonly AuditEventDefinition LogoChanged = new("company.logo_changed", AuditCategory.CompanySettings, AuditSeverity.Info, "Şirket logosu değişti");
     public static readonly AuditEventDefinition LogoRemoved = new("company.logo_removed", AuditCategory.CompanySettings, AuditSeverity.Info, "Şirket logosu kaldırıldı");
     public static readonly AuditEventDefinition AuditLogsCleanedUp = new("audit.retention_cleanup", AuditCategory.CompanySettings, AuditSeverity.Info, "Süresi dolan işlem kayıtları silindi");
+    // Uygulama sahibi şirketi kurdu (O1). Yeni şirketin ilk kaydı; işlemi yapan "Atria" görünür.
+    public static readonly AuditEventDefinition CompanyCreated = new("company.created", AuditCategory.CompanySettings, AuditSeverity.Important, "Şirket kuruldu");
 
     // ---------- İZİNLER VE TATİLLER ----------
     public static readonly AuditEventDefinition LeaveApproved = new("leaves.approved", AuditCategory.Leaves, AuditSeverity.Info, "İzin onaylandı");
@@ -105,7 +107,7 @@ public static class AuditEvents
               DraftCreated, AccountActivated, WorkInfoChanged, PersonalInfoChanged, PersonDepartmentChanged, AccountClosed,
         TemporaryPasswordResent, PhotoChanged, DocumentUploaded, DocumentDeleted,
         DepartmentCreated, DepartmentUpdated, DepartmentDeleted, DepartmentManagerChanged,
-        CompanySettingsChanged, LeaveSettingsChanged, ReportSettingsChanged, LogoChanged, LogoRemoved, AuditLogsCleanedUp,
+              CompanySettingsChanged, LeaveSettingsChanged, ReportSettingsChanged, LogoChanged, LogoRemoved, AuditLogsCleanedUp, CompanyCreated,
         LeaveApproved, LeaveRejected, LeaveCancelled, LeaveShortened, LeaveBalanceAdjusted,
         HolidayCreated, HolidayUpdated, HolidayDeleted, TurkeyHolidaysAdded,
         EmployeeDocumentViewed, LeaveDocumentViewed, PersonReportViewed, PersonReportDownloaded,

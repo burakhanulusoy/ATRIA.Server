@@ -24,4 +24,6 @@ public class AuditEntry
     public Guid? CompanyId { get; init; }              // Token'sız istekte şirket biliniyorsa (başarısız giriş, 2. adım)
     public AuditActorKind? ActorKind { get; init; }    // Boşsa: giriş yapılmışsa Kişi, yapılmamışsa Sistem
     public Guid? ActorUserId { get; init; }            // Token henüz yokken işlemi yapan kişi (başarılı giriş); ad ve rol veritabanından
+    public bool PlatformActor { get; init; }           // Uygulama sahibi yaptı (şirketi kurmak): ActorKind Sistem ile; şirketin kaydında
+                                                       // "Atria" görünür, uygulama sahibinin IP'si ve cihazı yazılmaz
 }

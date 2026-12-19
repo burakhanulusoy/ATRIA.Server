@@ -115,7 +115,7 @@ public class Company : BaseEntity
     /// <summary>Paket.</summary>
     public SubscriptionPlan Plan { get; set; } = SubscriptionPlan.Trial;
 
-    /// <summary>Şirketin durumu. Yeni şirket "Kurulumda" başlar, müdür ilk girişi yapınca "Aktif" olur.</summary>
+    /// <summary>Şirketin durumu. Yeni şirket "Kurulumda" başlar, müdür ilk girişini tamamlayınca (şifresini belirleyince) "Aktif" olur.</summary>
     public CompanyStatus Status { get; set; } = CompanyStatus.Setup;
 
     /// <summary>Abonelik bitiş tarihi (sadece gün, saat yok).</summary>

@@ -10,7 +10,7 @@ public static class TemporaryPasswordGenerator
     private const string UpperCase = "ABCDEFGHJKLMNPQRSTUVWXYZ";      // I ve O yok
     private const string LowerCase = "abcdefghijkmnopqrstuvwxyz";     // l yok
     private const string Digits = "23456789";                         // 0 ve 1 yok
-    private const int Length = 12;
+    public const int Length = 12;   // "Yeni şirket kur" önizlemesi de gösterir ("Otomatik, 12 karakter")
 
     public static string Create()
     {
