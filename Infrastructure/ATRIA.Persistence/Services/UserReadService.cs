@@ -210,7 +210,13 @@ public class UserReadService(AppDbContext context) : IUserReadService
     }
 
 
-
+    public async Task<IReadOnlyDictionary<Guid, DateTime>> GetCreatedAtAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
+    {
+        return await context.Users
+            .Where(u => userIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.CreatedAt })
+            .ToDictionaryAsync(u => u.Id, u => u.CreatedAt, cancellationToken);
+    }
 
 
     public async Task<string?> GetSecurityStampAsync(Guid userId, CancellationToken cancellationToken = default)

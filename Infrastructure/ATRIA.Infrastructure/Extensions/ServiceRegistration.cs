@@ -175,7 +175,9 @@ public static class ServiceRegistration
             // İş kaydına tip adları kısa yazılır ("ATRIA.Application" sürüm numarası olmadan);
             // projeyi yeniden derleyince eski kuyruktaki işler yine okunabilir.
             .UseSimpleAssemblyNameTypeSerializer()
-            .UseRecommendedSerializerSettings()
+                       .UseRecommendedSerializerSettings()
+            // Biten işler 24 saat yerine 1 saat sonra silinir (temizlik adımı, 19 Aralık 2026)
+            .UseFilter(new SucceededJobExpirationFilter())
             .UsePostgreSqlStorage(
                 options => options.UseNpgsqlConnection(connectionString),
                 new PostgreSqlStorageOptions { SchemaName = "hangfire" }));

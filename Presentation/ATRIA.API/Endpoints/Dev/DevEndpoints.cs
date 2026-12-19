@@ -17,7 +17,7 @@ using Microsoft.AspNetCore.Identity;
 namespace ATRIA.API.Endpoints.Dev;
 
 // SADECE GELİŞTİRME: /api/dev. Canlıda bu uçlar hiç tanımlanmaz (EndpointRegistrations ortamı kontrol eder).
-// Kararlar:"Profilim P2 kararları", "Profilim P3 kararları" ve "Profilim P8 kararları (18 Aralık 2026)".
+// Kararlar: proje notları, "Örnek veri kararları (16 Aralık 2026)", "Profilim P2 kararları", "Profilim P3 kararları" ve "Profilim P8 kararları (18 Aralık 2026)".
 public static class DevEndpoints
 {
     public static void MapDevEndpoints(this IEndpointRouteBuilder app)

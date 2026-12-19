@@ -58,6 +58,26 @@ public static class DatabaseSeeder
         await EnsureChannelsAsync(context);
     }
 
+    // Seed'in Yazılım'daki çalışanları: yönetici değiştirme testinde yönetici yapılıp seed'le geri dönebilecek kişiler
+    private static readonly string[] SoftwareSeedEmployees = ["ahmet.yilmaz", "ayse.koc"];
+
+    // Kişinin tek rolü bu olsun (Atria'da her kişinin tek rolü var). Zaten öyleyse dokunmaz.
+    private static async Task EnsureSingleRoleAsync(UserManager<AppUser> userManager, AppUser user, string role)
+    {
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        if (roles.Count == 1 && roles[0] == role)
+        {
+            return;
+        }
+
+        if (roles.Count > 0)
+        {
+            await userManager.RemoveFromRolesAsync(user, roles);
+        }
+
+        await userManager.AddToRoleAsync(user, role);
+    }
+
     // ---------- ROLLER ----------
     private static async Task SeedRolesAsync(RoleManager<AppRole> roleManager)
     {
@@ -143,11 +163,26 @@ public static class DatabaseSeeder
         await CreateUserIfMissingAsync(userManager, password, RoleNames.AppOwner, null, null,
             "burak.ulusoy", "Burak", "Ulusoy", "Uygulama sahibi");
 
-        // 4) Zeynep'i Yazılım departmanının yöneticisi yap (zaten değilse).
+
+        // 4) Zeynep'i Yazılım departmanının yöneticisi yap (zaten değilse). Bir yönetici değiştirme testinden sonra roller de
+        //    geri düzelir: Zeynep Departman yöneticisi, o an yönetici olan seed çalışanı (Ahmet ya da Ayşe) Çalışan.
+        //    Seed sadece bu iki kişinin rolüne dokunur; başka bir testte bilerek değiştirilen rollere dokunmaz.
         if (software.ManagerId != zeynep.Id)
         {
+            Guid? previousManagerId = software.ManagerId;
             software.ManagerId = zeynep.Id;
             await context.SaveChangesAsync();
+
+            await EnsureSingleRoleAsync(userManager, zeynep, RoleNames.DepartmentManager);
+
+            AppUser? previousManager = previousManagerId is Guid previousId
+                ? await userManager.FindByIdAsync(previousId.ToString())
+                : null;
+
+            if (previousManager is not null && SoftwareSeedEmployees.Contains(previousManager.LoginName))
+            {
+                await EnsureSingleRoleAsync(userManager, previousManager, RoleNames.Employee);
+            }
         }
 
 

@@ -555,7 +555,7 @@ public static class EmailTemplates
 
 
     // Telefon ve e-posta değişikliği e-postalarının ortak gövdesi: maskeli değer, zaman, değiştiren ve uyarı notu.
-    // "Bu işlemi ben yapmadım" düğmesi P8'de eklenecek; şimdilik düğme Atria'ya götürür.
+    // Bilet varsa (P8) düğme "Bu işlemi ben yapmadım"; yeni adrese giden "Bu adres tanımlandı" e-postasında bilet yok.
     private static (string Subject, string HtmlBody, string TextBody) ContactChangedBody(
         ContactChangedEmail email, string appUrl, string subject, string intro, string valueLabel)
     {

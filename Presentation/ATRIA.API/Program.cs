@@ -3,6 +3,7 @@ using ATRIA.API.ExceptionHandlers;
 using ATRIA.API.Hubs;
 using ATRIA.API.Middlewares;
 using ATRIA.API.Registrations;
+using ATRIA.API.Security;
 using ATRIA.Application.Contracts.Realtime;
 using ATRIA.Application.Extensions;
 using ATRIA.Infrastructure.Extensions;
@@ -71,6 +72,7 @@ builder.Services.AddSingleton<IWorkTaskNotifier, WorkTaskNotifier>();   // Göre
 builder.Services.AddHostedService<AwayDetectionService>();   // Hareketsizleri "Uzakta" yapan arka plan görevi
 builder.Services.AddSingleton<ICallNotifier, CallNotifier>();   // Birebir arama: çalıyor, açıldı, bitti
 builder.Services.AddSingleton<ISessionNotifier, SessionNotifier>();   // Oturumların değişti (şifre değişti, hesap kapandı)
+builder.Services.AddSingleton<HangfireDashboardSessions>();   // Hangfire paneli: uygulama sahibinin bileti ve 30 dakikalık çerezi
 builder.Services.AddHostedService<ActivitySessionService>(); // Raporlar: açılışta ve kapanışta açık aktiflik oturumlarını kapatır
 
 
@@ -106,12 +108,19 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi().AllowAnonymous();
     app.MapScalarApiReference().AllowAnonymous();
 
-    // (YENİ) Hangfire paneli: https://localhost:7018/hangfire
-    // Kuyruktaki, başarılı, başarısız ve tekrar denenecek işler burada görünür. Sadece geliştirmede açık.
-    // AllowAnonymous: bizim JWT kuralımızdan muaf (tarayıcıdan token'sız açılsın diye). Hangfire'ın kendi kuralı
-    // yine çalışır: panel varsayılan olarak SADECE bu bilgisayardan (localhost) açılabilir.
-    app.MapHangfireDashboard("/hangfire").AllowAnonymous();
 }
+
+// Hangfire paneli: https://localhost:7018/hangfire. Kuyruktaki, başarılı, başarısız ve tekrar denenecek işler burada görünür.
+// AllowAnonymous: bizim JWT kuralımızdan muaf (panel tarayıcıda açılır, token başlığı yok). Kapıyı filtre tutar:
+// uygulama sahibinin 30 dakikalık panel çerezi (POST /api/admin/hangfire-session → /hangfire-login); geliştirmede ayrıca
+// bu bilgisayardan gelen istekler (çerezli girişi geliştirmede denemek için appsettings'e "Hangfire:AllowLocalRequests": false).
+// Kararlar: proje notları, "Temizlik adımı kararları (19 Aralık 2026)".
+bool allowLocalDashboard = app.Environment.IsDevelopment() && app.Configuration.GetValue("Hangfire:AllowLocalRequests", true);
+app.MapHangfireDashboard(HangfireDashboardSessions.DashboardPath, new DashboardOptions
+{
+    Authorization = [new HangfireDashboardAuthorizationFilter(allowLocalDashboard)],
+    DisplayStorageConnectionString = false
+}).AllowAnonymous();
 
 // 3) http → https. Geliştirmede KAPALI: LiveKit (Docker) webhook'ları HTTP portuna (5125) gönderiyor;
 //    yönlendirme olsaydı istek https'e gidip sertifika hatasına düşerdi. Canlıda her şey https olacak.

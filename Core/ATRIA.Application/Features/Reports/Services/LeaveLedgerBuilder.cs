@@ -11,7 +11,8 @@ using ATRIA.Domain.Enums;
 namespace ATRIA.Application.Features.Reports.Services;
 
 // Yıllık izin defteri (Raporlar 5. adım). Kararlar: proje notları, "İzin defteri kararları (16 Aralık 2026)".
-// Sadece yıllık izin; hastalık ve mazeret girmez (KVKK). Bakiye LeaveBalanceService'ten: İzinlerim ve İK ekranıyla aynı.
+// Sadece yıllık izin; hastalık ve mazeret girmez (KVKK). Bakiye LeaveBalanceService'ten: İzinlerim ve İK ekranıyla aynı;
+// toplu defterde herkesin bakiyesi tek seferde okunur (GetManyAsync).
 public class LeaveLedgerBuilder(
     IReportReadService reportReadService,
     LeaveBalanceService balanceService,
@@ -28,6 +29,8 @@ public class LeaveLedgerBuilder(
         ILookup<Guid, LedgerAdjustmentRow> adjustments = (await reportReadService.GetLedgerAdjustmentsAsync(company.Id, userIds, year, cancellationToken))
             .ToLookup(a => a.UserId);
 
+        // Bakiyeler: kişi başına sorgu değil, herkes birlikte
+        IReadOnlyDictionary<Guid, LeaveBalanceResult> balances = await balanceService.GetManyAsync(userIds, company.Id, year);
         // İşe dönüş günü için tatiller (yıl sonundaki izin ertesi yıla dönebilir)
         IReadOnlyDictionary<DateOnly, HolidayDay> holidays = await reportReadService.GetHolidaysBetweenAsync(
             company.Id, new DateOnly(year, 1, 1), new DateOnly(year + 1, 1, 31), cancellationToken);
@@ -37,7 +40,8 @@ public class LeaveLedgerBuilder(
 
         foreach (LedgerPersonRow person in people)
         {
-            LeaveBalanceResult balance = await balanceService.GetAsync(person.UserId, company.Id, year);
+            LeaveBalanceResult balance = balances[person.UserId];
+
 
             persons.Add(new LeaveLedgerPerson(
                 person.FullName,

@@ -45,4 +45,7 @@ public interface IUserReadService
     // Kişinin güncel güvenlik damgası (oturum kontrolü, SessionStampValidator). Kişi yoksa null.
     Task<string?> GetSecurityStampAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    // Kişilerin Atria'ya eklendiği an (UTC). İzin bakiyesinin devir zinciri bu yıldan başlar (toplu bakiye, izin defteri).
+    Task<IReadOnlyDictionary<Guid, DateTime>> GetCreatedAtAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
+
 }

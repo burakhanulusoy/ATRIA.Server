@@ -32,6 +32,16 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             result = BaseResult<object>.Conflict("Bu kayıt siz işlem yaparken başka biri tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin.");
             statusCode = StatusCodes.Status409Conflict;
         }
+        else if (exception is BadHttpRequestException badRequestException)
+        {
+            // 4) OKUNAMAYAN İSTEK: gövde JSON'a çevrilemedi (ör. "birthDate": "...") ya da istek bozuk.
+            //    ASP.NET Core minimal API'de bunu BadHttpRequestException olarak fırlatır. Sunucu hatası değil: 400 (ya da
+            //    çok büyük istekte 413 gibi kendi kodu), uyarı olarak loglanır.
+            logger.LogWarning(exception, "Okunamayan istek: {Path}", httpContext.Request.Path);
+            result = BaseResult<object>.Fail("İstek okunamadı. Gönderilen alanların biçimini kontrol edin.");
+            statusCode = badRequestException.StatusCode;
+        }
+
         else if (IsUniqueViolation(exception))
         {
             // 3) BENZERSİZLİK İHLALİ: Validator'dan geçmiş ama veritabanı reddetmiş (iki kişi aynı anda aynı katı eklemiş gibi).
@@ -41,7 +51,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
         }
         else
         {
-            // 4) BEKLENMEYEN HATA: Gerçek bir sorun. Tüm ayrıntısıyla LOGLA ama kullanıcıya ayrıntı GÖSTERME.
+            // 5) BEKLENMEYEN HATA: Gerçek bir sorun. Tüm ayrıntısıyla LOGLA ama kullanıcıya ayrıntı GÖSTERME.
             //    exception.Message içinde tablo adları, SQL, sunucu bilgisi olabilir; saldırgana ipucu vermemek için
             //    kullanıcı sadece genel bir mesaj görür. Ayrıntıyı biz logdan okuruz.
             logger.LogError(exception, "Beklenmeyen hata: {Path}", httpContext.Request.Path);
