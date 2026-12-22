@@ -187,7 +187,11 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, EmailTemplates.PlatformOwnerName, subject, htmlBody, textBody, cancellationToken);
     }
 
-
+    public async Task SendSecurityAlertAsync(SecurityAlertEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.SecurityAlert(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, EmailTemplates.PlatformOwnerName, subject, htmlBody, textBody, cancellationToken);
+    }
     public async Task SendSelfPhoneChangedAsync(SelfContactChangedEmail email, CancellationToken cancellationToken = default)
     {
         var (subject, htmlBody, textBody) = EmailTemplates.SelfPhoneChanged(email, emailOptions.Value.AppUrl);

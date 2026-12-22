@@ -3,6 +3,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
+using ATRIA.Application.Features.SecurityMonitoring.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -18,7 +19,8 @@ namespace ATRIA.Application.Features.Auth.Services;
 public class LoginAttemptMonitor(
     IAuditLogStore auditLogStore,
     IAuditLog auditLog,
-    IRequestContext requestContext)
+    IRequestContext requestContext,
+    SecurityAlertNotifier alertNotifier)
 {
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(5);
     private const int BurstLimit = 10;          // Bundan FAZLA başarısız giriş uyarı yazar
@@ -61,12 +63,14 @@ public class LoginAttemptMonitor(
             return;
         }
 
+        string summary = $"Son 5 dakikada {activity.EventCount} başarısız giriş, {activity.TargetCount} farklı hesap";
+
         await auditLog.AddAndSaveAsync(new AuditEntry
         {
             Event = alert,
             TargetType = AuditTargetType.IpAddress,
             TargetName = ipAddress.ToString(),
-            Summary = $"Son 5 dakikada {activity.EventCount} başarısız giriş, {activity.TargetCount} farklı hesap",
+            Summary = summary,
             Details =
             [
                 new AuditLogDetail { Label = "Başarısız giriş", Value = activity.EventCount.ToString() },
@@ -76,5 +80,7 @@ public class LoginAttemptMonitor(
             CompanyId = companyId,
             ActorKind = AuditActorKind.System
         }, cancellationToken);
+
+        await alertNotifier.NotifyAsync(alert, companyId, summary);   // Uygulama sahibine e-posta (Yönetim paneli Y2)
     }
 }

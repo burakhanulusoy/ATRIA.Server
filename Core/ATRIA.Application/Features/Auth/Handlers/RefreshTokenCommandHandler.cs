@@ -6,6 +6,7 @@ using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Commands;
 using ATRIA.Application.Features.Auth.Helpers;
 using ATRIA.Application.Features.Auth.Results;
+using ATRIA.Application.Features.SecurityMonitoring.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -21,7 +22,8 @@ public class RefreshTokenCommandHandler(
     IUnitOfWork unitOfWork,
     IJwtService jwtService,
     IImageStorage imageStorage,
-    IAuditLog auditLog)
+    IAuditLog auditLog,
+    SecurityAlertNotifier alertNotifier)
     : IRequestHandler<RefreshTokenCommand, BaseResult<LoginResult>>
 {
     private const string SessionExpiredMessage = "Oturumun sona erdi. Lütfen tekrar giriş yap.";
@@ -53,6 +55,7 @@ public class RefreshTokenCommandHandler(
             int closedSessions = await RevokeAllActiveTokensAsync(storedToken.UserId, now);
             await AddReuseRecordAsync(storedToken.User, closedSessions, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
+            await alertNotifier.NotifyAsync(AuditEvents.RefreshTokenReused, storedToken.User.CompanyId, $"Kapatılan oturum: {closedSessions}");
             return BaseResult<LoginResult>.Unauthorized(SessionExpiredMessage);
         }
 

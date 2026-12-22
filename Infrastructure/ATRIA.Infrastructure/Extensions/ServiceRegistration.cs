@@ -201,6 +201,8 @@ public static class ServiceRegistration
         // ---------- SİSTEM DURUMU (Yönetim paneli Y1) ----------
         services.AddSystemHealth(configuration);
 
+
+
         services.AddScoped<IMeetingJobScheduler, HangfireMeetingJobScheduler>();   // Toplantının gecikmeli işleri (yönetici 60 sn)
 
         services.AddSingleton<IMeetingHistoryExcelExporter, MeetingHistoryExcelExporter>();   // Toplantı tablosu (Görevler + Toplantılar)

@@ -38,6 +38,10 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         // Bir IP'nin son dakikalardaki giriş denemeleri (yoğun deneme tespiti, her başarısız girişte çalışır)
         builder.HasIndex(a => new { a.IpAddress, a.OccurredAt });
 
+
+        // Bir olayın bütün şirketlerdeki kayıtları (uygulama sahibinin Güvenlik sayfası, Y2)
+        builder.HasIndex(a => new { a.EventCode, a.OccurredAt });
+
         // Şirket silinmez ama yine de kaydı olan şirket silinemesin
         builder.HasOne<Company>()
             .WithMany()

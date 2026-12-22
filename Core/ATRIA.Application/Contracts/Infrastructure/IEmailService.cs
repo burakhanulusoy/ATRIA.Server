@@ -84,6 +84,10 @@ public interface IEmailService
     // bozulan veritabanıysa uyarı hiç gitmezdi (SystemHealthMonitor doğrudan çağırır).
     Task SendServiceAlertAsync(ServiceAlertEmail email, CancellationToken cancellationToken = default);
 
+
+    // Uygulama sahibine: saldırı uyarısı (Yönetim paneli Y2). Kuyrukla gider (SecurityAlertNotifier).
+    Task SendSecurityAlertAsync(SecurityAlertEmail email, CancellationToken cancellationToken = default);
+
 }
 
 
@@ -232,6 +236,26 @@ public record ServiceAlertEmail(
     string? EndedAtText,       // Düzeldiyse
     string DurationText,       // "25 dakika"
     string ErrorText);         // Teknik hata: "Connection refused"
+
+
+// Saldırı uyarısının verileri (hepsi ekrana hazır metin). Kişi adı ve kullanıcı adı bilerek yok.
+public record SecurityAlertEmail(
+    string ToEmail,
+    string Title,              // "Birden çok hesap denendi"
+    string RuleText,           // "Aynı IP adresinden 5 dakikada 3 ya da daha çok farklı hesaba giriş denendi."
+    string? SummaryText,       // "Son 5 dakikada 4 başarısız giriş, 3 farklı hesap"
+    string OccurredAtText,     // "22 Aralık 2026, 03:09" (Türkiye saati)
+    string IpAddressText,      // "203.0.113.47"
+    string CompanyText,        // "Kuzey Gıda A.Ş. (son denenen)" ya da "Belli değil"
+    string ProtectionText);    // Atria'nın kendiliğinden yaptığı
+
+
+
+
+
+
+
+
 
 
 

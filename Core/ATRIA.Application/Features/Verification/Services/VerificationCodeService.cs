@@ -2,6 +2,7 @@
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
+using ATRIA.Application.Features.SecurityMonitoring.Services;
 using ATRIA.Application.Features.Verification.Models;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
@@ -35,6 +36,7 @@ public class VerificationCodeService(
     IAuditLogStore auditLogStore,
     IRequestContext requestContext,
     ICurrentUserService currentUser,
+    SecurityAlertNotifier alertNotifier,
     ILogger<VerificationCodeService> logger)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -279,13 +281,14 @@ public class VerificationCodeService(
         {
             return;
         }
+        string summary = $"Son 10 dakikada {accountCount} farklı hesaba kod istendi";
 
         await auditLog.AddAndSaveAsync(new AuditEntry
         {
             Event = AuditEvents.SmsPumpingSuspected,
             TargetType = AuditTargetType.IpAddress,
             TargetName = ipAddress.ToString(),
-            Summary = $"Son 10 dakikada {accountCount} farklı hesaba kod istendi",
+            Summary = summary,
             Details =
             [
                 new AuditLogDetail { Label = "Hesap sayısı", Value = accountCount.ToString(Turkish) },
@@ -294,6 +297,8 @@ public class VerificationCodeService(
             CompanyId = user.CompanyId,
             ActorKind = AuditActorKind.System
         }, cancellationToken);
+
+        await alertNotifier.NotifyAsync(AuditEvents.SmsPumpingSuspected, user.CompanyId, summary);   // Uygulama sahibine e-posta (Y2)
     }
 
     // Şifremi unuttum (P4) giriş yapılmadan çağrılır: işlemi yapan "Oturum açılmadı" görünür

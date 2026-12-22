@@ -623,6 +623,42 @@ public static class EmailTemplates
             Category: "Sistem uyarısı"));
     }
 
+    // ---------- SALDIRI UYARISI (Yönetim paneli Y2) ----------
+
+    // Uygulama sahibine: yoğun başarısız giriş, birden çok hesap denemesi, eski oturum anahtarı, şüpheli SMS kodu istekleri
+    public static (string Subject, string HtmlBody, string TextBody) SecurityAlert(SecurityAlertEmail email, string appUrl)
+    {
+        List<(string Label, string Value)> rows =
+        [
+            ("Zaman", email.OccurredAtText),
+            ("IP adresi", email.IpAddressText),
+            ("Şirket", email.CompanyText)
+        ];
+
+        if (email.SummaryText is not null)
+        {
+            rows.Add(("Ayrıntı", email.SummaryText));
+        }
+
+        List<(string Label, string Value)> notes =
+        [
+            ("Atria ne yaptı", email.ProtectionText),
+            ("Saldırı sürerse", "Aynı saldırı için saatte en fazla bir e-posta gelir. Güncel durumu Güvenlik sayfasında görebilirsiniz.")
+        ];
+
+        return NotificationEmailBody(PlatformOwnerName, "Atria Yönetim paneli", appUrl, new LeaveEmailContent(
+            Subject: $"Güvenlik uyarısı: {email.Title}",
+            Heading: email.Title,
+            Intro: email.RuleText,
+            Preheader: $"{email.IpAddressText} · {email.OccurredAtText}",
+            Rows: rows,
+            Notes: notes,
+            ButtonText: "Güvenlik sayfasını aç",
+            ButtonPath: "/admin/security",
+            TableTitle: "Olay",
+            Category: "Güvenlik uyarısı"));
+    }
+
     // ---------- "BU İŞLEMİ BEN YAPMADIM" DÜĞMESİ (Profilim P8) ----------
     // Güvenlik e-postalarında bilet varsa düğme onay sayfasına (/secure-account?token=...) götürür ve not bunu anlatır;
     // bilet yoksa (kapatılmış ya da güvenliğe alınmış hesap) eskisi gibi Atria'ya götürür.

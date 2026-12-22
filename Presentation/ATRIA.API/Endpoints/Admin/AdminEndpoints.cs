@@ -5,6 +5,7 @@ using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Features.Companies.Commands;
 using ATRIA.Application.Features.Companies.Queries;
+using ATRIA.Application.Features.SecurityMonitoring.Queries;
 using ATRIA.Application.Features.SystemHealth.Commands;
 using ATRIA.Application.Features.SystemHealth.Queries;
 using MediatR;
@@ -128,6 +129,16 @@ public static class AdminEndpoints
             return response.ToHttpResult();
         });
 
+
+        // GET /api/admin/security?period=   (24h, 7d, 30d; boşsa 7d)
+        // NE YAPAR: Güvenlik sayfası: "Dikkat" kartları, 6 olayın sayısı ve önceki dönemle farkı, grafik, şirketler, IP adresleri.
+        //           Kişi adı ve kullanıcı adı cevapta YOK (kararı: şirket adı, sayılar ve IP).
+        // ANGULAR: 6 olay birden gelir, karta basınca istek atma.
+        admin.MapGet("/security", async ([AsParameters] GetSecurityOverviewQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToHttpResult();
+        });
 
         // POST /api/admin/hangfire-session   (gövde yok)
         // NE YAPAR: Hangfire paneli için 60 saniyelik, tek kullanımlık bir giriş bileti verir.

@@ -17,6 +17,7 @@ using ATRIA.Application.Features.Office.Services;
 using ATRIA.Application.Features.People.Services;
 using ATRIA.Application.Features.Reports.Jobs;
 using ATRIA.Application.Features.Reports.Services;
+using ATRIA.Application.Features.SecurityMonitoring.Services;
 using ATRIA.Application.Features.Verification.Services;
 using ATRIA.Application.Features.WorkTasks.Services;
 using ATRIA.Application.Options;
@@ -178,6 +179,9 @@ public static class ServiceRegistration
 
         services.AddScoped<CompanySuspensionService>();    // Şirketi askıya alma ve askıdan çıkarma: uygulama sahibi ve gece işi (O2)
 
+        services.AddScoped<SecurityAttentionBuilder>();    // Güvenlik sayfasının "Dikkat" kartları (Y2)
+        services.AddSingleton<SecurityAlertThrottle>();    // Saldırı e-postalarının saatlik sınırı, bellekte (Y2)
+        services.AddScoped<SecurityAlertNotifier>();       // Saldırı olunca uygulama sahibine e-posta (Y2)
 
         return services;
     }

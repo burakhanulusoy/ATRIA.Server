@@ -104,6 +104,7 @@ public static class ServiceRegistration
 
         services.AddScoped<ISystemHealthStore, SystemHealthStore>();          // Sistem durumu: kontrol sonuçları ve kesintiler (Y1)
 
+        services.AddScoped<ISecurityMonitoringStore, SecurityMonitoringStore>();   // Güvenlik sayfası: bütün şirketlerin sayıları (Y2)
 
 
         return services;
