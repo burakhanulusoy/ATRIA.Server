@@ -23,7 +23,8 @@ public static class AuthEndpoints
             return response.ToHttpResult();
         })
                .AllowAnonymous()
-        .RequireRateLimiting(RateLimitPolicies.Login);
+               .RequireRateLimiting(RateLimitPolicies.Login)
+        .RequireTurnstile();   // Bot doğrulaması: X-Turnstile-Token başlığı (işlem kaydı 5b)
 
         // POST /api/auth/kvkk-consent → KVKK onayı
         // FirstLoginSetup: ilk girişi bitmemiş (sınırlı) token da kabul edilir.
@@ -75,7 +76,8 @@ public static class AuthEndpoints
             return response.ToHttpResult();
         })
         .AllowAnonymous()
-        .RequireRateLimiting(RateLimitPolicies.VerificationCode);
+        .RequireRateLimiting(RateLimitPolicies.VerificationCode)
+        .RequireTurnstile();   // Bot doğrulaması: SMS gönderen uç, botlar SMS harcatmasın (işlem kaydı 5b)
 
         // POST /api/auth/password-reset/verify → { companyCode, loginName, code } → { resetToken, expiresAt } (10 dakika)
         auth.MapPost("/password-reset/verify", async (VerifyPasswordResetCommand command, IMediator mediator) =>
@@ -119,7 +121,8 @@ public static class AuthEndpoints
             return response.ToHttpResult();
         })
         .AllowAnonymous()
-        .RequireRateLimiting(RateLimitPolicies.Auth);
+               .RequireRateLimiting(RateLimitPolicies.Auth)
+        .RequireTurnstile();   // Bot doğrulaması: hesabı kilitleyen uç (işlem kaydı 5b)
 
         // POST /api/auth/secure-account/dismiss → { token }
         // "Bu işlemi ben yaptım": bağlantı geçersiz olur, başka bir şey yapılmaz.

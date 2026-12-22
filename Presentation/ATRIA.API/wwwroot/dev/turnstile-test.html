@@ -1,0 +1,241 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <title>Atria · Turnstile testi (geçici)</title>
+    <!--
+        GEÇİCİ TEST SAYFASI: Angular'a geçince SİLİNECEK.
+        Adres: https://localhost:7018/dev/turnstile-test.html  (sadece geliştirmede açılır)
+        Gerçek Turnstile kutucuğuyla giriş denemesi (işlem kaydı 5b). Gerçek sayfalardaki test Angular'da yapılacak.
+        1) Cloudflare panelinden aldığın SITE KEY'i yapıştır (gizli değil), "Kutucuğu yükle".
+           Gerçek secret key Secrets.json'da olmalı (Turnstile:SecretKey); yoksa API Development'taki test anahtarını kullanır
+           ve gerçek token'ı reddeder.
+           Gerçek anahtarın yoksa test site key'i dene: 1x00000000000000000000AA (sahte token üretir, test secret'la geçer).
+        2) Kutucuk "Başarılı" olunca bilgileri yazıp "Giriş yap".
+        3) "Token'ı boz" işaretlenirse token'ın sonuna harf eklenir: API 400 dönmeli.
+        Her denemeden sonra kutucuk yenilenir (token tek kullanımlık).
+    -->
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            max-width: 560px;
+            margin: 28px auto;
+            color: #101828;
+            font-size: 14px;
+        }
+
+        h1 {
+            font-size: 20px;
+            margin: 0 0 4px;
+        }
+
+        h2 {
+            font-size: 15px;
+            margin: 22px 0 8px;
+        }
+
+        p.hint {
+            color: #475467;
+            margin: 0 0 16px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            margin: 10px 0 4px;
+        }
+
+        input[type=text], input[type=password] {
+            width: 100%;
+            box-sizing: border-box;
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid #D0D5DD;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        button {
+            height: 36px;
+            padding: 0 14px;
+            border: none;
+            border-radius: 8px;
+            background: #3443C9;
+            color: #FFFFFF;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 12px;
+        }
+
+            button:disabled {
+                background: #98A2B3;
+                cursor: default;
+            }
+
+        #widget {
+            margin-top: 12px;
+            min-height: 65px;
+        }
+
+        #state {
+            font-size: 13px;
+            color: #475467;
+            margin-top: 6px;
+        }
+
+        pre {
+            background: #F2F4F7;
+            border-radius: 8px;
+            padding: 10px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-size: 12px;
+            min-height: 40px;
+        }
+
+        .row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Turnstile testi</h1>
+    <p class="hint">Gerçek bot doğrulaması ile giriş. Sadece geliştirmede açılır; Angular'a geçince silinecek.</p>
+
+    <h2>1) Kutucuk</h2>
+    <label for="siteKey">Site key (Cloudflare panelinden, gizli değil)</label>
+    <input id="siteKey" type="text" placeholder="0x4AAAAAAA..." autocomplete="off" />
+    <button id="loadButton" type="button">Kutucuğu yükle</button>
+    <div id="widget"></div>
+    <div id="state">Kutucuk yüklenmedi.</div>
+
+    <h2>2) Giriş</h2>
+    <label for="companyCode">Şirket kodu</label>
+    <input id="companyCode" type="text" value="ABC-4821" autocomplete="off" />
+    <label for="loginName">Kullanıcı adı</label>
+    <input id="loginName" type="text" value="ahmet.yilmaz" autocomplete="off" />
+    <label for="password">Şifre</label>
+    <input id="password" type="password" autocomplete="off" />
+    <div class="row">
+        <input id="breakToken" type="checkbox" />
+        <label for="breakToken" style="margin: 0; font-weight: 400">Token'ı boz (API 400 dönmeli)</label>
+    </div>
+    <button id="loginButton" type="button" disabled>Giriş yap</button>
+
+    <h2>3) API'nin cevabı</h2>
+    <pre id="result">Henüz istek gönderilmedi.</pre>
+
+    <script>
+        const siteKeyInput = document.getElementById('siteKey');
+        const loadButton = document.getElementById('loadButton');
+        const loginButton = document.getElementById('loginButton');
+        const stateText = document.getElementById('state');
+        const resultBox = document.getElementById('result');
+
+        let widgetId = null;
+        let currentToken = null;
+
+        // Son kullanılan site key hatırlansın (sadece bu tarayıcıda)
+        try {
+            siteKeyInput.value = localStorage.getItem('atria-turnstile-sitekey') ?? '';
+        } catch { /* depolama kapalıysa boş kalır */ }
+
+        function setToken(token, text) {
+            currentToken = token;
+            loginButton.disabled = !token;
+            stateText.textContent = text;
+        }
+
+        loadButton.addEventListener('click', () => {
+            const siteKey = siteKeyInput.value.trim();
+            if (!siteKey) {
+                stateText.textContent = 'Önce site key yapıştır.';
+                return;
+            }
+
+            if (!window.turnstile) {
+                stateText.textContent = 'Turnstile betiği yüklenmedi. İnternet bağlantısını kontrol edip sayfayı yenile.';
+                return;
+            }
+
+            try {
+                localStorage.setItem('atria-turnstile-sitekey', siteKey);
+            } catch { /* önemli değil */ }
+
+            if (widgetId !== null) {
+                turnstile.remove(widgetId);
+            }
+
+            setToken(null, 'Doğrulanıyor…');
+
+            // Bu sayfada kutucuk HEP görünür (çalıştığını görmek için).
+            // Gerçek sayfalarda appearance: 'interaction-only' olacak (sadece gerekirse görünür).
+            widgetId = turnstile.render('#widget', {
+                sitekey: siteKey,
+                theme: 'light',
+                language: 'tr',
+                size: 'flexible',
+                appearance: 'always',
+                callback: token => setToken(token, 'Başarılı: token alındı, giriş yapabilirsin.'),
+                'expired-callback': () => setToken(null, 'Token\'ın süresi doldu, kutucuk yenileniyor…'),
+                'error-callback': code => setToken(null, 'Kutucuk hatası: ' + code + '. Site key ve hostname (localhost) ayarını kontrol et.')
+            });
+        });
+
+        loginButton.addEventListener('click', async () => {
+            if (!currentToken) {
+                return;
+            }
+
+            const token = document.getElementById('breakToken').checked ? currentToken + 'x' : currentToken;
+            loginButton.disabled = true;
+            resultBox.textContent = 'Gönderiliyor…';
+
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Turnstile-Token': token
+                    },
+                    body: JSON.stringify({
+                        companyCode: document.getElementById('companyCode').value,
+                        loginName: document.getElementById('loginName').value,
+                        password: document.getElementById('password').value,
+                        rememberMe: false
+                    })
+                });
+
+                const text = await response.text();
+                let shown = text;
+                try {
+                    const json = JSON.parse(text);
+                    // Token'lar ekranda uzun durmasın: sadece başı gösterilir
+                    if (json?.data?.accessToken) {
+                        json.data.accessToken = json.data.accessToken.substring(0, 20) + '…';
+                    }
+                    if (json?.data?.refreshToken) {
+                        json.data.refreshToken = json.data.refreshToken.substring(0, 12) + '…';
+                    }
+                    shown = JSON.stringify(json, null, 2);
+                } catch { /* JSON değilse olduğu gibi */ }
+
+                resultBox.textContent = response.status + '\n' + shown;
+            } catch (error) {
+                resultBox.textContent = 'İstek gönderilemedi: ' + error;
+            }
+
+            // Token tek kullanımlık: her denemeden sonra yeni token
+            if (widgetId !== null) {
+                setToken(null, 'Kutucuk yenileniyor…');
+                turnstile.reset(widgetId);
+            }
+        });
+    </script>
+</body>
+</html>

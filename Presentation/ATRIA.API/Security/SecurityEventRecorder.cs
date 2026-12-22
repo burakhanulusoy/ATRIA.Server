@@ -1,4 +1,5 @@
-﻿using ATRIA.Application.Contracts.Persistence;
+﻿using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Domain.Constants;
@@ -71,6 +72,28 @@ public class SecurityEventRecorder(
             Details = [new AuditLogDetail { Label = "Kural", Value = RateLimitPolicies.Describe(policyName) }],
             CompanyId = companyId,
             ActorKind = isAuthenticated ? null : AuditActorKind.Anonymous
+        });
+    }
+
+    // Bot doğrulaması (Turnstile) geçilemedi. Oturum açılmamış biri; şirket kodu biliniyorsa (giriş, Şifremi unuttum) o şirkete yazılır.
+    // Aynı IP için dakikada bir kez (bot saldırısında kayıt seli olmasın).
+    public async Task RecordBotCheckFailedAsync(HttpContext httpContext, string? companyCode, TurnstileVerdict verdict)
+    {
+        if (!TryTakeSlot(httpContext, "bot-check"))
+        {
+            return;
+        }
+
+        string reason = verdict == TurnstileVerdict.Missing ? "Doğrulama token'ı yok" : "Doğrulama token'ı geçersiz ya da süresi dolmuş";
+
+        await WriteAsync(new AuditEntry
+        {
+            Event = AuditEvents.BotCheckFailed,
+            TargetType = AuditTargetType.ApiEndpoint,
+            TargetName = DescribeEndpoint(httpContext),
+            Details = [new AuditLogDetail { Label = "Neden", Value = reason }],
+            CompanyId = await FindCompanyIdAsync(companyCode),
+            ActorKind = AuditActorKind.Anonymous
         });
     }
 

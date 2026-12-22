@@ -83,6 +83,9 @@ public static class AuditEvents
     public static readonly AuditEventDefinition InvalidToken = new("auth.invalid_token", AuditCategory.Security, AuditSeverity.Important, "Geçersiz oturum anahtarı");
     public static readonly AuditEventDefinition Forbidden = new("security.forbidden", AuditCategory.Security, AuditSeverity.Important, "Yetkisiz işlem denemesi");
     public static readonly AuditEventDefinition RateLimited = new("security.rate_limited", AuditCategory.Security, AuditSeverity.Important, "İstek sınırına takıldı");
+    // Cloudflare Turnstile (işlem kaydı 5b): giriş, Şifremi unuttum ya da güvenliğe alma onayı bot doğrulamasından geçemedi
+    public static readonly AuditEventDefinition BotCheckFailed = new("security.bot_check_failed", AuditCategory.Security, AuditSeverity.Important, "Bot doğrulaması geçilemedi");
+
 
     public static readonly AuditEventDefinition PasswordChanged = new("account.password_changed", AuditCategory.Security, AuditSeverity.Important, "Şifre değiştirildi");
     public static readonly AuditEventDefinition EmailChanged = new("account.email_changed", AuditCategory.Security, AuditSeverity.Important, "E-posta adresi değiştirildi");
@@ -114,17 +117,17 @@ public static class AuditEvents
               DraftCreated, AccountActivated, WorkInfoChanged, PersonalInfoChanged, PersonDepartmentChanged, AccountClosed,
         TemporaryPasswordResent, PhotoChanged, DocumentUploaded, DocumentDeleted,
         DepartmentCreated, DepartmentUpdated, DepartmentDeleted, DepartmentManagerChanged,
-              CompanySettingsChanged, LeaveSettingsChanged, ReportSettingsChanged, LogoChanged, LogoRemoved, AuditLogsCleanedUp, CompanyCreated,
-                CompanyIdentityChanged, CompanySubscriptionChanged, CompanySuspended, CompanyReactivated, ManagerCredentialsResent,
+        CompanySettingsChanged, LeaveSettingsChanged, ReportSettingsChanged, LogoChanged, LogoRemoved, AuditLogsCleanedUp, CompanyCreated,
+        CompanyIdentityChanged, CompanySubscriptionChanged, CompanySuspended, CompanyReactivated, ManagerCredentialsResent,
         LeaveApproved, LeaveRejected, LeaveCancelled, LeaveShortened, LeaveBalanceAdjusted,
         HolidayCreated, HolidayUpdated, HolidayDeleted, TurkeyHolidaysAdded,
         EmployeeDocumentViewed, LeaveDocumentViewed, PersonReportViewed, PersonReportDownloaded,
         CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, PeopleListExported, MeetingHistoryExported, AuditLogExported,
         LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
-        InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited,
+        InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited, BotCheckFailed,
         PasswordChanged, EmailChanged, PhoneChanged,
         VerificationFailed, SmsLimitReached, SmsPumpingSuspected,
-             PasswordResetRequested, PasswordReset,
+        PasswordResetRequested, PasswordReset,
         SuspiciousActivityReported
     ];
 
