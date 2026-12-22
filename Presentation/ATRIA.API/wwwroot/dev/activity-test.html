@@ -288,7 +288,7 @@
                                                                             const response = await fetch('/api/auth/login', {
                                                                                 method: 'POST',
                                                                                 // Bot doğrulaması (işlem kaydı 5b): geliştirmede Cloudflare'in test anahtarı bu sahte token'ı kabul eder
-                                                                                headers: { 'Content-Type': 'application/json', 'X-Turnstile-Token': 'XXXX.DUMMY.TOKEN.XXXX' },
+                                                                                headers: { 'Content-Type': 'application/json' },
                                                                                 body: JSON.stringify({
                                                                                     companyCode: document.getElementById('companyCode').value.trim(),
                                                                                     loginName: document.getElementById('loginName').value.trim(),

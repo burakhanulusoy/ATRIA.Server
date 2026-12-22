@@ -8,9 +8,11 @@ using Microsoft.Extensions.Hosting;
 namespace ATRIA.Infrastructure.Extensions;
 
 // Turnstile doğrulayıcısının kaydı (işlem kaydı 5b). Ayar hatalıysa uygulama AÇILIŞTA durur:
-//   - Turnstile:SecretKey yok: açılmaz (bot doğrulaması atlanmaz; "geliştirmede atla" gibi bir istisna YOK)
+//   - Geliştirme dışında Turnstile:Enabled false: açılmaz (canlıda bot doğrulaması kapatılamaz, kapalı unutulamaz)
+//   - Açık ama Turnstile:SecretKey yok: açılmaz
 //   - Geliştirme dışında Cloudflare'in test anahtarı: açılmaz (test anahtarı sahte token'ı kabul eder)
-// Kararlar: proje notları, "Turnstile kararları (19 Aralık 2026)".
+// Geliştirmede kapalıysa (Angular'ın giriş sayfasına kadar) DisabledTurnstileVerifier her isteği geçirir.
+// Kararlar: proje notları, "Turnstile kararları (19 Aralık 2026)"; aç/kapa ayarı 22 Aralık 2026.
 public static class TurnstileServiceRegistration
 {
     // Cloudflare'in herkese açık test secret'ları "1x0000…", "2x0000…", "3x0000…" diye başlar
@@ -23,6 +25,18 @@ public static class TurnstileServiceRegistration
         services.Configure<TurnstileOptions>(section);
 
         TurnstileOptions options = section.Get<TurnstileOptions>() ?? new TurnstileOptions();
+
+        if (!options.Enabled)
+        {
+            if (!environment.IsDevelopment())
+            {
+                throw new InvalidOperationException("Turnstile:Enabled sadece geliştirmede false olabilir.");
+            }
+
+            // Singleton: durum tutmuyor
+            services.AddSingleton<ITurnstileVerifier, DisabledTurnstileVerifier>();
+            return services;
+        }
 
         if (string.IsNullOrWhiteSpace(options.SecretKey))
         {
