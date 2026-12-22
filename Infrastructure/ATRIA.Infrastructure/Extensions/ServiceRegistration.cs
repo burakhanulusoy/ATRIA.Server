@@ -11,7 +11,6 @@ using ATRIA.Infrastructure.Services.Email;
 using ATRIA.Infrastructure.Services.Encryption;
 using ATRIA.Infrastructure.Services.Export;
 using ATRIA.Infrastructure.Services.Jwt;
-using ATRIA.Infrastructure.Services.LiveKit;
 using ATRIA.Infrastructure.Services.Presence;
 using ATRIA.Infrastructure.Services.Storage;
 using Azure.Storage.Blobs;
@@ -196,10 +195,8 @@ public static class ServiceRegistration
 
 
         // ---------- TOPLANTI: LIVEKIT ----------
-        // Adresler ve anahtar adı appsettings.json'da, gizli anahtar Secrets.json'da (LiveKit:ApiSecret).
-        // Singleton: LiveKit istemcisi durum tutmaz, bir kez kurulur ve paylaşılır.
-        services.Configure<LiveKitOptions>(configuration.GetSection(LiveKitOptions.SectionName));
-        services.AddSingleton<ILiveKitService, LiveKitService>();
+        // Bilgisayardaki LiveKit (Docker) ya da LiveKit Cloud: LiveKit:UseCloud seçer (LiveKitServiceRegistration).
+        services.AddLiveKit(configuration);
 
         services.AddScoped<IMeetingJobScheduler, HangfireMeetingJobScheduler>();   // Toplantının gecikmeli işleri (yönetici 60 sn)
 

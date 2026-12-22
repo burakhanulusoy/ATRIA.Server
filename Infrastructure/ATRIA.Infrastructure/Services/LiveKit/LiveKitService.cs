@@ -24,11 +24,8 @@ public class LiveKitService : ILiveKitService
         options = liveKitOptions.Value;
         this.logger = logger;
 
-        // Ayar eksikse uygulama açılırken net hata versin (ilk toplantıda değil)
-        if (string.IsNullOrWhiteSpace(options.ApiKey) || string.IsNullOrWhiteSpace(options.ApiSecret))
-        {
-            throw new InvalidOperationException("LiveKit:ApiKey (appsettings.json) ve LiveKit:ApiSecret (Secrets.json) dolu olmalı.");
-        }
+        // Ayarlar açılışta kontrol edildi (LiveKitServiceRegistration). Hangi LiveKit'in çalıştığı log'da görünsün.
+        logger.LogInformation("LiveKit: {Mode} ({ServerUrl})", options.UseCloud ? "Cloud" : "Docker", options.ServerUrl);
 
         roomClient = new RoomServiceClient(options.ServerUrl, options.ApiKey, options.ApiSecret);
         webhookReceiver = new WebhookReceiver(options.ApiKey, options.ApiSecret);
