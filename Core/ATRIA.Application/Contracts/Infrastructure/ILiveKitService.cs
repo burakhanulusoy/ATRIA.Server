@@ -6,6 +6,9 @@ namespace ATRIA.Application.Contracts.Infrastructure;
 // sadece bu arayüzü ve aşağıdaki basit kayıtları bilir (yarın başka bir sunucuya geçilse handler'lar değişmez).
 public interface ILiveKitService
 {
+
+    // LiveKit ayakta ve anahtarımız geçerli mi (Sistem durumu)? Değilse hata fırlatır.
+    Task PingAsync(CancellationToken cancellationToken = default);
     // Odayı LiveKit'te açar; aynı adla açıksa dokunmaz. Kapasite ve "boş kalınca kapanma" süreleri oda başına verilir.
     Task EnsureRoomAsync(string roomName, int maxParticipants, CancellationToken cancellationToken = default);
 

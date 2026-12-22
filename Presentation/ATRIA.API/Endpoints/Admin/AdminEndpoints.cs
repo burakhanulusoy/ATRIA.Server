@@ -5,6 +5,8 @@ using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Features.Companies.Commands;
 using ATRIA.Application.Features.Companies.Queries;
+using ATRIA.Application.Features.SystemHealth.Commands;
+using ATRIA.Application.Features.SystemHealth.Queries;
 using MediatR;
 
 namespace ATRIA.API.Endpoints.Admin;
@@ -105,6 +107,26 @@ public static class AdminEndpoints
             return response.ToHttpResult();
         })
         .RequireRateLimiting(RateLimitPolicies.Auth);
+
+        // GET /api/admin/system-health
+        // NE YAPAR: Sistem durumu sayfası: genel durum, 9 servis ve 7 günlük geçmişi, arka plan işleri, son olaylar.
+        //           Servislere o an BAKMAZ, 5 dakikada bir kaydedilen sonuçları okur.
+        // ANGULAR: Zamanlar UTC. i. kutunun başlangıcı = historyStartsAt + i x cellHours saat.
+        admin.MapGet("/system-health", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetSystemHealthQuery(), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // POST /api/admin/system-health/check   (gövde yok)
+        // NE YAPAR: "Şimdi kontrol et": bütün servislere hemen bakar (en fazla 10 saniye), güncel sayfayı döner.
+        //           Son kontrolün üzerinden 1 dakika geçmediyse 409; Angular düğmeyi nextManualCheckAt'e kadar pasif tutar.
+        admin.MapPost("/system-health/check", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new CheckSystemHealthCommand(), cancellationToken);
+            return response.ToHttpResult();
+        });
 
 
         // POST /api/admin/hangfire-session   (gövde yok)

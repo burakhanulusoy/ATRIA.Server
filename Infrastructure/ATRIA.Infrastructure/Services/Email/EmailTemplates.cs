@@ -576,6 +576,53 @@ public static class EmailTemplates
             Category: "Abonelik bildirimi"));
     }
 
+    // ---------- SİSTEM DURUMU (Yönetim paneli Y1) ----------
+
+    // Veritabanı kapalıyken de gönderilir: uygulama sahibinin adı okunamaz, sabit hitap
+    public const string PlatformOwnerName = "Atria yöneticisi";
+
+    // Uygulama sahibine: bir servis cevap vermiyor ya da yeniden çalışıyor
+    public static (string Subject, string HtmlBody, string TextBody) ServiceAlert(ServiceAlertEmail email, string appUrl)
+    {
+        string subject = email.IsRecovered
+            ? $"Yeniden çalışıyor: {email.ServiceName}"
+            : $"Cevap vermiyor: {email.ServiceName}";
+
+        List<(string Label, string Value)> rows =
+        [
+            ("Servis", email.ServiceName),
+            ("İlk hata", email.StartedAtText)
+        ];
+
+        if (email.EndedAtText is not null)
+        {
+            rows.Add(("Düzelme", email.EndedAtText));
+        }
+
+        rows.Add(("Süre", email.DurationText));
+        rows.Add(("Hata", email.ErrorText));
+
+        List<(string Label, string Value)> notes = [];
+        if (!email.IsRecovered)
+        {
+            notes.Add(("Şimdi ne olacak", "Atria 5 dakikada bir kontrol etmeye devam ediyor. Servis düzelince size bir e-posta daha gelecek."));
+        }
+
+        return NotificationEmailBody(PlatformOwnerName, "Atria Yönetim paneli", appUrl, new LeaveEmailContent(
+            Subject: subject,
+            Heading: subject,
+            Intro: email.IsRecovered
+                ? $"{email.ServiceName} {email.DurationText} sonra yeniden cevap veriyor. Yapmanız gereken bir şey yok."
+                : $"{email.ServiceName} üst üste iki kontrolde cevap vermedi. {email.ImpactText}",
+            Preheader: $"{email.ServiceName} · {email.StartedAtText}",
+            Rows: rows,
+            Notes: notes,
+            ButtonText: "Sistem durumunu aç",
+            ButtonPath: "/admin/system-health",
+            TableTitle: "Servis",
+            Category: "Sistem uyarısı"));
+    }
+
     // ---------- "BU İŞLEMİ BEN YAPMADIM" DÜĞMESİ (Profilim P8) ----------
     // Güvenlik e-postalarında bilet varsa düğme onay sayfasına (/secure-account?token=...) götürür ve not bunu anlatır;
     // bilet yoksa (kapatılmış ya da güvenliğe alınmış hesap) eskisi gibi Atria'ya götürür.

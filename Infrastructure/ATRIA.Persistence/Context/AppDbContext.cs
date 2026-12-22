@@ -64,6 +64,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<SecurityToken> SecurityTokens { get { return Set<SecurityToken>(); } }            // Tek kullanımlık güvenlik biletleri (Profilim P4)
 
 
+    public DbSet<ServiceHealthSample> ServiceHealthSamples { get { return Set<ServiceHealthSample>(); } }   // Sistem durumu: 5 dakikalık sonuçlar (Y1)
+    public DbSet<ServiceIncident> ServiceIncidents { get { return Set<ServiceIncident>(); } }               // Sistem durumu: kesintiler (Y1)
+
+
     public DbSet<ActivityEvent> ActivityEvents { get { return Set<ActivityEvent>(); } }
     public DbSet<ActivityDailySummary> ActivityDailySummaries { get { return Set<ActivityDailySummary>(); } }
 

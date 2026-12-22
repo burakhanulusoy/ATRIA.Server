@@ -100,6 +100,12 @@ public static class ServiceRegistration
 
         services.AddScoped<ICompanyAdminStore, CompanyAdminStore>();          // Uygulama sahibinin şirketler ekranı ve abonelik gece işi (O2)
 
+
+
+        services.AddScoped<ISystemHealthStore, SystemHealthStore>();          // Sistem durumu: kontrol sonuçları ve kesintiler (Y1)
+
+
+
         return services;
     }
 }

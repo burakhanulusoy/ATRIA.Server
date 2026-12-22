@@ -31,6 +31,17 @@ public class LiveKitService : ILiveKitService
         webhookReceiver = new WebhookReceiver(options.ApiKey, options.ApiSecret);
     }
 
+    public async Task PingAsync(CancellationToken cancellationToken = default)
+    {
+        // Olmayan bir oda sorulur: cevap boş liste, süren toplantı sayısından etkilenmez. Hata yakalanmaz.
+        var request = new ListRoomsRequest();
+        request.Names.Add("health-check");
+
+        // Kütüphanenin bu metodu iptal almıyor; 10 saniyelik sınır WaitAsync ile işler
+        await roomClient.ListRooms(request).WaitAsync(cancellationToken);
+    }
+
+
     public async Task EnsureRoomAsync(string roomName, int maxParticipants, CancellationToken cancellationToken = default)
     {
         // CreateRoom: oda yoksa açar, varsa mevcut odayı döndürür (iki kez çağırmak güvenli)

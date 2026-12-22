@@ -198,6 +198,9 @@ public static class ServiceRegistration
         // Bilgisayardaki LiveKit (Docker) ya da LiveKit Cloud: LiveKit:UseCloud seçer (LiveKitServiceRegistration).
         services.AddLiveKit(configuration);
 
+        // ---------- SİSTEM DURUMU (Yönetim paneli Y1) ----------
+        services.AddSystemHealth(configuration);
+
         services.AddScoped<IMeetingJobScheduler, HangfireMeetingJobScheduler>();   // Toplantının gecikmeli işleri (yönetici 60 sn)
 
         services.AddSingleton<IMeetingHistoryExcelExporter, MeetingHistoryExcelExporter>();   // Toplantı tablosu (Görevler + Toplantılar)

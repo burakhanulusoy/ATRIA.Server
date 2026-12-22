@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219121021_mig_company_suspension";
+    public override string LastMigrationId => "20261222183541_mig_system_health";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1765,6 +1765,73 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId", "Purpose");
 
                 b.ToTable("SecurityTokens");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.ServiceHealthSample", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CheckedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<int>("ResponseMs")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Service")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CheckedAt");
+
+                b.ToTable("ServiceHealthSamples");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.ServiceIncident", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("AlertSentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("EndedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<DateTime?>("RecoverySentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Service")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<DateTime>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StartedAt");
+
+                b.ToTable("ServiceIncidents");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.VerificationCode", b =>

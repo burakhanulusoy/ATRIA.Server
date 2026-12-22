@@ -78,6 +78,12 @@ public interface IEmailService
     Task SendSubscriptionExpiringAsync(SubscriptionExpiringEmail email, CancellationToken cancellationToken = default);
 
 
+
+    // ---------- SİSTEM DURUMU (Yönetim paneli Y1) ----------
+    // Uygulama sahibine: "LiveKit cevap vermiyor" / "yeniden çalışıyor". Kuyruğa GİRMEZ: kuyruk da veritabanında,
+    // bozulan veritabanıysa uyarı hiç gitmezdi (SystemHealthMonitor doğrudan çağırır).
+    Task SendServiceAlertAsync(ServiceAlertEmail email, CancellationToken cancellationToken = default);
+
 }
 
 
@@ -213,3 +219,30 @@ public record SubscriptionExpiringEmail(
     string WhenText,           // "7 gün sonra", "yarın", "bugün"
     string EndDateText,        // "10 Ocak 2027"
     string SuspendsOnText);    // "18 Ocak 2027": ek süre bitince askıya alınacağı gün
+
+
+
+// Sistem durumu uyarısının verileri (hepsi ekrana hazır metin).
+public record ServiceAlertEmail(
+    string ToEmail,
+    bool IsRecovered,          // false: cevap vermiyor, true: yeniden çalışıyor
+    string ServiceName,        // "Görüntülü toplantı (LiveKit)"
+    string ImpactText,         // "Toplantılar ve görüntülü aramalar açılamaz."
+    string StartedAtText,      // "22 Aralık 2026, 14:10" (Türkiye saati)
+    string? EndedAtText,       // Düzeldiyse
+    string DurationText,       // "25 dakika"
+    string ErrorText);         // Teknik hata: "Connection refused"
+
+
+
+
+
+
+
+
+
+
+
+
+
+

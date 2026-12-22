@@ -181,6 +181,12 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
 
+    public async Task SendServiceAlertAsync(ServiceAlertEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.ServiceAlert(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, EmailTemplates.PlatformOwnerName, subject, htmlBody, textBody, cancellationToken);
+    }
+
 
     public async Task SendSelfPhoneChangedAsync(SelfContactChangedEmail email, CancellationToken cancellationToken = default)
     {
