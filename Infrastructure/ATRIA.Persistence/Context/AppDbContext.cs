@@ -63,6 +63,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
 
     public DbSet<SecurityToken> SecurityTokens { get { return Set<SecurityToken>(); } }            // Tek kullanımlık güvenlik biletleri (Profilim P4)
 
+    public DbSet<SupportTicket> SupportTickets { get { return Set<SupportTicket>(); } }               // Destek talepleri (D1)
+    public DbSet<SupportMessage> SupportMessages { get { return Set<SupportMessage>(); } }
+    public DbSet<SupportAttachment> SupportAttachments { get { return Set<SupportAttachment>(); } }
 
     public DbSet<ServiceHealthSample> ServiceHealthSamples { get { return Set<ServiceHealthSample>(); } }   // Sistem durumu: 5 dakikalık sonuçlar (Y1)
     public DbSet<ServiceIncident> ServiceIncidents { get { return Set<ServiceIncident>(); } }               // Sistem durumu: kesintiler (Y1)
@@ -122,6 +125,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
 
         // 5) (YENİ) İşlem kaydının şirket filtresi. Tablo CompanyEntity değil (CompanyId boş olabilir), filtreyi elle veriyoruz.
         ApplyAuditLogFilter(builder);
+
+
+        // 6) Destek taleplerinin şirket filtresi (CompanyId boş olabilir, işlem kaydındaki gibi elle)
+        ApplySupportFilters(builder);
     }
 
     // ---------- FİLTRELERİ DAĞITAN METOT ----------
@@ -198,5 +205,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     private void ApplyAuditLogFilter(ModelBuilder builder)
     {
         builder.Entity<AuditLog>().HasQueryFilter(QueryFilterNames.Company, a => a.CompanyId != null && a.CompanyId == CurrentCompanyId);
+    }
+
+
+    // ---------- FİLTRE 4: DESTEK TALEPLERİNİN ŞİRKETİ ----------
+    // Mesajlar ve dosyalar da talebin şirketine bağlı: birinin Id'si bilinse bile başka şirket okuyamaz.
+    // Uygulama sahibinin sorguları IgnoreQueryFilters ile okur (SupportTicketStore).
+    private void ApplySupportFilters(ModelBuilder builder)
+    {
+        builder.Entity<SupportTicket>().HasQueryFilter(QueryFilterNames.Company, t => t.CompanyId != null && t.CompanyId == CurrentCompanyId);
+        builder.Entity<SupportMessage>().HasQueryFilter(QueryFilterNames.Company, m => m.Ticket.CompanyId != null && m.Ticket.CompanyId == CurrentCompanyId);
+        builder.Entity<SupportAttachment>().HasQueryFilter(QueryFilterNames.Company, a => a.Message.Ticket.CompanyId != null && a.Message.Ticket.CompanyId == CurrentCompanyId);
     }
 }

@@ -12,6 +12,7 @@ using ATRIA.API.Endpoints.Office;
 using ATRIA.API.Endpoints.People;
 using ATRIA.API.Endpoints.Profile;
 using ATRIA.API.Endpoints.Reports;
+using ATRIA.API.Endpoints.Support;
 using ATRIA.API.Endpoints.WorkTasks;
 
 namespace ATRIA.API.Registrations;
@@ -36,6 +37,7 @@ public static class EndpointRegistrations
         app.MapAuditLogEndpoints();
         app.MapProfileEndpoints();
         app.MapAdminEndpoints();
+        app.MapSupportEndpoints();
         // Sadece geliştirmede: örnek veri üretme ve silme (/api/dev). Canlıda tanımlanmaz.
         if (app.ServiceProvider.GetRequiredService<IWebHostEnvironment>().IsDevelopment())
         {

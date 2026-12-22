@@ -21,6 +21,7 @@ public class AuditInterceptor : SaveChangesInterceptor
         if (eventData.Context is not null)
         {
             GuardAuditLogs(eventData.Context);   // (YENİ) İşlem kaydı değiştirilemez; önce bu kontrol
+            GuardSupportMessages(eventData.Context);   // Destek mesajları da değiştirilemez (D1)
             var now = DateTime.UtcNow;   // Bütün kayıtlar aynı anı alsın diye bir kere okuyoruz
             ApplySoftDelete(eventData.Context, now);
             ApplyAuditTimes(eventData.Context, now);
@@ -43,6 +44,20 @@ public class AuditInterceptor : SaveChangesInterceptor
         if (changed)
         {
             throw new InvalidOperationException("İşlem kaydı değiştirilemez ve silinemez.");
+        }
+    }
+
+    // Destek talebindeki mesajlar, iç notlar ve dosyalar gönderildikten sonra DEĞİŞMEZ (kim ne yazdı tartışması olmasın).
+    // Saklama süresi dolan talepler ExecuteDelete ile silinir, buraya uğramaz.
+    private static void GuardSupportMessages(DbContext context)
+    {
+        bool changed = context.ChangeTracker.Entries()
+            .Any(e => (e.Entity is SupportMessage || e.Entity is SupportAttachment)
+                      && (e.State == EntityState.Modified || e.State == EntityState.Deleted));
+
+        if (changed)
+        {
+            throw new InvalidOperationException("Destek mesajı değiştirilemez ve silinemez.");
         }
     }
 

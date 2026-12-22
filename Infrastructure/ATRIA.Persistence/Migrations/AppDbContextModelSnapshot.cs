@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222194110_mig_audit_event_index";
+    public override string LastMigrationId => "20261222204901_mig_support_tickets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1836,6 +1836,171 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ServiceIncidents");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.SupportAttachment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)");
+
+                b.Property<Guid>("MessageId")
+                    .HasColumnType("uuid");
+
+                b.Property<long>("SizeInBytes")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("StorageKey")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MessageId");
+
+                b.ToTable("SupportAttachments");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.SupportMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("AuthorId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AuthorName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("AuthorTitle")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("EncryptedContent")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime>("SentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("TicketId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AuthorId");
+
+                b.HasIndex("TicketId", "SentAt");
+
+                b.ToTable("SupportMessages");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.SupportTicket", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Device")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTime?>("FirstRepliedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("HasUnreadReply")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime>("LastActivityAt")
+                    .HasColumnType("timestamp with time zone");
+
+                var number = b.Property<long>("Number")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(number);
+
+                b.Property<Guid?>("OpenedById")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("OpenedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("OpenedByRole")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.Property<string>("Priority")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime?>("ResolvedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<string>("Topic")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<DateTime?>("WaitingSince")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Number")
+                    .IsUnique();
+
+                b.HasIndex("OpenedById");
+
+                b.HasIndex("CompanyId", "LastActivityAt");
+
+                b.HasIndex("Status", "WaitingSince");
+
+                b.ToTable("SupportTickets");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.VerificationCode", b =>
             {
                 b.Property<Guid>("Id")
@@ -2740,6 +2905,46 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.SupportAttachment", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.SupportMessage", "Message")
+                    .WithMany("Attachments")
+                    .HasForeignKey("MessageId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Message");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.SupportMessage", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("AuthorId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("ATRIA.Domain.Entities.SupportTicket", "Ticket")
+                    .WithMany()
+                    .HasForeignKey("TicketId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Ticket");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.SupportTicket", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("OpenedById")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.VerificationCode", b =>
             {
                 b.HasOne("ATRIA.Domain.Entities.AppUser", "User")
@@ -2909,6 +3114,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Attachments");
 
                 b.Navigation("Reactions");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.SupportMessage", b =>
+            {
+                b.Navigation("Attachments");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.WorkTask", b =>

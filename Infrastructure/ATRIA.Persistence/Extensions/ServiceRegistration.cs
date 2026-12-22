@@ -107,6 +107,9 @@ public static class ServiceRegistration
         services.AddScoped<ISecurityMonitoringStore, SecurityMonitoringStore>();   // Güvenlik sayfası: bütün şirketlerin sayıları (Y2)
 
 
+        services.AddScoped<ISupportTicketStore, SupportTicketStore>();             // Destek talepleri (D1)
+
+
         return services;
     }
 }

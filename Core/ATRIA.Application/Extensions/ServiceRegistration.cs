@@ -18,6 +18,7 @@ using ATRIA.Application.Features.People.Services;
 using ATRIA.Application.Features.Reports.Jobs;
 using ATRIA.Application.Features.Reports.Services;
 using ATRIA.Application.Features.SecurityMonitoring.Services;
+using ATRIA.Application.Features.Support.Services;
 using ATRIA.Application.Features.Verification.Services;
 using ATRIA.Application.Features.WorkTasks.Services;
 using ATRIA.Application.Options;
@@ -182,6 +183,12 @@ public static class ServiceRegistration
         services.AddScoped<SecurityAttentionBuilder>();    // Güvenlik sayfasının "Dikkat" kartları (Y2)
         services.AddSingleton<SecurityAlertThrottle>();    // Saldırı e-postalarının saatlik sınırı, bellekte (Y2)
         services.AddScoped<SecurityAlertNotifier>();       // Saldırı olunca uygulama sahibine e-posta (Y2)
+
+
+
+        services.AddScoped<SupportAttachmentService>();    // Destek dosyaları: yükleme adresi, kontrol, taşıma (D1)
+        services.AddScoped<SupportTicketWriter>();         // Talebe mesaj ve iç not ekleyen tek yer (D1)
+        services.AddScoped<SupportTicketResultBuilder>();  // Talebin müşteri ve uygulama sahibi görünümü (D1)
 
         return services;
     }

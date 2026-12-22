@@ -37,8 +37,5 @@
 	<ItemGroup>
 		<EmbeddedResource Include="Services\Email\Assets\atria-logo.png" LogicalName="Atria.Email.Logo.png" />
 	</ItemGroup>
-	<ItemGroup>
-	  <Folder Include="Services\Geo\" />
-	</ItemGroup>
 	
 </Project>
