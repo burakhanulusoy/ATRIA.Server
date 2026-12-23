@@ -1,25 +1,29 @@
 ﻿using ATRIA.Application.Base;
-using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Auth.Commands;
 using ATRIA.Application.Features.Auth.Helpers;
 using ATRIA.Application.Features.Auth.Models;
 using ATRIA.Application.Features.Auth.Results;
 using ATRIA.Application.Features.Auth.Services;
+using ATRIA.Application.Options;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 
 namespace ATRIA.Application.Features.Auth.Handlers;
 
+// Girişin 1. adımı: şirket, kullanıcı, kilit, şifre ve hesap durumu. Hepsi tamamsa kod gönderilir ve cevapta TwoFactor döner.
+// Kararlar: proje notları, "İki adımlı giriş kararları (23 Aralık 2026)".
 public class LoginCommandHandler(
     UserManager<AppUser> userManager,
     IRepository<Company> companyRepository,
     IUnitOfWork unitOfWork,
-    IRepository<RefreshToken> refreshTokenRepository,
-    IJwtService jwtService,
-    IImageStorage imageStorage,
+    IOptions<TwoFactorOptions> twoFactorOptions,
+    LoginTicketService loginTickets,
+    LoginCodeService loginCodes,
+    LoginCompleter loginCompleter,
     LoginAuditService loginAudit)
     : IRequestHandler<LoginCommand, BaseResult<LoginResult>>
 {
@@ -127,36 +131,27 @@ public class LoginCommandHandler(
             return BaseResult<LoginResult>.Unauthorized(InvalidCredentialsMessage);
         }
 
-        // ---------- 6) BAŞARILI GİRİŞ ----------
+        // ---------- 6) ŞİFRE DOĞRU ----------
         // Hatalı deneme sayacını sıfırla (önceki yanlış denemeler unutulsun).
         await userManager.ResetAccessFailedCountAsync(user);
 
-        // Son giriş zamanı ("Kişiler" ekranındaki Son giriş sütunu). UpdateAsync kullanıcıyı kaydeder.
-        user.LastLoginAt = DateTime.UtcNow;
-        await userManager.UpdateAsync(user);
-
-
-        // ---------- 7) TOKEN VE SONUÇ ----------
-        LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository, imageStorage);
-
-        // İşlem kaydı: başarılı giriş. Aşağıdaki SaveChanges'le refresh token'la birlikte yazılır.
-        await loginAudit.AddSucceededAsync(user, request.RememberMe, cancellationToken);
-
-        // YENİ: Refresh token üret. Veritabanına HASH'i yazılır, kullanıcıya token'ın KENDİSİ bir kez döner.
-        GeneratedRefreshToken refreshToken = jwtService.CreateRefreshToken(request.RememberMe);
-        refreshTokenRepository.Add(new RefreshToken
+        // Geliştirmede iki adımlı giriş kapatıldıysa (TwoFactor:Enabled) oturum hemen açılır
+        if (!twoFactorOptions.Value.Enabled)
         {
-            UserId = user.Id,
-            TokenHash = refreshToken.Hash,
-            ExpiresAt = refreshToken.ExpiresAt,
-            IsRememberMe = request.RememberMe
-        });
+            LoginResult session = await loginCompleter.CompleteAsync(user, request.RememberMe, "Kapalı (geliştirme)", cancellationToken);
+            return BaseResult<LoginResult>.Success(session);
+        }
+
+        // ---------- 7) KOD ADIMI ----------
+        // Oturum burada AÇILMAZ: 10 dakikalık giriş bileti verilir ve telefona kod gider. Token'lar, son giriş zamanı ve
+        // başarılı giriş kaydı kod doğrulanınca (VerifyLoginCodeHandler). Bilet koddan ÖNCE kaydedilir: SMS gidemese de
+        // kişi "Tekrar gönder" ya da "Kodu e-postayla gönder" diyebilsin.
+        IssuedLoginTicket ticket = loginTickets.Issue(user, request.RememberMe);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        result.RefreshToken = refreshToken.Value;
-        result.RefreshTokenExpiresAt = refreshToken.ExpiresAt;
+        LoginChallengeResult challenge = await loginCodes.SendAsync(user, VerificationChannel.Sms, ticket, cancellationToken);
 
-        return BaseResult<LoginResult>.Success(result);
+        return BaseResult<LoginResult>.Success(new LoginResult { TwoFactor = challenge });
     }
 
     // Başarısız girişin kaydı (kilitlenmeyen durumlar için kısa yol)

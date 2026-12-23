@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223070351_mig_support_guest";
+    public override string LastMigrationId => "20261223083034_mig_login_ticket";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1737,6 +1737,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean");
 
+                b.Property<bool>("IsRememberMe")
+                    .HasColumnType("boolean");
+
                 b.Property<string>("Purpose")
                     .IsRequired()
                     .HasMaxLength(30)
@@ -1744,6 +1747,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime?>("RevokedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("StampFingerprint")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
 
                 b.Property<string>("TokenHash")
                     .IsRequired()

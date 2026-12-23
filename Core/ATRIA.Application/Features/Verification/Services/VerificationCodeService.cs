@@ -90,6 +90,28 @@ public class VerificationCodeService(
         return active is not null && VerificationCodeHasher.AreEqual(active.DestinationHash, hasher.HashDestination(destination));
     }
 
+    // Kişinin elindeki hâlâ geçerli kod (kullanılmamış, süresi dolmamış, bu hedefe gönderilmiş); yoksa null.
+    // Girişte: 60 saniye dolmadan yeniden giriş yapan kişi az önce gelen kodu kullanabilsin.
+    public async Task<OpenCode?> FindOpenCodeAsync(
+        AppUser user, VerificationPurpose purpose, string destination, CancellationToken cancellationToken)
+    {
+        VerificationCode? active = await codeStore.GetActiveAsync(user.Id, purpose, cancellationToken);
+        if (active is null
+            || active.ExpiresAt <= DateTime.UtcNow
+            || !VerificationCodeHasher.AreEqual(active.DestinationHash, hasher.HashDestination(destination)))
+        {
+            return null;
+        }
+
+        return new OpenCode(active.ExpiresAt, active.CreatedAt + VerificationRules.ResendInterval);
+    }
+
+    // Kişinin bu amaçtaki açık kodunu geçersiz kılar (girişte kod e-postayla istenince SMS'teki kod)
+    public Task InvalidateAsync(AppUser user, VerificationPurpose purpose, CancellationToken cancellationToken)
+    {
+        return codeStore.InvalidateActiveAsync(user.Id, purpose, DateTime.UtcNow, cancellationToken);
+    }
+
     // İki kanalın ortak akışı: 60 saniye, kanal sınırı, gönder, eskiyi geçersiz kıl, özeti kaydet.
     // deliver: kodu gönderir ve gönderilen kodu döner; gönderilemezse null (kayıt açılmaz, sınıra sayılmaz).
     private async Task<CodeSendResult> SendAsync(
@@ -148,7 +170,7 @@ public class VerificationCodeService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         // 5) Aynı IP'den birçok hesaba SMS kodu isteniyor mu (SMS kredisini tüketme saldırısı)
-        if (isSms)
+        if (isSms && !VerificationRules.IsLogin(purpose))
         {
             await CheckPumpingAsync(user, now, cancellationToken);
         }
@@ -317,6 +339,8 @@ public class VerificationCodeService(
             VerificationPurpose.PhoneChangeEmail => "Telefon değiştirme (e-posta kodu)",
             VerificationPurpose.PhoneChangeNewPhone => "Telefon değiştirme (yeni numara)",
             VerificationPurpose.EmailChangeNewEmail => "E-posta değiştirme (yeni adres)",
+            VerificationPurpose.LoginSms => "Giriş",
+            VerificationPurpose.LoginEmail => "Giriş (e-posta kodu)",
             _ => purpose.ToString()
         };
     }

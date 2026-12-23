@@ -17,6 +17,8 @@ public record CodeSendResult(
 {
     public bool Succeeded => Status == CodeSendStatus.Sent;
 }
+// Kişinin elindeki geçerli kod: bitişi ve yeni kodun istenebileceği an (UTC)
+public record OpenCode(DateTime ExpiresAt, DateTime ResendAvailableAt);
 
 // Kod doğrulamanın sonucu
 public enum CodeVerifyStatus

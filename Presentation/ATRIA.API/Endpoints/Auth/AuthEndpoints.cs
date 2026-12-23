@@ -26,6 +26,33 @@ public static class AuthEndpoints
                .RequireRateLimiting(RateLimitPolicies.Login)
         .RequireTurnstile();   // Bot doğrulaması: X-Turnstile-Token başlığı (işlem kaydı 5b)
 
+
+
+        // POST /api/auth/login/verify → { loginTicket, code } → LoginResult (token'lar)
+        // NE YAPAR: Girişin 2. adımı. Bilet geçersizse 401, kod yanlışsa 400.
+        // KİM: Herkes (token yok; kimlik biletten). ANGULAR: "Doğrulama kodunu girin" ekranı.
+        auth.MapPost("/login/verify", async (VerifyLoginCodeCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Auth);
+
+        // POST /api/auth/login/send-code → { loginTicket, channel: "Sms" | "Email" }
+        // NE YAPAR: Yeni kod gönderir; diğer kanaldaki kod geçersiz olur. İlk girişte Email kapalı (400).
+        // KİM: Herkes (token yok; kimlik biletten). ANGULAR: "Tekrar gönder" ve "Kodu e-postayla gönder".
+        auth.MapPost("/login/send-code", async (SendLoginCodeCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.VerificationCode);
+
+
+
+
         // POST /api/auth/kvkk-consent → KVKK onayı
         // FirstLoginSetup: ilk girişi bitmemiş (sınırlı) token da kabul edilir.
         auth.MapPost("/kvkk-consent", async (IMediator mediator) =>

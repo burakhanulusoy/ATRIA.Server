@@ -43,7 +43,8 @@ public class VerificationCodeStore(AppDbContext context) : IVerificationCodeStor
     public async Task<int> CountUsersFromIpSinceAsync(IPAddress ipAddress, DateTime sinceUtc, CancellationToken cancellationToken = default)
     {
         return await context.VerificationCodes
-            .Where(c => c.IpAddress == ipAddress && c.CreatedAt >= sinceUtc)
+                       .Where(c => c.IpAddress == ipAddress && c.CreatedAt >= sinceUtc &&
+                        c.Purpose != VerificationPurpose.LoginSms && c.Purpose != VerificationPurpose.LoginEmail)
             .Select(c => c.UserId)
             .Distinct()
             .CountAsync(cancellationToken);

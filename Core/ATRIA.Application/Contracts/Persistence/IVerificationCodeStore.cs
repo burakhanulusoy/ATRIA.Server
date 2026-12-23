@@ -20,7 +20,7 @@ public interface IVerificationCodeStore
     // Kişiye bu kanaldan sinceUtc'den beri gönderilen kod sayısı (bütün amaçlar; saatlik ve günlük sınır)
     Task<int> CountSentSinceAsync(Guid userId, VerificationChannel channel, DateTime sinceUtc, CancellationToken cancellationToken = default);
 
-    // Bu IP'den sinceUtc'den beri kaç FARKLI hesaba kod istendi
+    // Bu IP'den sinceUtc'den beri kaç FARKLI hesaba kod istendi (giriş kodları sayılmaz)
     Task<int> CountUsersFromIpSinceAsync(IPAddress ipAddress, DateTime sinceUtc, CancellationToken cancellationToken = default);
 
     // Kişinin bu amaçtaki açık kodlarını geçersiz kılar (yeni kod eskisini geçersiz kılar)

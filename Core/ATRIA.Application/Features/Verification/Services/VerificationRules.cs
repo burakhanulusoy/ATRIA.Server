@@ -22,12 +22,17 @@ public static class VerificationRules
     public const int RetentionDays = 7;                                        // Gece işi bundan eski kodları siler
 
 
-    // Amacın kanalı: e-posta amaçları kodu e-postayla, diğerleri SMS ile gönderir
     public static VerificationChannel ChannelFor(VerificationPurpose purpose)
     {
-        return purpose is VerificationPurpose.PhoneChangeEmail or VerificationPurpose.EmailChangeNewEmail
+        return purpose is VerificationPurpose.PhoneChangeEmail or VerificationPurpose.EmailChangeNewEmail or VerificationPurpose.LoginEmail
             ? VerificationChannel.Email
             : VerificationChannel.Sms;
+    }
+
+    // Giriş kodu şifre doğrulandıktan sonra gider. Aynı ofisten (tek IP) sabah herkes giriş yapar: SMS tüketme saldırısı sayılmaz.
+    public static bool IsLogin(VerificationPurpose purpose)
+    {
+        return purpose is VerificationPurpose.LoginSms or VerificationPurpose.LoginEmail;
     }
 
 }

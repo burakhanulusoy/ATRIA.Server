@@ -31,4 +31,9 @@ public class SecurityToken : BaseEntity
     public DateTime? ContextOccurredAt { get; set; }    // UTC
     public IPAddress? ContextIpAddress { get; set; }
     public string? ContextDevice { get; set; }          // "Chrome · Windows"
+
+
+    // Giriş bileti (iki adımlı giriş). Diğer biletlerde boş.
+    public bool IsRememberMe { get; set; }              // "Oturumum açık kalsın" (kod doğrulanınca açılan oturuma geçer)
+    public string? StampFingerprint { get; set; }       // Bilet verildiği andaki güvenlik damgasının özeti; damga değişince bilet geçmez
 }

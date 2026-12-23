@@ -9,5 +9,7 @@ public enum VerificationPurpose
     EmailChange = 3,            // P6 E-postayı değiştir (SMS)
     PhoneChangeEmail = 4,       // P7 Telefonu değiştir, 1. kod: e-postaya (eski kanal)
     PhoneChangeNewPhone = 5,    // P7 Telefonu değiştir, 2. kod: yeni numaraya (SMS)
-    EmailChangeNewEmail = 6     // P6 E-postayı değiştir, 2. kod: yeni adrese (e-posta)
+    EmailChangeNewEmail = 6,    // P6 E-postayı değiştir, 2. kod: yeni adrese (e-posta)
+    LoginSms = 7,               // İki adımlı giriş: kayıtlı telefona (SMS)
+    LoginEmail = 8              // İki adımlı giriş: SMS gelmezse kayıtlı adrese (e-posta)
 }

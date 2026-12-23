@@ -38,6 +38,9 @@ public interface IEmailService
     // Hesap sahibine: "Hesabınız geçici olarak kilitlendi" (art arda hatalı şifre); zaman, IP ve cihazla
     Task SendAccountLockedAsync(AccountLockedEmail email, CancellationToken cancellationToken = default);
 
+    // Hesap sahibine: "Şifreniz doğru girildi ama kod doğrulanamadı" (girişte kod 5 kez yanlış girildi)
+    Task SendLoginCodeFailedAsync(LoginCodeFailedEmail email, CancellationToken cancellationToken = default);
+
     // İK'lara ve müdüre: "<kişi> hesabını güvenliğe aldı" ("Bu işlemi ben yapmadım", Profilim P8)
     Task SendAccountSecuredAsync(AccountSecuredEmail email, CancellationToken cancellationToken = default);
 
@@ -167,6 +170,16 @@ public record AccountLockedEmail(
     string UnlocksAtText,      // "14:32"
     string IpAddressText,      // "88.241.12.7" ya da "Bilinmiyor"
     string DeviceText,         // "Chrome · Windows" ya da "Bilinmiyor"
+    string? ReportLinkToken = null);   // "Bu işlemi ben yapmadım" bileti (P8)
+
+// "Şifreniz doğru girildi ama kod doğrulanamadı" e-postasının verileri (iki adımlı giriş; hepsi ekrana hazır metin).
+public record LoginCodeFailedEmail(
+    string ToEmail,
+    string ToName,
+    string CompanyName,
+    string AttemptedAtText,    // "23 Aralık 2026, 11:42" (Türkiye saati)
+    string IpAddressText,
+    string DeviceText,
     string? ReportLinkToken = null);   // "Bu işlemi ben yapmadım" bileti (P8)
 
 // "<kişi> hesabını güvenliğe aldı" e-postasının verileri (İK'lara ve müdüre; hepsi ekrana hazır metin).

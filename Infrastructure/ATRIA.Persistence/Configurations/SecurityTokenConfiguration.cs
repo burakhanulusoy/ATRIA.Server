@@ -24,6 +24,10 @@ public class SecurityTokenConfiguration : IEntityTypeConfiguration<SecurityToken
         builder.Property(t => t.ContextTitle).HasMaxLength(200);
         builder.Property(t => t.ContextDevice).HasMaxLength(200);
 
+
+        // Giriş bileti: damga özeti 16 karakter (SecurityStampFingerprint)
+        builder.Property(t => t.StampFingerprint).HasMaxLength(16);
+
         // Kullanıcılar silinmediği (kapatıldığı) için Restrict.
         builder.HasOne(t => t.User)
                .WithMany()

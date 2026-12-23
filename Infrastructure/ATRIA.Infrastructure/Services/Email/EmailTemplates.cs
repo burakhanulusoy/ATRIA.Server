@@ -368,6 +368,35 @@ public static class EmailTemplates
             TableTitle: "Giriş denemesi",
             Category: "Güvenlik bildirimi"));
     }
+
+
+    // Hesap sahibine: girişte şifre doğruydu ama kod 5 kez yanlış girildi (iki adımlı giriş). Şifre başkasının elinde olabilir.
+    public static (string Subject, string HtmlBody, string TextBody) LoginCodeFailed(LoginCodeFailedEmail email, string appUrl)
+    {
+        const string subject = "Şifreniz doğru girildi ama kod doğrulanamadı";
+
+        return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
+            Subject: subject,
+            Heading: subject,
+            Intro: "Hesabınıza doğru şifreyle giriş denendi, ancak doğrulama kodu 5 kez yanlış girildi. Oturum açılmadı.",
+            Preheader: $"{email.AttemptedAtText} · {email.IpAddressText}",
+            Rows:
+            [
+                ("Zaman", email.AttemptedAtText),
+                ("IP adresi", email.IpAddressText),
+                ("Cihaz", email.DeviceText)
+            ],
+            Notes:
+            [
+                ReportNote("Bu deneme size ait değilse", email.ReportLinkToken),
+                ("Siz denediyseniz", "Bir şey yapmanız gerekmez; giriş ekranından yeni kod isteyebilirsiniz.")
+            ],
+            ButtonText: ReportButtonText(email.ReportLinkToken),
+            ButtonPath: ReportButtonPath(email.ReportLinkToken),
+            TableTitle: "Giriş denemesi",
+            Category: "Güvenlik bildirimi"));
+    }
+
     // İK'lara ve müdüre: kişi "Bu işlemi ben yapmadım" ile hesabını güvenliğe aldı (Profilim P8).
     // Bildirim numarası kişinin İK ile görüşürken söyleyeceği numaradır (işlem kaydı numarası).
     public static (string Subject, string HtmlBody, string TextBody) AccountSecured(AccountSecuredEmail email, string appUrl)

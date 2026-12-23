@@ -117,6 +117,11 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
 
+    public async Task SendLoginCodeFailedAsync(LoginCodeFailedEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.LoginCodeFailed(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
 
     public async Task SendAccountSecuredAsync(AccountSecuredEmail email, CancellationToken cancellationToken = default)
     {

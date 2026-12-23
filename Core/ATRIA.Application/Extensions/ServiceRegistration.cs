@@ -152,6 +152,12 @@ public static class ServiceRegistration
         services.AddScoped<LoginAttemptMonitor>();         // Aynı IP'den yoğun deneme ve birden çok hesap uyarısı
 
 
+        // İki adımlı giriş
+        services.AddScoped<LoginTicketService>();          // Şifre ile kod arasındaki 10 dakikalık bilet
+        services.AddScoped<LoginCodeService>();            // Giriş kodunu gönderme ve doğrulama (SMS, istenirse e-posta)
+        services.AddScoped<LoginCompleter>();              // Oturumu açan tek yer: token'lar, son giriş, işlem kaydı
+        services.AddScoped<LoginCodeAlertNotifier>();      // Kod 5 kez yanlış: hesap sahibine e-posta
+
         services.AddScoped<PersonContactChangeService>();  // Açılmış hesapta telefon ve e-posta değişikliği: güvenlik kaydı ve bilgi e-postaları
         services.AddScoped<EmployeeDocumentsReader>();     // Özlük dosyası listesi: İK'nın kişi sayfası ve Profilim (P9)
 

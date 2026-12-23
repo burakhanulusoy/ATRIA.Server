@@ -5,6 +5,8 @@ namespace ATRIA.Application.Features.Auth.Results;
 // Başarılı girişte Angular'a dönen bilgiler.
 public class LoginResult
 {
+    // Doluysa giriş BİTMEDİ: şifre doğru, kod bekleniyor. Diğer alanlar boştur; Angular kod ekranını açar.
+    public LoginChallengeResult? TwoFactor { get; set; }
     public string AccessToken { get; set; } = string.Empty;   // Angular her istekte bunu gönderecek
     public DateTime ExpiresAt { get; set; }                   // Token'ın bitiş zamanı (UTC)
 

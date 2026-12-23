@@ -283,6 +283,23 @@
                                                                             };
                                                                         }
 
+// İki adımlı giriş: kodu sorar (geliştirmede kod API konsolunda), doğruysa oturum bilgisini döner
+async function enterLoginCode(challenge) {
+    const code = prompt(challenge.message + ' Kod API konsolunda yazıyor:');
+    if (!code) { return null; }
+    const response = await fetch('/api/auth/login/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ loginTicket: challenge.loginTicket, code: code.trim() })
+    });
+    const json = await response.json();
+    if (!response.ok) {
+        log('Kod doğrulanamadı: ' + response.status + ' ' + JSON.stringify(json.errors));
+        return null;
+    }
+    return json.data;
+}
+
                                                                         // ---------- 1) GİRİŞ ----------
                                                                         document.getElementById('login').onclick = async () => {
                                                                             const response = await fetch('/api/auth/login', {
@@ -301,7 +318,8 @@
                                                                                 log('Giriş başarısız: ' + response.status + ' ' + JSON.stringify(json.errors));
                                                                                 return;
                                                                             }
-                                                                            showLoginResult(json.data);
+                                                                            const result = json.data.twoFactor ? await enterLoginCode(json.data.twoFactor) : json.data;
+                                                                            if (result) { showLoginResult(result); }
                                                                         };
 
                                                                         // ---------- 2) BAĞLAN / KES / HAREKET ----------

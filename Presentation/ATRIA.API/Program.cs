@@ -25,6 +25,7 @@ builder.Services.AddPersistenceServices(builder.Configuration);
 builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddVerificationCodeSender(builder.Configuration, builder.Environment);   // SMS doğrulama kodu (Sms:Provider)
 builder.Services.AddTurnstileVerifier(builder.Configuration, builder.Environment);        // Bot doğrulaması (Turnstile:SecretKey, işlem kaydı 5b)
+builder.Services.AddTwoFactorSettings(builder.Configuration, builder.Environment);        // İki adımlı giriş (TwoFactor:Enabled)
 builder.Services.AddSelfHealth();   // Sistem durumu (Y1): API ve SignalR kontrolü, 5 dakikalık görev
 
 // SignalR servisleri (hub'lar, bağlantı yönetimi). Süzgeç: açık bağlantıdaki her çağrıda oturum damgası kontrolü (Profilim P5).

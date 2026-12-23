@@ -35,7 +35,7 @@ public class LoginAuditService(
     private const string UnknownText = "Bilinmiyor";
 
     // Başarılı giriş. Kayıt EKLENİR ama kaydedilmez: handler'ın refresh token'ı yazdığı SaveChanges'le birlikte gider.
-    public async Task AddSucceededAsync(AppUser user, bool rememberMe, CancellationToken cancellationToken)
+    public async Task AddSucceededAsync(AppUser user, bool rememberMe, string verificationText, CancellationToken cancellationToken)
     {
         await auditLog.AddAsync(new AuditEntry
         {
@@ -43,7 +43,11 @@ public class LoginAuditService(
             TargetType = AuditTargetType.Person,
             TargetId = user.Id,
             TargetName = user.FullName,
-            Details = [new AuditLogDetail { Label = "Beni hatırla", Value = rememberMe ? "Evet" : "Hayır" }],
+            Details =
+            [
+                new AuditLogDetail { Label = "Doğrulama", Value = verificationText },
+                new AuditLogDetail { Label = "Beni hatırla", Value = rememberMe ? "Evet" : "Hayır" }
+            ],
             CompanyId = user.CompanyId,
             ActorUserId = user.Id
         }, cancellationToken);
