@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Behaviors;
+using ATRIA.Application.Features.Ai.Services;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Features.Calls.Jobs;
@@ -201,6 +202,23 @@ public static class ServiceRegistration
         services.AddScoped<SupportNotificationService>();  // Kime hangi e-posta, kime canlı sinyal (D2)
         services.AddScoped<SupportAnswerEmailJob>();       // Giriş yapamayana cevabın e-postası (D2)
         services.AddScoped<SupportTicketJob>();            // Her gece 01:30: çözme, kapatma, silme (D2)
+
+
+        // Yapay zekâ
+        services.AddScoped<AiClient>();                    // Özelliklerin yapay zekâya ulaştığı tek yer: yedek model, masraf, uyarı
+        services.AddScoped<AiConfiguration>();             // Kullanılan anahtar ve modeller
+        services.AddScoped<AiUsageWriter>();               // Her isteğin masraf satırı
+        services.AddSingleton<AiStatusMonitor>();          // O anki durum ve e-posta sınırı, bellekte
+        services.AddScoped<AiOwnerNotifier>();             // Sorun olunca uygulama sahibine e-posta
+        services.AddScoped<AiModelTester>();               // Panelden yapılan denemeler
+        services.AddScoped<AiModelSwitcher>();             // Model değiştirme ve önceki modele dönme
+        services.AddSingleton<PendingAiKeys>();            // SMS kodu beklenen yeni anahtar, bellekte
+        services.AddScoped<AiKeyCodeSender>();             // Anahtar onay kodu
+
+
+
+
+
 
         return services;
     }

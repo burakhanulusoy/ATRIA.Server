@@ -12,5 +12,6 @@ public enum VerificationPurpose
     EmailChangeNewEmail = 6,    // P6 E-postayı değiştir, 2. kod: yeni adrese (e-posta)
     LoginSms = 7,               // İki adımlı giriş: kayıtlı telefona (SMS)
     LoginEmail = 8,             // İki adımlı giriş: SMS gelmezse kayıtlı adrese (e-posta)
-    BackupCodeRenewal = 9       // Uygulama sahibinin yedek kodlarını yenilemesi (SMS)
+    BackupCodeRenewal = 9,      // Uygulama sahibinin yedek kodlarını yenilemesi (SMS)
+    AiApiKeyChange = 10         // Uygulama sahibinin yapay zekâ anahtarını değiştirmesi (SMS)
 }

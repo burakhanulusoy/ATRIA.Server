@@ -36,7 +36,8 @@ public static class SystemHealthServiceRegistration
             .AddServiceCheck<S3HealthCheck>(MonitoredService.Documents)
             .AddServiceCheck<AzureBlobHealthCheck>(MonitoredService.Photos)
             .AddServiceCheck<SmtpHealthCheck>(MonitoredService.Email)
-            .AddServiceCheck<SmsHealthCheck>(MonitoredService.Sms);
+            .AddServiceCheck<SmsHealthCheck>(MonitoredService.Sms)
+            .AddServiceCheck<OpenAiHealthCheck>(MonitoredService.OpenAi);
 
         return services;
     }

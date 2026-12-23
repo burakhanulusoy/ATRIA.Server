@@ -94,6 +94,11 @@ public interface IEmailService
     // Uygulama sahibine: saldırı uyarısı (Yönetim paneli Y2). Kuyrukla gider (SecurityAlertNotifier).
     Task SendSecurityAlertAsync(SecurityAlertEmail email, CancellationToken cancellationToken = default);
 
+
+    // Uygulama sahibine: yapay zekâ sorunu (yedek model devrede, bakiye bitti, çalışmıyor). Kuyrukla gider (AiOwnerNotifier).
+    Task SendAiAlertAsync(AiAlertEmail email, CancellationToken cancellationToken = default);
+
+
     // ---------- DESTEK TALEPLERİ (D2) ----------
     // Uygulama sahibine: yeni talep var ya da müşteri cevap yazdı. Mesajın içeriği yazmaz.
     Task SendSupportWaitingAsync(SupportWaitingEmail email, CancellationToken cancellationToken = default);
@@ -285,6 +290,18 @@ public record SecurityAlertEmail(
     string IpAddressText,      // "203.0.113.47"
     string CompanyText,        // "Kuzey Gıda A.Ş. (son denenen)" ya da "Belli değil"
     string ProtectionText);    // Atria'nın kendiliğinden yaptığı
+
+
+// Yapay zekâ uyarısının verileri (hepsi ekrana hazır metin)
+public record AiAlertEmail(
+    string ToEmail,
+    string Title,              // "Yedek model devreye girdi"
+    string IntroText,          // "gpt-6.2-sol cevap vermedi. Toplantı özeti işi gpt-6-luna ile devam ediyor."
+    string JobText,            // "Toplantı özeti"
+    string ModelText,          // "gpt-6.2-sol"
+    string OccurredAtText,     // "23 Aralık 2026, 14:20" (Türkiye saati)
+    string WhatNowText);
+
 
 // ---------- DESTEK TALEPLERİ (D2), hepsi ekrana hazır metin ----------
 

@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223105440_mig_manager_phone_delay";
+    public override string LastMigrationId => "20261223200112_mig_ai_settings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -132,6 +132,165 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId", "OccurredAt");
 
                 b.ToTable("ActivityEvents");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AiApiKey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AddedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("EncryptedValue")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("LastFour")
+                    .IsRequired()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)");
+
+                b.Property<DateTime?>("RetiredAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("AiApiKeys");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AiModelSetting", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("EndedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("FallbackModel")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<decimal>("InputPrice")
+                    .HasPrecision(10, 6)
+                    .HasColumnType("numeric(10,6)");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Job")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Model")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<decimal?>("OutputPrice")
+                    .HasPrecision(10, 6)
+                    .HasColumnType("numeric(10,6)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("AiModelSettings");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AiUsageRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ApiKeyId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ApiKeyName")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)");
+
+                b.Property<decimal>("AudioSeconds")
+                    .HasPrecision(12, 3)
+                    .HasColumnType("numeric(12,3)");
+
+                b.Property<Guid?>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<decimal>("CostUsd")
+                    .HasPrecision(14, 8)
+                    .HasColumnType("numeric(14,8)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<decimal>("InputPrice")
+                    .HasPrecision(10, 6)
+                    .HasColumnType("numeric(10,6)");
+
+                b.Property<long>("InputTokens")
+                    .HasColumnType("bigint");
+
+                b.Property<bool>("IsFallback")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Job")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Model")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<decimal?>("OutputPrice")
+                    .HasPrecision(10, 6)
+                    .HasColumnType("numeric(10,6)");
+
+                b.Property<long>("OutputTokens")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ApiKeyId");
+
+                b.HasIndex("CreatedAt");
+
+                b.HasIndex("CompanyId", "CreatedAt");
+
+                b.ToTable("AiUsageRecords");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.AppRole", b =>
@@ -2466,6 +2625,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Company");
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AiUsageRecord", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.AppUser", b =>

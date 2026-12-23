@@ -110,6 +110,10 @@ public static class ServiceRegistration
         services.AddScoped<ISupportTicketStore, SupportTicketStore>();             // Destek talepleri (D1)
 
 
+
+        services.AddScoped<IAiUsageStore, AiUsageStore>();                         // Yapay zekâ masrafları: sadece ekleme ve okuma
+
+
         return services;
     }
 }

@@ -22,6 +22,7 @@ public class AuditInterceptor : SaveChangesInterceptor
         {
             GuardAuditLogs(eventData.Context);   // İşlem kaydı değiştirilemez; önce bu kontrol
             GuardSupportMessages(eventData.Context);   // Destek mesajları da değiştirilemez (D1)
+            GuardAiUsage(eventData.Context);           // Yapay zekâ masrafı da değiştirilemez
             var now = DateTime.UtcNow;   // Bütün kayıtlar aynı anı alsın diye bir kere okuyoruz
             ApplySoftDelete(eventData.Context, now);
             ApplyAuditTimes(eventData.Context, now);
@@ -58,6 +59,18 @@ public class AuditInterceptor : SaveChangesInterceptor
         if (changed)
         {
             throw new InvalidOperationException("Destek mesajı değiştirilemez ve silinemez.");
+        }
+    }
+
+    // Yazılmış masraf sonradan DEĞİŞMEZ: fiyat ya da model değişse de eski tutarlar olduğu gibi kalır.
+    private static void GuardAiUsage(DbContext context)
+    {
+        bool changed = context.ChangeTracker.Entries<AiUsageRecord>()
+            .Any(e => e.State == EntityState.Modified || e.State == EntityState.Deleted);
+
+        if (changed)
+        {
+            throw new InvalidOperationException("Yapay zekâ masraf kaydı değiştirilemez ve silinemez.");
         }
     }
 

@@ -112,7 +112,7 @@ public static class AdminEndpoints
         .RequireRateLimiting(RateLimitPolicies.Auth);
 
         // GET /api/admin/system-health
-        // NE YAPAR: Sistem durumu sayfası: genel durum, 9 servis ve 7 günlük geçmişi, arka plan işleri, son olaylar.
+        // NE YAPAR: Sistem durumu sayfası: genel durum, 10 servis ve 7 günlük geçmişi, arka plan işleri, son olaylar.
         //           Servislere o an BAKMAZ, 5 dakikada bir kaydedilen sonuçları okur.
         // ANGULAR: Zamanlar UTC. i. kutunun başlangıcı = historyStartsAt + i x cellHours saat.
         admin.MapGet("/system-health", async (IMediator mediator, CancellationToken cancellationToken) =>

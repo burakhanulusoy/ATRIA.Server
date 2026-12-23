@@ -1,0 +1,120 @@
+﻿using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Features.Ai.Models;
+using ATRIA.Domain.Enums;
+using Microsoft.Extensions.Logging;
+using System.Text.Json;
+
+namespace ATRIA.Application.Features.Ai.Services;
+
+// Atria'nın özelliklerinin (not alma, özet, asistan, arama) yapay zekâya ulaştığı TEK yer.
+// Doğru anahtarı ve modeli seçer, ana model cevap vermezse yedeğe geçer, masrafı yazar, sorunda uygulama sahibine haber verir.
+// Hata fırlatmaz: AiAnswer.Failure ne olduğunu söyler.
+public class AiClient(
+    IAiProvider provider,
+    AiConfiguration configuration,
+    AiUsageWriter usageWriter,
+    AiStatusMonitor status,
+    AiOwnerNotifier notifier,
+    ILogger<AiClient> logger)
+{
+    // companyId: masrafı kimin (boş: uygulama sahibinin denemesi)
+    public async Task<AiAnswer<string>> TranscribeAsync(Guid? companyId, AiTranscriptionRequest request, CancellationToken cancellationToken = default)
+    {
+        return await CallAsync(AiJob.Transcription, companyId,
+            (key, model) => provider.TranscribeAsync(key, model, request, cancellationToken));
+    }
+
+    // Cevap T'ye çevrilir; şema T'nin alanlarıyla aynı olmalı (camelCase)
+    public async Task<AiAnswer<T>> GenerateAsync<T>(AiJob job, Guid? companyId, AiGenerationRequest request, CancellationToken cancellationToken = default)
+        where T : class
+    {
+        AiAnswer<string> answer = await CallAsync(job, companyId,
+            (key, model) => provider.GenerateAsync(key, model, request, cancellationToken));
+
+        if (!answer.Succeeded)
+        {
+            return new AiAnswer<T>(null, answer.Failure);
+        }
+
+        try
+        {
+            T? value = JsonSerializer.Deserialize<T>(answer.Value!, JsonSerializerOptions.Web);
+            return value is null ? new AiAnswer<T>(null, AiFailureKind.UnreadableAnswer) : new AiAnswer<T>(value, null);
+        }
+        catch (JsonException exception)
+        {
+            // Mesaj yazılmaz: içinde cevabın bir parçası olabilir
+            logger.LogWarning("Yapay zekâ cevabı beklenen biçimde değil ({Schema}, satır {Line}).", request.SchemaName, exception.LineNumber);
+            return new AiAnswer<T>(null, AiFailureKind.UnreadableAnswer);
+        }
+    }
+
+    public async Task<AiAnswer<IReadOnlyList<float[]>>> EmbedAsync(Guid? companyId, IReadOnlyList<string> texts, CancellationToken cancellationToken = default)
+    {
+        return await CallAsync(AiJob.Search, companyId,
+            (key, model) => provider.EmbedAsync(key, model, texts, cancellationToken));
+    }
+
+    private async Task<AiAnswer<T>> CallAsync<T>(AiJob job, Guid? companyId, Func<string, string, Task<AiReply<T>>> call)
+    {
+        AiKey? key = await configuration.GetKeyAsync();
+        if (key is null)
+        {
+            return new AiAnswer<T>(default, AiFailureKind.NoKey);
+        }
+
+        AiJobModels models = await configuration.GetModelsAsync(job);
+        AiPricedModel? fallback = models.Fallback;
+        bool skipMain = fallback is not null && status.ShouldSkipMain(job, DateTime.UtcNow);
+
+        if (!skipMain)
+        {
+            (AiReply<T>? reply, AiFailureKind failure) = await TryAsync(call, key, models.Main);
+            if (reply is not null)
+            {
+                await usageWriter.WriteAsync(job, companyId, key, models.Main, isFallback: false, reply.Usage);
+                status.RecordMainWorked(job, DateTime.UtcNow);
+                return new AiAnswer<T>(reply.Value, null);
+            }
+
+            // Yanlış anahtar ve biten bakiye yedek modelde de aynıdır
+            if (fallback is null || failure is AiFailureKind.InvalidKey or AiFailureKind.NoBalance)
+            {
+                return Fail<T>(job, models.Main, failure);
+            }
+        }
+
+        (AiReply<T>? fallbackReply, AiFailureKind fallbackFailure) = await TryAsync(call, key, fallback!);
+        if (fallbackReply is null)
+        {
+            return Fail<T>(job, fallback!, fallbackFailure);
+        }
+
+        await usageWriter.WriteAsync(job, companyId, key, fallback!, isFallback: true, fallbackReply.Usage);
+        status.RecordFallbackWorked(job, mainFailed: !skipMain, DateTime.UtcNow);
+        notifier.NotifyFallback(job, models.Main.Name, fallback!.Name);
+
+        return new AiAnswer<T>(fallbackReply.Value, null);
+    }
+
+    // Reply null ise Failure geçerlidir
+    private static async Task<(AiReply<T>? Reply, AiFailureKind Failure)> TryAsync<T>(
+        Func<string, string, Task<AiReply<T>>> call, AiKey key, AiPricedModel model)
+    {
+        try
+        {
+            return (await call(key.Value, model.Name), default);
+        }
+        catch (AiProviderException exception)
+        {
+            return (null, exception.Kind);
+        }
+    }
+
+    private AiAnswer<T> Fail<T>(AiJob job, AiPricedModel model, AiFailureKind failure)
+    {
+        status.RecordFailure(job, failure, DateTime.UtcNow);
+        notifier.NotifyFailure(job, model.Name, failure);
+        return new AiAnswer<T>(default, failure);
+    }
+}

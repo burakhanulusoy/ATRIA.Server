@@ -37,11 +37,13 @@ public static class EndpointRegistrations
         app.MapAuditLogEndpoints();
         app.MapProfileEndpoints();
         app.MapAdminEndpoints();
+        app.MapAdminAiEndpoints();
         app.MapSupportEndpoints();
         // Sadece geliştirmede: örnek veri üretme ve silme (/api/dev). Canlıda tanımlanmaz.
         if (app.ServiceProvider.GetRequiredService<IWebHostEnvironment>().IsDevelopment())
         {
             app.MapDevEndpoints();
+            app.MapDevAiEndpoints();
         }
 
     }

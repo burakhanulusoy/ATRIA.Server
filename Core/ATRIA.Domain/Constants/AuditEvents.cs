@@ -107,6 +107,11 @@ public static class AuditEvents
     public static readonly AuditEventDefinition BackupCodesCreated = new("account.backup_codes_created", AuditCategory.Security, AuditSeverity.Important, "Yedek kodlar oluşturuldu");
     public static readonly AuditEventDefinition BackupCodeUsed = new("auth.backup_code_used", AuditCategory.Security, AuditSeverity.Important, "Yedek kodla giriş yapıldı");
 
+    // Yapay zekâ ayarları (uygulama sahibi)
+    public static readonly AuditEventDefinition AiApiKeyChanged = new("ai.api_key_changed", AuditCategory.Security, AuditSeverity.Important, "Yapay zekâ anahtarı değişti");
+    public static readonly AuditEventDefinition AiModelChanged = new("ai.model_changed", AuditCategory.Security, AuditSeverity.Important, "Yapay zekâ modeli değişti");
+
+
     // Doğrulama kodları (Profilim P3)
     public static readonly AuditEventDefinition VerificationFailed = new("auth.verification_failed", AuditCategory.Security, AuditSeverity.Important, "Doğrulama kodu hakkı bitti",
     "Bir doğrulama kodu 5 kez yanlış girildi; kod geçersiz sayıldı.");
@@ -141,6 +146,7 @@ public static class AuditEvents
         LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
         InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited, BotCheckFailed,
         PasswordChanged, EmailChanged, PhoneChanged, PhoneChangeScheduled, PhoneChangeCancelled, TrustedDeviceRemoved, BackupCodesCreated, BackupCodeUsed,
+        AiApiKeyChanged, AiModelChanged,
         VerificationFailed, SmsLimitReached, SmsPumpingSuspected,
         PasswordResetRequested, PasswordReset,
         SuspiciousActivityReported

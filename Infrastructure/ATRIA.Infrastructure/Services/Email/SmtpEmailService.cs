@@ -208,6 +208,11 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, EmailTemplates.PlatformOwnerName, subject, htmlBody, textBody, cancellationToken);
     }
 
+    public async Task SendAiAlertAsync(AiAlertEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.AiAlert(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, EmailTemplates.PlatformOwnerName, subject, htmlBody, textBody, cancellationToken);
+    }
 
     // Destek talepleri (D2)
     public async Task SendSupportWaitingAsync(SupportWaitingEmail email, CancellationToken cancellationToken = default)

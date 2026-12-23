@@ -342,6 +342,7 @@ public class VerificationCodeService(
             VerificationPurpose.LoginSms => "Giriş",
             VerificationPurpose.LoginEmail => "Giriş (e-posta kodu)",
             VerificationPurpose.BackupCodeRenewal => "Yedek kodları yenileme",
+            VerificationPurpose.AiApiKeyChange => "Yapay zekâ anahtarını değiştirme",
             _ => purpose.ToString()
         };
     }

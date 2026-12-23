@@ -737,6 +737,29 @@ public static class EmailTemplates
             Category: "Güvenlik uyarısı"));
     }
 
+    // ---------- YAPAY ZEKÂ UYARISI ----------
+
+    // Uygulama sahibine: yedek model devrede, bakiye bitti ya da yapay zekâ çalışmıyor
+    public static (string Subject, string HtmlBody, string TextBody) AiAlert(AiAlertEmail email, string appUrl)
+    {
+        return NotificationEmailBody(PlatformOwnerName, "Atria Yönetim paneli", appUrl, new LeaveEmailContent(
+            Subject: $"Yapay zekâ: {email.Title}",
+            Heading: email.Title,
+            Intro: email.IntroText,
+            Preheader: $"{email.JobText} · {email.OccurredAtText}",
+            Rows:
+            [
+                ("İş", email.JobText),
+                ("Model", email.ModelText),
+                ("Zaman", email.OccurredAtText)
+            ],
+            Notes: [("Şimdi ne olacak", email.WhatNowText)],
+            ButtonText: "Yapay zekâ ayarlarını aç",
+            ButtonPath: "/admin/ai-settings",
+            TableTitle: "Olay",
+            Category: "Yapay zekâ uyarısı"));
+    }
+
     // ---------- DESTEK TALEPLERİ (D2) ----------
 
     private const string SupportSenderName = "Atria Destek";

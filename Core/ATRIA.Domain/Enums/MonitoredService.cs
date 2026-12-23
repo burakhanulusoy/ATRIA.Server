@@ -12,5 +12,6 @@ public enum MonitoredService
     Photos = 6,           // Azure Blob
     Email = 7,            // SMTP
     Sms = 8,              // TurkeySMS
-    Realtime = 9          // SignalR
+    Realtime = 9,         // SignalR
+    OpenAi = 10           // Yapay zekâ
 }

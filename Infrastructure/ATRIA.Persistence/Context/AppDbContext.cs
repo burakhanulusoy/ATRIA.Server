@@ -71,6 +71,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<ServiceIncident> ServiceIncidents { get { return Set<ServiceIncident>(); } }               // Sistem durumu: kesintiler (Y1)
 
 
+
+    public DbSet<AiApiKey> AiApiKeys { get { return Set<AiApiKey>(); } }                          // Yapay zekâ anahtarları (şifreli)
+    public DbSet<AiModelSetting> AiModelSettings { get { return Set<AiModelSetting>(); } }        // Her işin modeli, değişiklik başına bir satır
+    public DbSet<AiUsageRecord> AiUsageRecords { get { return Set<AiUsageRecord>(); } }           // İstek başına masraf, değişmez
+
+
+
+
     public DbSet<ActivityEvent> ActivityEvents { get { return Set<ActivityEvent>(); } }
     public DbSet<ActivityDailySummary> ActivityDailySummaries { get { return Set<ActivityDailySummary>(); } }
 

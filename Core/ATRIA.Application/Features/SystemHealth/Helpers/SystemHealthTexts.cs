@@ -35,6 +35,7 @@ public static class SystemHealthTexts
             MonitoredService.Email => new("E-posta", "SMTP", "E-postalar bekler, düzelince gönderilir. Uyarı e-postası da gelemez."),
             MonitoredService.Sms => new("SMS", "TurkeySMS", "Doğrulama kodları gönderilemez."),
             MonitoredService.Realtime => new("Canlı bildirimler", "SignalR", "Durumlar ve mesajlar sayfa yenilenmeden güncellenmez."),
+            MonitoredService.OpenAi => new("Yapay zekâ", "OpenAI", "Not alma, özet ve asistan soruları çalışmaz."),
             _ => new(service.ToString(), string.Empty, string.Empty)
         };
     }
