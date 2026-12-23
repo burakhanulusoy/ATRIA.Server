@@ -95,6 +95,10 @@ public static class AuditEvents
     public static readonly AuditEventDefinition PhoneChanged = new("account.phone_changed", AuditCategory.Security, AuditSeverity.Important, "Telefon numarası değiştirildi");
 
 
+    // İki adımlı giriş: Profilim'den güvenilen cihaz kaldırıldı (tek ya da hepsi)
+    public static readonly AuditEventDefinition TrustedDeviceRemoved = new("account.trusted_device_removed", AuditCategory.Security, AuditSeverity.Info, "Güvenilen cihaz kaldırıldı");
+
+
     // Doğrulama kodları (Profilim P3)
     public static readonly AuditEventDefinition VerificationFailed = new("auth.verification_failed", AuditCategory.Security, AuditSeverity.Important, "Doğrulama kodu hakkı bitti",
     "Bir doğrulama kodu 5 kez yanlış girildi; kod geçersiz sayıldı.");
@@ -129,7 +133,7 @@ public static class AuditEvents
         CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, PeopleListExported, MeetingHistoryExported, AuditLogExported,
         LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
         InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited, BotCheckFailed,
-        PasswordChanged, EmailChanged, PhoneChanged,
+        PasswordChanged, EmailChanged, PhoneChanged, TrustedDeviceRemoved,
         VerificationFailed, SmsLimitReached, SmsPumpingSuspected,
         PasswordResetRequested, PasswordReset,
         SuspiciousActivityReported

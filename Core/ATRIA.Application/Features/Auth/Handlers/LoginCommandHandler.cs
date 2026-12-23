@@ -24,6 +24,7 @@ public class LoginCommandHandler(
     LoginTicketService loginTickets,
     LoginCodeService loginCodes,
     LoginCompleter loginCompleter,
+    TrustedDeviceService trustedDevices,
     LoginAuditService loginAudit)
     : IRequestHandler<LoginCommand, BaseResult<LoginResult>>
 {
@@ -141,6 +142,17 @@ public class LoginCommandHandler(
             LoginResult session = await loginCompleter.CompleteAsync(user, request.RememberMe, "Kapalı (geliştirme)", cancellationToken);
             return BaseResult<LoginResult>.Success(session);
         }
+
+        // Güvenilen cihaz (X-Trusted-Device başlığı): kod sorulmaz. LastUsedAt, LoginCompleter'ın kaydıyla yazılır.
+        DateTime now = DateTime.UtcNow;
+        TrustedDevice? trustedDevice = await trustedDevices.FindCurrentAsync(user, now, cancellationToken);
+        if (trustedDevice is not null)
+        {
+            trustedDevice.LastUsedAt = now;
+            LoginResult session = await loginCompleter.CompleteAsync(user, request.RememberMe, "Güvenilen cihaz", cancellationToken);
+            return BaseResult<LoginResult>.Success(session);
+        }
+
 
         // ---------- 7) KOD ADIMI ----------
         // Oturum burada AÇILMAZ: 10 dakikalık giriş bileti verilir ve telefona kod gider. Token'lar, son giriş zamanı ve

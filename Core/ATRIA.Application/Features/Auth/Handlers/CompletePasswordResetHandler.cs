@@ -27,6 +27,7 @@ public class CompletePasswordResetHandler(
     ISecurityTokenStore tokenStore,
     UserManager<AppUser> userManager,
     SessionTerminator sessionTerminator,
+    TrustedDeviceService trustedDevices,
     SuspiciousActivityLinks reportLinks,
     IRepository<Company> companyRepository,
     IAuditLog auditLog,
@@ -81,6 +82,8 @@ public class CompletePasswordResetHandler(
         ticket.UsedAt = now;   // Tek kullanımlık
 
         IReadOnlyList<RefreshToken> revokedTokens = await sessionTerminator.RevokeRefreshTokensAsync(user.Id, now);
+
+        await trustedDevices.RevokeAllAsync(user.Id, now, cancellationToken);   // Yeni şifreyle ilk girişte kod yeniden sorulur
 
         await auditLog.AddAsync(new AuditEntry
         {

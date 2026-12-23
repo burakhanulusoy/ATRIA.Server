@@ -96,7 +96,7 @@ public static class ServiceRegistration
         services.AddScoped<IVerificationCodeStore, VerificationCodeStore>();  // Doğrulama kodları: ekleme, sayım, geçersiz kılma, temizlik
 
         services.AddScoped<ISecurityTokenStore, SecurityTokenStore>();        // Tek kullanımlık güvenlik biletleri (şifre sıfırlama, P8 bağlantısı)
-
+        services.AddScoped<ITrustedDeviceStore, TrustedDeviceStore>();        // Güvenilen cihazlar (iki adımlı giriş)
 
         services.AddScoped<ICompanyAdminStore, CompanyAdminStore>();          // Uygulama sahibinin şirketler ekranı ve abonelik gece işi (O2)
 

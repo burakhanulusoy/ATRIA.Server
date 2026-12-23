@@ -7,6 +7,7 @@ namespace ATRIA.Infrastructure.Services.CurrentUser;
 // İsteğin IP adresini ve kısa cihaz bilgisini verir (işlem kaydı). HTTP isteği yoksa ikisi de boş.
 public class RequestContext(IHttpContextAccessor httpContextAccessor) : IRequestContext
 {
+    public const string TrustedDeviceHeader = "X-Trusted-Device";
     public IPAddress? IpAddress
     {
         get
@@ -21,6 +22,16 @@ public class RequestContext(IHttpContextAccessor httpContextAccessor) : IRequest
             }
 
             return address;
+        }
+    }
+
+    // Başlıkta gelir: adres satırına yazılsaydı sunucu günlüklerine düşerdi
+    public string? TrustedDeviceToken
+    {
+        get
+        {
+            string? token = httpContextAccessor.HttpContext?.Request.Headers[TrustedDeviceHeader].FirstOrDefault();
+            return string.IsNullOrWhiteSpace(token) ? null : token;
         }
     }
 

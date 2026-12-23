@@ -31,6 +31,7 @@ public class ChangePasswordHandler(
     ICurrentUserService currentUser,
     VerificationCodeService codeService,
     SessionTerminator sessionTerminator,
+    TrustedDeviceService trustedDevices,
     SuspiciousActivityLinks reportLinks,
     IRepository<RefreshToken> refreshTokenRepository,
     IRepository<Company> companyRepository,
@@ -87,6 +88,8 @@ public class ChangePasswordHandler(
         user.PasswordChangedAt = now;
 
         IReadOnlyList<RefreshToken> revokedTokens = await sessionTerminator.RevokeRefreshTokensAsync(user.Id, now);
+
+        await trustedDevices.RevokeOthersAsync(user.Id, now, cancellationToken);   // Bu cihazın güveni kalır (az önce kodla doğrulandı)
 
         // Bu cihazın token'ı hangisi? "Oturumum açık kalsın" ayarı yeni token'a taşınır; bulunamazsa kapalı sayılır.
         string? currentHash = string.IsNullOrWhiteSpace(request.RefreshToken) ? null : jwtService.HashRefreshToken(request.RefreshToken);

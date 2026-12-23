@@ -5,4 +5,5 @@ using MediatR;
 namespace ATRIA.Application.Features.Auth.Commands;
 
 // Girişin 2. adımı: giriş bileti (1. adımın cevabı) ve telefona ya da e-postaya gelen kod.
-public record VerifyLoginCodeCommand(string LoginTicket, string Code) : IRequest<BaseResult<LoginResult>>;
+// TrustDevice: "Bu cihaza 30 gün güven" kutusu (gönderilmezse kapalı sayılır).
+public record VerifyLoginCodeCommand(string LoginTicket, string Code, bool TrustDevice = false) : IRequest<BaseResult<LoginResult>>;

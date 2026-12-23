@@ -135,6 +135,33 @@ public static class ProfileEndpoints
         })
         .RequireRateLimiting(RateLimitPolicies.Auth);
 
+        // ---------- GÜVENİLEN CİHAZLAR (iki adımlı giriş) ----------
+        // Kişi sadece kendi cihazlarını görür ve kaldırır. Kaldırmak oturumu kapatmaz; sonraki girişte kod sorulur.
+
+        // GET /api/profile/trusted-devices   (varsa X-Trusted-Device başlığı: "Bu cihaz" etiketi için)
+        // CEVAP: [{ id, deviceName, isCurrent, trustedAt, lastUsedAt, expiresAt }]
+        // KİM: Giriş yapmış herkes. ANGULAR: Profilim > Güvenilen cihazlar.
+        profile.MapGet("/trusted-devices", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetTrustedDevicesQuery(), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // DELETE /api/profile/trusted-devices/{id}
+        // NE YAPAR: Tek cihazın güvenini siler. Başkasının cihazı 404. KİM: Giriş yapmış herkes. ANGULAR: "Kaldır".
+        profile.MapDelete("/trusted-devices/{id:guid}", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new RemoveTrustedDeviceCommand(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // DELETE /api/profile/trusted-devices
+        // NE YAPAR: Bu cihaz dahil hepsinin güvenini siler; cevap kaldırılan sayı. KİM: Giriş yapmış herkes. ANGULAR: "Hepsini kaldır".
+        profile.MapDelete("/trusted-devices", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new RemoveAllTrustedDevicesCommand(), cancellationToken);
+            return response.ToHttpResult();
+        });
 
         // ---------- TELEFONU DEĞİŞTİR (Profilim P7) ----------
         // Onaylı tasarımdaki 3 adım: şifre ve numara → e-posta kodu → numarayı onayla.

@@ -27,6 +27,7 @@ public class ConfirmSecureAccountHandler(
     SuspiciousActivityLinks links,
     UserManager<AppUser> userManager,
     SessionTerminator sessionTerminator,
+    TrustedDeviceService trustedDevices,
     AccountSecuredNotifier notifier,
     IAuditLog auditLog,
     IRequestContext requestContext) : IRequestHandler<ConfirmSecureAccountCommand, BaseResult<SecureAccountResult>>
@@ -53,6 +54,8 @@ public class ConfirmSecureAccountHandler(
         user.SecuredAt = now;
 
         IReadOnlyList<RefreshToken> revokedTokens = await sessionTerminator.RevokeRefreshTokensAsync(user.Id, now);
+
+        await trustedDevices.RevokeAllAsync(user.Id, now, cancellationToken);   // Hiçbir cihaza güvenilmez
 
         var details = new List<AuditLogDetail>
         {

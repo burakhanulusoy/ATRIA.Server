@@ -32,6 +32,7 @@ public class ConfirmPhoneChangeHandler(
     ICurrentUserService currentUser,
     PhoneChangeGuard phoneGuard,
     VerificationCodeService codeService,
+    TrustedDeviceService trustedDevices,
     SuspiciousActivityLinks reportLinks,
     IRepository<Company> companyRepository,
     IAuditLog auditLog,
@@ -79,6 +80,8 @@ public class ConfirmPhoneChangeHandler(
         string? previousPhoneNumber = user.PhoneNumber;
         user.PhoneNumber = newPhoneNumber;
         user.PhoneChangedAt = now;
+
+        await trustedDevices.RevokeOthersAsync(user.Id, now, cancellationToken);   // Bu cihazın güveni kalır (az önce kodla doğrulandı)
 
         var changes = new AuditChangeList();
         changes.TrackHidden("Telefon", previousPhoneNumber, newPhoneNumber);

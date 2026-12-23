@@ -28,7 +28,7 @@ public static class AuthEndpoints
 
 
 
-        // POST /api/auth/login/verify → { loginTicket, code } → LoginResult (token'lar)
+        // POST /api/auth/login/verify → { loginTicket, code, trustDevice } → LoginResult (token'lar, istenirse trustedDeviceToken)
         // NE YAPAR: Girişin 2. adımı. Bilet geçersizse 401, kod yanlışsa 400.
         // KİM: Herkes (token yok; kimlik biletten). ANGULAR: "Doğrulama kodunu girin" ekranı.
         auth.MapPost("/login/verify", async (VerifyLoginCodeCommand command, IMediator mediator) =>

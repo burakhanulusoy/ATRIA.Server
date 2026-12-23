@@ -33,6 +33,7 @@ public class PersonContactChangeService(
     IAuditLog auditLog,
     AuditPersonDescriber personDescriber,
     SuspiciousActivityLinks reportLinks,
+    TrustedDeviceService trustedDevices,
     IEmailQueue emailQueue)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -60,6 +61,9 @@ public class PersonContactChangeService(
         if (phoneChanged)
         {
             user.PhoneChangedAt = now;
+
+            await trustedDevices.RevokeAllAsync(user.Id, now, cancellationToken);   // Numarayı başkası değiştirdi: her cihazda kod yeniden sorulur
+
             await auditLog.AddAsync(BuildEntry(AuditEvents.PhoneChanged, "Telefon", previousPhoneNumber, user.PhoneNumber,
                 user, context, EmailSentNote), cancellationToken);
 

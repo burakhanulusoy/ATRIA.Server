@@ -15,6 +15,7 @@ public class VerifyLoginCodeHandler(
     LoginTicketService loginTickets,
     LoginCodeService loginCodes,
     LoginCompleter loginCompleter,
+    TrustedDeviceService trustedDevices,
     LoginCodeAlertNotifier alertNotifier) : IRequestHandler<VerifyLoginCodeCommand, BaseResult<LoginResult>>
 {
     public async Task<BaseResult<LoginResult>> Handle(VerifyLoginCodeCommand request, CancellationToken cancellationToken)
@@ -37,11 +38,23 @@ public class VerifyLoginCodeHandler(
         }
 
         // Bilet tek kullanımlık; değişiklik LoginCompleter'ın kaydıyla yazılır
-        ticket.Token.UsedAt = DateTime.UtcNow;
+        DateTime now = DateTime.UtcNow;
+        ticket.Token.UsedAt = now;
 
         string verificationText = verification.Channel == VerificationChannel.Sms ? "SMS kodu" : "E-posta kodu";
+
+        // "Bu cihaza 30 gün güven": cihaz da LoginCompleter'ın kaydıyla yazılır. İlk girişte kutu yok, gelse de sayılmaz.
+        IssuedDeviceTrust? trust = null;
+        if (request.TrustDevice && TrustedDeviceService.CanTrust(ticket.User))
+        {
+            trust = trustedDevices.Trust(ticket.User, now);
+            verificationText += ", cihaza 30 gün güvenildi";
+        }
+
         LoginResult result = await loginCompleter.CompleteAsync(
             ticket.User, ticket.Token.IsRememberMe, verificationText, cancellationToken);
+        result.TrustedDeviceToken = trust?.Value;
+        result.TrustedDeviceExpiresAt = trust?.ExpiresAt;
 
         return BaseResult<LoginResult>.Success(result);
     }

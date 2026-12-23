@@ -31,7 +31,8 @@ public class ActivitySummaryJob(
     IAuditLogStore auditLogStore,
     IAuditLog auditLog,
     IVerificationCodeStore verificationCodeStore,
-     ISecurityTokenStore securityTokenStore,
+    ISecurityTokenStore securityTokenStore,
+    ITrustedDeviceStore trustedDeviceStore,
     ILogger<ActivitySummaryJob> logger)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -112,6 +113,22 @@ public class ActivitySummaryJob(
         {
             failedCount++;
             logger.LogError(exception, "Eski güvenlik biletleri silinemedi.");
+        }
+
+        // Güvenilen cihazlar: süresi 7 günden önce dolmuş ya da kaldırılmış olanlar
+        try
+        {
+            DateTime devicesBeforeUtc = DateTime.UtcNow.AddDays(-VerificationRules.RetentionDays);
+            int devices = await trustedDeviceStore.DeleteInactiveBeforeAsync(devicesBeforeUtc, cancellationToken);
+            if (devices > 0)
+            {
+                logger.LogInformation("Saklama temizliği: {Count} güvenilen cihaz silindi", devices);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            failedCount++;
+            logger.LogError(exception, "Eski güvenilen cihazlar silinemedi.");
         }
 
 
