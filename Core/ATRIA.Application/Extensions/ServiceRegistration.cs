@@ -217,6 +217,8 @@ public static class ServiceRegistration
 
         services.AddScoped<CompanyAiAccess>();             // Bu şirkette yapay zekâ çalışır mı? Kuralın tek yeri
         services.AddScoped<AiLimitAlerter>();              // Harcama uyarıları: %80, %100, birden artış, toplam sınır
+        services.AddScoped<AiSpikeCalculator>();           // "Bugün normalinin 3 katı" hesabı
+        services.AddScoped<AiCostReportBuilder>();         // Masraf sayfası ve Excel'in verisi
         services.AddScoped<CompanyAiAdmin>();              // Uygulama sahibi: aç, durdur, sınır, ek hak
         services.AddScoped<AiLimitEditor>();               // Paket sınırları ve "Hepsini durdur"
         services.AddScoped<CompanyAiConsentService>();     // Müdürün kararı

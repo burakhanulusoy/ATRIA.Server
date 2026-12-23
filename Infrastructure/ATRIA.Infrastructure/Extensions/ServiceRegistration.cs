@@ -222,6 +222,7 @@ public static class ServiceRegistration
         services.AddSingleton<ILeaveLedgerExcelExporter, LeaveLedgerExcelExporter>();     // Yıllık izin defteri Excel'i
 
         services.AddSingleton<IAuditLogExcelExporter, AuditLogExcelExporter>();           // İşlem kaydı Excel'i
+        services.AddSingleton<IAiCostExcelExporter, AiCostExcelExporter>();               // Yapay zekâ masrafları Excel'i
 
         return services;
     }

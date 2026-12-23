@@ -16,6 +16,7 @@ namespace ATRIA.Application.Features.Ai.Services;
 // Şirketi durdurmak buranın işi değil: sınır dolunca CompanyAiAccess kendiliğinden "LimitReached" der.
 public class AiLimitAlerter(
     CompanyAiAccess access,
+    AiSpikeCalculator spikeCalculator,
     IAiUsageStore usageStore,
     IRepository<AiLimitAlert> alertRepository,
     IUnitOfWork unitOfWork,
@@ -23,11 +24,6 @@ public class AiLimitAlerter(
     IOptions<SystemHealthOptions> healthOptions,
     ILogger<AiLimitAlerter> logger)
 {
-    private const int SpikeMultiplier = 3;
-    private const decimal SpikeMinimumUsd = 1;     // Birkaç sentlik artış için e-posta gitmesin
-    private const int SpikeCompareDays = 14;
-    private const int SpikeMinimumDays = 3;        // Yeni şirketin "normali" henüz belli değil
-
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     public async Task CheckAsync(Guid companyId, CancellationToken cancellationToken = default)
@@ -65,26 +61,15 @@ public class AiLimitAlerter(
 
     private async Task CheckSpikeAsync(CompanyAiState state, CancellationToken cancellationToken)
     {
-        DateOnly today = AppTimeZone.TodayInTurkey();
-        DateTime todayStart = AppTimeZone.TurkeyDayStartUtc(today);
-        decimal spentToday = await usageStore.GetTotalAsync(state.Company.Id, todayStart, cancellationToken);
-        if (spentToday < SpikeMinimumUsd)
+        AiSpike? spike = await spikeCalculator.FindAsync(state.Company.Id, cancellationToken);
+        if (spike is null)
         {
             return;
         }
 
-        // Harcama olmayan günler (hafta sonu) ortalamayı düşürmesin diye sayılmaz
-        DateTime compareStart = AppTimeZone.TurkeyDayStartUtc(today.AddDays(-SpikeCompareDays));
-        (decimal total, int dayCount) = await usageStore.GetSpentDaysAsync(state.Company.Id, compareStart, todayStart, cancellationToken);
-        if (dayCount < SpikeMinimumDays || spentToday < total / dayCount * SpikeMultiplier)
-        {
-            return;
-        }
-
-        decimal average = total / dayCount;
-        await SendOnceAsync(state.Company.Id, AiLimitAlertKind.SpendingSpike, today, state.LimitUsd, state.Company.Name, state.SpentUsd,
-            title: $"{state.Company.Name} bugün normalinin {Math.Floor(spentToday / average)} katını harcadı",
-            intro: $"Bugün {AiMoney.Format(spentToday)}, normal günü {AiMoney.Format(average)}. Uzun bir toplantı olabilir.",
+        await SendOnceAsync(state.Company.Id, AiLimitAlertKind.SpendingSpike, AppTimeZone.TodayInTurkey(), state.LimitUsd, state.Company.Name, state.SpentUsd,
+            title: $"{state.Company.Name} bugün normalinin {Math.Floor(spike.TodayUsd / spike.AverageUsd)} katını harcadı",
+            intro: $"Bugün {AiMoney.Format(spike.TodayUsd)}, normal günü {AiMoney.Format(spike.AverageUsd)}. Uzun bir toplantı olabilir.",
             whatNow: "Beklemediğiniz bir şeyse şirketin yapay zekâsını masraflar sayfasından durdurabilirsiniz.");
     }
 

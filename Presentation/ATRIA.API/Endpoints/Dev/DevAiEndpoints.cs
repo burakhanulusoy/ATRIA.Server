@@ -90,7 +90,7 @@ public static class DevAiEndpoints
 
             await usageStore.AddAndSaveAsync(new AiUsageRecord
             {
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow.AddDays(-(request.DaysAgo ?? 0)),
                 CompanyId = company.Id,
                 Job = AiJob.Summary,
                 Model = "deneme",
@@ -109,8 +109,8 @@ public static class DevAiEndpoints
 // CompanyCode boşsa masraf şirketsiz yazılır; doluysa şirketin durumu ve hakkı da kontrol edilir
 public record DevAiRunRequest(AiFailureKind? Failure, string? CompanyCode);
 
-public record DevAiSpendRequest(string CompanyCode, decimal AmountUsd);
-
+// DaysAgo: harcama kaç gün önceye yazılsın (geçen ayla karşılaştırmayı denemek için); boşsa bugün
+public record DevAiSpendRequest(string CompanyCode, decimal AmountUsd, int? DaysAgo);
 public record DevAiText(string Text);
 
 public record DevAiRunResult(string? Text, AiFailureKind? Failure, bool UsedFallback);

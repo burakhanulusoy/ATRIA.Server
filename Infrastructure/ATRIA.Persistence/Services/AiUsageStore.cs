@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Domain.Entities;
 using ATRIA.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -44,4 +45,34 @@ public class AiUsageStore(AppDbContext context) : IAiUsageStore
         return (total, dayCount);
     }
 
+    public async Task<IReadOnlyList<AiCostRow>> GetCostRowsAsync(
+        DateTime fromUtc, DateTime toUtc, Guid? companyId = null, CancellationToken cancellationToken = default)
+    {
+        // Toplama veritabanında yapılır: ayda on binlerce istek olsa da birkaç yüz satır gelir
+        var groups = await context.AiUsageRecords
+            .Where(r => r.CreatedAt >= fromUtc && r.CreatedAt < toUtc && (companyId == null || r.CompanyId == companyId))
+            .GroupBy(r => new { r.CompanyId, r.Job, r.Model, r.ApiKeyId, r.ApiKeyName, Day = r.CreatedAt.AddHours(3).Date })
+            .Select(g => new
+            {
+                g.Key.CompanyId,
+                g.Key.Job,
+                g.Key.Model,
+                g.Key.ApiKeyId,
+                g.Key.ApiKeyName,
+                g.Key.Day,
+                RequestCount = g.Count(),
+                CostUsd = g.Sum(r => r.CostUsd)
+            })
+            .ToListAsync(cancellationToken);
+
+        return groups
+            .Select(g => new AiCostRow(
+                g.CompanyId, g.Job, g.Model, g.ApiKeyId, g.ApiKeyName, DateOnly.FromDateTime(g.Day), g.RequestCount, g.CostUsd))
+            .ToList();
+    }
+
+    public async Task<DateTime?> GetFirstRecordAtAsync(CancellationToken cancellationToken = default)
+    {
+        return await context.AiUsageRecords.MinAsync(r => (DateTime?)r.CreatedAt, cancellationToken);
+    }
 }

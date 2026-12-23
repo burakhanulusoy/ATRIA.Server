@@ -128,6 +128,34 @@ public static class AdminAiEndpoints
             return response.ToHttpResult();
         });
 
+        // GET /api/admin/ai/costs?month=2026-12-01   (month boşsa bu ay)
+        // NE YAPAR: Yapay zekâ masrafları sayfası: özet kartları, şirketler tablosu, günlük grafik, işe/modele/anahtara göre dağılım,
+        //           bugün harcaması birden artan şirketler. Kimin ne sorduğu ve cevaplar burada YOK.
+        // ANGULAR: Satır açılınca /costs/companies/{id} istenir. Ay seçici firstMonth'tan bu aya kadar.
+        ai.MapGet("/costs", async ([AsParameters] GetAiCostsQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // GET /api/admin/ai/costs/companies/{id}?month=2026-12-01
+        // NE YAPAR: Tabloda şirkete tıklayınca: gün gün harcama, nereden geldiği, sınır, ek hak, müdürün kararı.
+        ai.MapGet("/costs/companies/{id:guid}", async (Guid id, DateOnly? month, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetAiCompanyCostQuery(id, month), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // GET /api/admin/ai/costs/excel?month=2026-12-01
+        // NE YAPAR: Seçilen ayın Excel'i, iki sayfa: "Şirketler" ve "Günlük".
+        ai.MapGet("/costs/excel", async ([AsParameters] ExportAiCostsQuery query, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(query, cancellationToken);
+            return response.ToFileResult();   // Hata varsa JSON hata cevabı, yoksa dosya
+        });
+
 
         // GET /api/admin/ai/companies/{id}
         // NE YAPAR: Şirketin yapay zekâ durumu, bu ayki harcaması ve hakkı, müdürün kararı, bekleyen ek kullanım isteği.

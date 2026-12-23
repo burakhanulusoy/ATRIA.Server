@@ -33,19 +33,44 @@ public class CompanyAiAccess(
         List<AiExtraAllowance> extras = await extraRepository.GetWhereAsync(e => e.CompanyId == companyId && e.Month == month);
         decimal spent = await usageStore.GetTotalAsync(companyId, AiMonth.StartUtc(month), cancellationToken);
 
-        AiConsent? consent = consents.OrderByDescending(c => c.CreatedAt).FirstOrDefault();
-        decimal baseLimit = setting?.CustomMonthlyLimitUsd ?? limits.LimitFor(company.Plan);
-        decimal extra = extras.Sum(e => e.AmountUsd);
-        bool isLimitReached = spent >= baseLimit + extra;
+        return Build(company, setting, consents, extras, limits, spent, month, checkLimit: true);
+    }
 
-        return new CompanyAiState(
-            company, setting, consent, FindStatus(setting, consent, limits, isLimitReached), spent, baseLimit, extra, month.AddMonths(1));
+    // Masraf sayfası: bütün şirketler, seçilen ayın harcaması ve ek haklarıyla. Durum her zaman BUGÜNKÜ durumdur:
+    // geçmiş bir ayda sınırın dolmuş olması şirketi bugün durdurmaz (isCurrentMonth false).
+    public async Task<IReadOnlyList<CompanyAiState>> GetAllAsync(
+        DateOnly month, bool isCurrentMonth, IReadOnlyDictionary<Guid, decimal> spentByCompany)
+    {
+        List<Company> companies = await companyRepository.GetAllAsync();
+        AiLimitSettings limits = await GetLimitsAsync();
+        Dictionary<Guid, CompanyAiSetting> settings = (await settingRepository.GetAllAsync()).ToDictionary(s => s.CompanyId);
+        ILookup<Guid, AiConsent> consents = (await consentRepository.GetAllAsync()).ToLookup(c => c.CompanyId);
+        ILookup<Guid, AiExtraAllowance> extras = (await extraRepository.GetWhereAsync(e => e.Month == month)).ToLookup(e => e.CompanyId);
+
+        return companies
+            .Select(c => Build(
+                c, settings.GetValueOrDefault(c.Id), consents[c.Id], extras[c.Id], limits,
+                spentByCompany.GetValueOrDefault(c.Id), month, checkLimit: isCurrentMonth))
+            .ToList();
     }
 
     // Hiç değiştirilmediyse varsayılanlar
     public async Task<AiLimitSettings> GetLimitsAsync()
     {
         return await limitRepository.GetFirstAsync(_ => true) ?? new AiLimitSettings();
+    }
+
+    private static CompanyAiState Build(
+        Company company, CompanyAiSetting? setting, IEnumerable<AiConsent> consents, IEnumerable<AiExtraAllowance> extras,
+        AiLimitSettings limits, decimal spent, DateOnly month, bool checkLimit)
+    {
+        AiConsent? consent = consents.OrderByDescending(c => c.CreatedAt).FirstOrDefault();
+        decimal baseLimit = setting?.CustomMonthlyLimitUsd ?? limits.LimitFor(company.Plan);
+        decimal extra = extras.Sum(e => e.AmountUsd);
+        bool isLimitReached = checkLimit && spent >= baseLimit + extra;
+
+        return new CompanyAiState(
+            company, setting, consent, FindStatus(setting, consent, limits, isLimitReached), spent, baseLimit, extra, month.AddMonths(1));
     }
 
     private static CompanyAiStatus FindStatus(CompanyAiSetting? setting, AiConsent? consent, AiLimitSettings limits, bool isLimitReached)
