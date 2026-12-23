@@ -7,7 +7,7 @@ public interface IUnitOfWork
 {
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
-    // YENİ: Verilen işlemi TEK bir transaction içinde çalıştırır.
+    // Verilen işlemi TEK bir transaction içinde çalıştırır.
     // İşlemin içindeki bütün kayıtlar (UserManager'ın kendi kayıtları dahil) ya birlikte kalıcı olur ya birlikte geri alınır.
     // Kullanım:
     //     await unitOfWork.ExecuteInTransactionAsync(async () =>

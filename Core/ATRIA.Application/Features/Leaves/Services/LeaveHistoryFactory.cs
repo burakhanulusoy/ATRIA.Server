@@ -26,7 +26,7 @@ public class LeaveHistoryFactory(UserManager<AppUser> userManager)
         };
     }
 
-    // (YENİ) İşlemi yapanın o anki adı ve rolü. Bakiye düzeltmesi ve hak değişikliği kayıtları da bunu kullanır.
+    // İşlemi yapanın o anki adı ve rolü. Bakiye düzeltmesi ve hak değişikliği kayıtları da bunu kullanır.
     public async Task<LeaveActor> GetActorAsync(Guid actorId)
     {
         // FindByIdAsync önce EF'in elindeki (aynı istekte zaten yüklenmiş) kullanıcıya bakar;
@@ -41,5 +41,5 @@ public class LeaveHistoryFactory(UserManager<AppUser> userManager)
     }
 }
 
-// (YENİ) İşlemi yapan: ad ve rol anahtarı ("HumanResources")
+// İşlemi yapan: ad ve rol anahtarı ("HumanResources")
 public record LeaveActor(string Name, string Role);

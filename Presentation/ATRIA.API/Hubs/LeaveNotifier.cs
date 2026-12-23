@@ -15,7 +15,7 @@ public class LeaveNotifier(IHubContext<AppHub, IAppClient> hubContext) : ILeaveN
     }
 
 
-    // (YENİ) Bakiye değişti: sadece o kişiye (bütün açık sekmeleri)
+    // Bakiye değişti: sadece o kişiye (bütün açık sekmeleri)
     public async Task LeaveBalanceChangedAsync(Guid userId, LeaveBalanceChangedMessage message)
     {
         await hubContext.Clients.User(userId.ToString()).LeaveBalanceChanged(message);

@@ -83,17 +83,11 @@ public interface IReportReadService
     Task<IReadOnlyList<ReportTaskRow>> GetTasksForReportAsync(
         Guid companyId, Guid userId, DateOnly from, DateOnly to, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default);
 
-
-
-
-
     // Şirket raporunun Excel'i, görev sütunları (kişiler için tek sorgu): tamamlanma anı [fromUtc, toUtc) içinde olan
     // tamamlanmış görevler ve bugün itibarıyla geciken görevler (Görevlerim'de görünenler)
     Task<IReadOnlyList<ReportPersonTaskRow>> GetTaskRowsForPeopleAsync(
         Guid companyId, IReadOnlyCollection<Guid> userIds, DateTime fromUtc, DateTime toUtc, DateOnly today,
         CancellationToken cancellationToken = default);
-
-
 
     // ---------- İzin defteri ----------
 
@@ -110,8 +104,6 @@ public interface IReportReadService
     Task<IReadOnlyList<LedgerAdjustmentRow>> GetLedgerAdjustmentsAsync(
         Guid companyId, IReadOnlyCollection<Guid> userIds, int year, CancellationToken cancellationToken = default);
 
-
-
 }
 
 public record DailySummaryRow(
@@ -126,9 +118,6 @@ public record DailySummaryRow(
     DateTime? FirstOnlineAt,
         DateTime? LastOnlineAt,
     int[] HourlyOnlineMinutes);
-
-
-
 
 public record ReportScopePerson(
     Guid UserId,
@@ -183,8 +172,6 @@ public record LedgerAdjustmentRow(Guid UserId, decimal Days, string Reason, stri
 
 // Şirket raporunun Excel'i için görev satırı (kişi başına sayılar bellekte hesaplanır)
 public record ReportPersonTaskRow(Guid UserId, DateOnly DueDate, WorkTaskStatus Status, DateTime? CompletedAt);
-
-
 
 public record ActivityEventRow(Guid UserId, ActivityState State, DateTime OccurredAt);
 

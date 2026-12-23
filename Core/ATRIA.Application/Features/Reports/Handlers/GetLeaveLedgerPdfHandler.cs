@@ -43,8 +43,6 @@ public class GetLeaveLedgerPdfHandler(
         LeaveLedgerDocument document = await ledgerBuilder.BuildAsync(company, target.People, year, target.ScopeName, cancellationToken);
         string fileName = ReportFileName.ForLeaveLedger(year, target.FileNamePart, "pdf");
 
-
-
         // İşlem kaydı (kendi defteri hariç). Kayıt yazılamazsa dosya verilmez.
         if (request.UserId != currentUser.UserId)
         {

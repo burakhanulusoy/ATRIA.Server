@@ -3,9 +3,8 @@ using ATRIA.Domain.Enums;
 
 namespace ATRIA.Application.Contracts.Realtime;
 
-// Sunucunun TARAYICIDA çağırdığı metotlar (SignalR "client" metotları).
-// Sunucunun TARAYICIDA çağırdığı metotlar (ofis + mesajlaşma; her modül kendi metotlarını ekler).
-// Application katmanında duruyor: ileride handler'lar da (durum değiştirme gibi) aynı arayüzle yayın yapacak.
+// Sunucunun TARAYICIDA çağırdığı metotlar (SignalR "client" metotları); her modül kendi metotlarını ekler.
+// Handler'lar bunu doğrudan çağırmaz: I...Notifier arayüzlerini kullanır, yayını API'deki notifier'lar yapar.
 public interface IAppClient
 {
     // "Şu kişinin durumu şu oldu". Angular ofis görünümünde ilgili masayı günceller.
@@ -25,14 +24,12 @@ public interface IAppClient
 
     Task PinsChanged(PinsChangedMessage message);
 
-    // (YENİ) Bir izin talebinin durumu değişti (açıldı, onaylandı, reddedildi).
+    // Bir izin talebinin durumu değişti (açıldı, onaylandı, reddedildi).
     // Angular: "İzinlerim" listesini, "İzin onayları" listesini/takvimini ve menüdeki bekleyen sayısını yeniler.
     // Mesajda kişisel ayrıntı yok; ekran güncel veriyi API'den kendisi ister (yetki kontrolü de orada yapılır).
     Task LeaveRequestChanged(LeaveRequestChangedMessage message);
 
-
-
-    // (YENİ) Kişinin izin bakiyesi değişti (İK düzeltmesi ya da yıllık hak değişikliği).
+    // Kişinin izin bakiyesi değişti (İK düzeltmesi ya da yıllık hak değişikliği).
     // Angular: "İzinlerim" ekranındaki bakiye kartını yeniden ister.
     Task LeaveBalanceChanged(LeaveBalanceChangedMessage message);
 
@@ -55,8 +52,6 @@ public interface IAppClient
     // (Yöneticiye) davetli kişi daveti reddetti
     Task MeetingInvitationDeclined(MeetingInvitationDeclinedMessage message);
 
-
-
     // (İçeridekilere) Yönetici toplantıyı herkes için bitirdi ya da oda kendiliğinden kapandı.
     // Angular odadan çıkar ve "Toplantı sona erdi" gösterir (LiveKit odası da kapanır; bu mesaj ikinci güvence).
     Task MeetingEnded(MeetingEndedMessage message);
@@ -69,8 +64,6 @@ public interface IAppClient
 
     // (İçeridekilere) Toplantı sohbetinde yeni mesaj
     Task MeetingChatMessageCreated(MeetingChatMessage message);
-
-
 
     // (İçeridekilere) Yönetici değişti: devredildi, eski yönetici ayrıldı ya da bağlantısı kopup 60 saniyede dönmedi.
     // Angular: "Zeynep'in bağlantısı koptu, yönetici artık Ahmet" bildirimi; yeni yöneticiye yönetim düğmeleri gelir.
@@ -85,11 +78,6 @@ public interface IAppClient
     // Şimdilik sadece canlı bildirim; Atria Asistan gelince kalıcı mesaj olacak.
     Task MeetingTasksAutoCancelled(MeetingTasksAutoCancelledMessage message);
 
-
-
-
-
-
     // ---------- GÖREV ONAYI ----------
     // (Onaylayıcılara) Onay bekleyen görev listesi değişti: biri "Yaptım" dedi, geri aldı ya da başka bir onaylayıcı karar verdi.
     // Angular "Onay bekleyen görevler" listesini ve sayacını API'den yeniden ister.
@@ -97,8 +85,6 @@ public interface IAppClient
 
     // (Görevin sahibine) Görev onaylandı ya da iade edildi (iade notuyla). Görevlerim yenilenir.
     Task TaskReviewed(TaskReviewedMessage message);
-
-
 
     // ---------- BİREBİR ARAMA ----------
     // (Arananın bütün sekmelerine) Arama geliyor: "Ahmet Yılmaz arıyor" penceresi (Aç / Reddet), zil sesi.
@@ -112,9 +98,6 @@ public interface IAppClient
     // Sohbetteki not ayrıca MessageCreated ile gelir.
     Task CallEnded(CallEndedMessage message);
 
-
-
-
     // ---------- OTURUM (Profilim P5) ----------
     // (Kişinin bütün sekmelerine) Oturumların değişti: şifre değişti, sıfırlandı ya da hesap kapandı.
     // Angular token'ını yeniler; eski oturumsa yenileme 401 alır ve giriş ekranına döner. Mesajda bilgi yok.
@@ -125,16 +108,10 @@ public interface IAppClient
     // Angular bildirim gösterir, Kişiler listesini ve açıksa kişinin sayfasını yeniler. Ayrıntı API'den okunur.
     Task AccountSecured(AccountSecuredMessage message);
 
-
-
-
     // ---------- DESTEK (D2) ----------
     // (Talebi açana ve müdürlere) Destek talebi değişti: cevap geldi, çözüldü. Angular listeyi, açıksa talebi ve
     // menüdeki sayıyı API'den yeniden ister. İç notta gönderilmez.
     Task SupportTicketChanged(SupportTicketChangedMessage message);
-
-
-
 
 }
 
@@ -143,17 +120,15 @@ public record PresenceChangedMessage(Guid UserId, PresenceStatus Status);
 
 public record LayoutChangedMessage(Guid DepartmentId);
 
-// (YENİ) LeaveRequestId: değişen talep. UserId: talep sahibi. Status: yeni durum. Action: ne oldu.
+// LeaveRequestId: değişen talep. UserId: talep sahibi. Status: yeni durum. Action: ne oldu.
 public record LeaveRequestChangedMessage(Guid LeaveRequestId, Guid UserId, LeaveStatus Status, LeaveAction Action);
 
 
 public record TaskApprovalsChangedMessage(Guid TaskId);
 public record TaskReviewedMessage(Guid TaskId, string Title, bool Approved, string? Note, string ReviewerName);
 
-// (YENİ) UserId: bakiyesi değişen kişi. Year: değişikliğin ilgili olduğu yıl.
+// UserId: bakiyesi değişen kişi. Year: değişikliğin ilgili olduğu yıl.
 public record LeaveBalanceChangedMessage(Guid UserId, int Year);
-
-
 
 // ---------- TOPLANTILAR ----------
 public record MeetingsChangedMessage(Guid MeetingId);
@@ -171,8 +146,6 @@ public record MeetingChatMessage(Guid MeetingId, Guid MessageId, Guid SenderId, 
 
 public record MeetingOwnerChangedMessage(Guid MeetingId, Guid NewOwnerId, string NewOwnerName, string PreviousOwnerName, MeetingOwnerChangeReason Reason);
 
-
-
 public record MeetingTasksChangedMessage(Guid MeetingId);
 public record MeetingTasksAutoCancelledMessage(Guid MeetingId, string Title, int CancelledCount);
 
@@ -182,13 +155,8 @@ public record CallIncomingMessage(Guid CallId, Guid ConversationId, Guid CallerI
 public record CallAcceptedMessage(Guid CallId);
 public record CallEndedMessage(Guid CallId, CallOutcome Outcome, CallEndReason Reason, Guid? EndedById);
 
-
-
 // ---------- OTURUM VE HESAP GÜVENLİĞİ ----------
 public record AccountSecuredMessage(Guid UserId);
-
-
-
 
 // ---------- DESTEK ----------
 public record SupportTicketChangedMessage(Guid TicketId);   // OwnerHub da aynısını gönderir

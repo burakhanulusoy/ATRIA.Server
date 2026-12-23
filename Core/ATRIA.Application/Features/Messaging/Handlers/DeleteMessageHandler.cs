@@ -73,7 +73,7 @@ public class DeleteMessageHandler(
                 reactionRepository.Delete(reaction);
             }
 
-            // (YENİ) Dosyalar: kayıtları silinir (soft delete), S3'teki dosyalar kayıttan SONRA silinir
+            // Dosyalar: kayıtları silinir (soft delete), S3'teki dosyalar kayıttan SONRA silinir
             var attachments = await attachmentRepository.GetWhereAsync(a => a.MessageId == message.Id);
             foreach (MessageAttachment attachment in attachments)
             {

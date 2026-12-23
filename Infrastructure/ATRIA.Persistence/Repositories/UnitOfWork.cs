@@ -14,7 +14,6 @@ public class UnitOfWork(AppDbContext context) : IUnitOfWork
     }
 
 
-    // YENİ
     public async Task ExecuteInTransactionAsync(Func<Task> operation, CancellationToken cancellationToken = default)
     {
         // 1) Transaction'ı aç. Bundan sonra bu context üzerinden yapılan her kayıt bu pakete girer.

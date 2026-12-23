@@ -49,5 +49,3 @@ public record TeamTaskRow(
     Guid? MeetingId,
     string? MeetingTitle);
 
-
-

@@ -8,9 +8,7 @@ public static class ClaimNames
 {
     public const string CompanyId = "companyId";
 
-
-
-    // YENİ: İlk giriş adımları (KVKK onayı, şifre belirleme) bitmediyse token'a "true" olarak eklenir.
+    // İlk giriş adımları (KVKK onayı, şifre belirleme) bitmediyse token'a "true" olarak eklenir.
     // Böyle bir token'la sadece ilk giriş endpoint'leri çalışır; diğer her yer 403 döner.
     public const string SetupRequired = "setupRequired";
 
@@ -18,13 +16,5 @@ public static class ClaimNames
     // şifre değişince, sıfırlanınca ya da hesap kapanınca eski token'lar hemen düşer (Profilim P5).
     public const string SecurityStamp = "sstamp";
 
-
-
-
 }
-
-
-
-
-
 

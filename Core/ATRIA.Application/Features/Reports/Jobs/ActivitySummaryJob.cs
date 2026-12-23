@@ -18,7 +18,7 @@ namespace ATRIA.Application.Features.Reports.Jobs;
 //      geriye). Nereye kadar özetlendiği Company.ActivitySummarizedThrough'da. İlk çalışmada şirketin ilk aktiflik
 //      kaydının gününden başlar (modül açılmadan önceye gidilmez).
 //   2) Saklama süresi dolan ham kayıtları ve özetleri GERÇEKTEN siler (şirketin rapor ayarları; KVKK).
-//   3) (YENİ) Saklama süresi dolan işlem kayıtlarını siler; bir şey silindiyse bunu da işlem kaydına yazar.
+//   3) Saklama süresi dolan işlem kayıtlarını siler; bir şey silindiyse bunu da işlem kaydına yazar.
 // Şirketler bitince şirketsiz işlem kayıtlarını (yanlış şirket koduyla giriş denemesi) sabit 24 aya göre siler.
 // En sonda 7 günden eski doğrulama kodlarını (Profilim P3) ve süresi 7 günden önce dolmuş güvenlik biletlerini (P4) siler.
 // Tekrar çalışması güvenli: aynı gün yeniden özetlenirse satırlar üzerine yazılır, silinen bir daha silinmez.
@@ -55,7 +55,7 @@ public class ActivitySummaryJob(
             {
                 await SummarizeMissingDaysAsync(company, yesterday, cancellationToken);
                 await DeleteExpiredAsync(company, today, cancellationToken);
-                await DeleteExpiredAuditLogsAsync(company, today, cancellationToken);   // (YENİ)
+                await DeleteExpiredAuditLogsAsync(company, today, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -64,7 +64,7 @@ public class ActivitySummaryJob(
             }
         }
 
-        // (YENİ) Şirketsiz işlem kayıtları: hiçbir şirketin ayarı yok, süre sabit
+        // Şirketsiz işlem kayıtları: hiçbir şirketin ayarı yok, süre sabit
         try
         {
             DateTime unownedBeforeUtc = AppTimeZone.TurkeyDayStartUtc(today.AddMonths(-ReportLimits.UnownedAuditLogRetentionMonths));
@@ -79,8 +79,6 @@ public class ActivitySummaryJob(
             failedCount++;
             logger.LogError(exception, "Şirketsiz işlem kayıtları silinemedi.");
         }
-
-
 
         // Doğrulama kodları: şirketten bağımsız, 7 günden eskiler (günlük sınır 24 saate bakar; fazlası geriye bakmak için)
         try
@@ -191,7 +189,7 @@ public class ActivitySummaryJob(
         }
     }
 
-    // (YENİ) Saklama süresi dolan işlem kayıtları (şirketin rapor ayarı, varsayılan 24 ay). Gece işi tekrar çalışırsa
+    // Saklama süresi dolan işlem kayıtları (şirketin rapor ayarı, varsayılan 24 ay). Gece işi tekrar çalışırsa
     // silinecek bir şey kalmadığı için ikinci kez kayıt yazılmaz.
     private async Task DeleteExpiredAuditLogsAsync(Company company, DateOnly today, CancellationToken cancellationToken)
     {

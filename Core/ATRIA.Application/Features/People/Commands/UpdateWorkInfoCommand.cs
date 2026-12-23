@@ -15,7 +15,7 @@ public record UpdateWorkInfoCommand(
     ContractType? ContractType,       // Belirsiz süreli / belirli süreli
     DateOnly? ContractEndDate,        // Sadece belirli süreli sözleşmede
        int AnnualLeaveDays,
-    // (YENİ) Hesabı açılmış kişinin yıllık hakkı DEĞİŞİYORSA zorunlu gerekçe ve geçerli olacağı yıl (boşsa bu yıl).
+    // Hesabı açılmış kişinin yıllık hakkı DEĞİŞİYORSA zorunlu gerekçe ve geçerli olacağı yıl (boşsa bu yıl).
     // Taslakta (hesap açılmadan) hak serbestçe girilir; bu alanlar gerekmez.
     string? AnnualLeaveChangeReason = null,
     int? AnnualLeaveEffectiveYear = null) : IRequest<BaseResult<bool>>;

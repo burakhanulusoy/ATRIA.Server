@@ -56,7 +56,7 @@ public class MarkConversationReadHandler(
         member.LastReadSequence = sequence;
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // (YENİ) Canlı yayın:
+        // Canlı yayın:
         // - Özel sohbet: iki üye (karşı tarafın tikleri maviye döner, benim diğer sekmelerimin rozeti söner)
         // - Kanal: SADECE benim sekmelerim. Kanalda herkese yayın yapmak N² mesaj üretirdi; "kim gördü" sohbet açılırken hesaplanır.
         MessageAudience audience = conversation.Type == ConversationType.Direct

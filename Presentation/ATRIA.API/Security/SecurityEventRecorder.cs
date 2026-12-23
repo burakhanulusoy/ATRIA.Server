@@ -51,7 +51,6 @@ public class SecurityEventRecorder(
         });
     }
 
-    // İstek sınırına takıldı. Giriş yapılmamışsa (giriş ve yenileme kuralları) şirketsiz yazılır.
     // İstek sınırına takıldı. Giriş yapılmamışsa (giriş ve yenileme kuralları) şirketsiz yazılır;
     // girişte şirket kodu biliniyorsa (LoginRequestPeek) o şirkete yazılır, müdürün "IP durumu"nda görünsün (işlem kaydı 5).
     public async Task RecordRateLimitedAsync(HttpContext httpContext, string policyName, string? companyCode = null)
@@ -118,9 +117,6 @@ public class SecurityEventRecorder(
             return null;
         }
     }
-
-
-
 
     // Bu IP için bu olay son 1 dakikada yazıldıysa false. Bellekte IP başına küçük bir giriş, 1 dakika sonra kendiliğinden silinir.
     private bool TryTakeSlot(HttpContext httpContext, string kind)

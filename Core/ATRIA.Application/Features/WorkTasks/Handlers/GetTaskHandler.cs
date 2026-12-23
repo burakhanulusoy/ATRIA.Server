@@ -10,8 +10,7 @@ using MediatR;
 
 namespace ATRIA.Application.Features.WorkTasks.Handlers;
 
-// Şimdilik sadece görevin sahibi görür. Toplantılar modülünde departman yöneticisi de
-// ekibinin toplantı görevlerini görebilecek (kişisel görevleri asla).
+// Sadece görevin sahibi görür. Yönetici ekibinin toplantı görevlerini ayrı uçtan görür (GetTeamTasksHandler), kişisel görevleri asla.
 public class GetTaskHandler(
     IRepository<WorkTask> taskRepository,
     ICurrentUserService currentUser,

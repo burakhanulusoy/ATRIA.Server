@@ -110,7 +110,7 @@ public class GetConversationsHandler(
         }
 
         // ---------- 5) SONUÇ ----------
-        // (DEĞİŞTİ) Kanallar: üste sabitlenenler önce; sonra genel, kendi departmanı, diğerleri ada göre
+        // Kanallar: üste sabitlenenler önce; sonra genel, kendi departmanı, diğerleri ada göre
         List<ConversationItemResult> channelItems = channels
             .Select(c => BuildItem(c, viewer, lastById, memberById, unreadCounts))
             .OrderByDescending(i => i.IsPinned)

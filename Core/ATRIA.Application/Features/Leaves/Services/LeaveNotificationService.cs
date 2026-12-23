@@ -91,7 +91,7 @@ public class LeaveNotificationService(
         }
     }
 
-    // ================= İPTAL (YENİ) =================
+    // ================= İPTAL =================
     // previousStatus: talep iptalden ÖNCE hangi durumdaydı (şimdiki durumu artık Cancelled)
     public async Task NotifyCancelledAsync(LeaveRequest leave, AppUser owner, LeaveRequestHistory cancellation, LeaveStatus previousStatus)
     {
@@ -132,7 +132,7 @@ public class LeaveNotificationService(
         }
     }
 
-    // ================= KISALTMA (YENİ) =================
+    // ================= KISALTMA =================
     public async Task NotifyShortenedAsync(LeaveRequest leave, AppUser owner, LeaveRequestHistory shortening)
     {
         try
@@ -154,7 +154,7 @@ public class LeaveNotificationService(
         }
     }
 
-    // ================= BAKİYE DÜZELTMESİ (YENİ) =================
+    // ================= BAKİYE DÜZELTMESİ =================
     // balance: düzeltmeden SONRAKİ bakiye (e-postada "Güncel kalan")
     public async Task NotifyBalanceAdjustedAsync(AppUser employee, LeaveBalanceAdjustment adjustment, LeaveBalanceResult balance)
     {
@@ -183,7 +183,7 @@ public class LeaveNotificationService(
         }
     }
 
-    // ================= YILLIK HAK DEĞİŞİKLİĞİ (YENİ) =================
+    // ================= YILLIK HAK DEĞİŞİKLİĞİ =================
     public async Task NotifyEntitlementChangedAsync(AppUser employee, LeaveEntitlementChange change)
     {
         try
@@ -253,7 +253,7 @@ public class LeaveNotificationService(
 
     // ================= YARDIMCILAR =================
 
-    // (YENİ) Talebi daha önce onaylamış kişiler (geçmişteki onay satırlarından). Hesabı kapanmış olanlara gönderilmez.
+    // Talebi daha önce onaylamış kişiler (geçmişteki onay satırlarından). Hesabı kapanmış olanlara gönderilmez.
     private async Task<List<UserContactRow>> GetPreviousApproversAsync(LeaveRequest leave)
     {
         var approvals = await historyRepository.GetWhereAsync(h =>
@@ -275,7 +275,7 @@ public class LeaveNotificationService(
         return contacts;
     }
 
-    // (YENİ) Departman yöneticisi varsa canlı sinyal alıcılarına ekler (ekibinin takvimi yenilensin)
+    // Departman yöneticisi varsa canlı sinyal alıcılarına ekler (ekibinin takvimi yenilensin)
     private async Task AddDepartmentManagerAsync(AppUser owner, HashSet<Guid> signalUserIds)
     {
         UserContactRow? manager = await approverResolver.GetDepartmentManagerAsync(owner);

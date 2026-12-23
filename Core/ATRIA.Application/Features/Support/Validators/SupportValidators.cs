@@ -14,8 +14,6 @@ public class CreateSupportTicketValidator : AbstractValidator<CreateSupportTicke
                 .Must(topic => Enum.IsDefined(topic) && topic != SupportTopic.LoginProblem)
                 .WithMessage("Konu seçin.");
 
-
-
         RuleFor(x => x.Priority).IsInEnum().When(x => x.Priority.HasValue).WithMessage("Öncelik geçersiz.");
 
         RuleFor(x => x.Title)

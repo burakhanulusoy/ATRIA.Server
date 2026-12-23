@@ -1,14 +1,14 @@
 ﻿namespace ATRIA.Domain.Enums;
 
-/// <summary>Şirketin durumu. Uygulama sahibinin "Şirketler" ekranındaki Durum sütunu.</summary>
+// Şirketin durumu. Uygulama sahibinin "Şirketler" ekranındaki Durum sütunu.
 public enum CompanyStatus
 {
-    /// <summary>Kurulumda: şirket açıldı ama müdür henüz ilk girişini tamamlamadı (şifresini belirlemedi).</summary>
+    // Kurulumda: şirket açıldı ama müdür henüz ilk girişini tamamlamadı (şifresini belirlemedi).
     Setup = 1,
 
-    /// <summary>Aktif: şirket uygulamayı kullanıyor.</summary>
+    // Aktif: şirket uygulamayı kullanıyor.
     Active = 2,
 
-    /// <summary>Askıya alındı: uygulama sahibi durdurdu, kimse giriş yapamaz.</summary>
+    // Askıya alındı: uygulama sahibi durdurdu, kimse giriş yapamaz.
     Suspended = 3
 }

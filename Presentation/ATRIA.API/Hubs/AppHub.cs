@@ -53,7 +53,7 @@ public class AppHub(
         await base.OnDisconnectedAsync(exception);
     }
 
-    // (YENİ) Tarayıcının "buradayım" mesajı. Angular fare/klavye hareketinde EN FAZLA dakikada bir çağırır.
+    // Tarayıcının "buradayım" mesajı. Angular fare/klavye hareketinde EN FAZLA dakikada bir çağırır.
     // Tarayıcıdan çağrılan hub metodu: connection.invoke('ReportActivity')
     public async Task ReportActivity()
     {

@@ -43,9 +43,6 @@ public class SupportAdminTicketResult : SupportTicketDetailResult
     public SupportCompanyResult? Company { get; set; }
     public SupportGuestResult? Guest { get; set; }                 // Giriş yapamayanın talebiyse dolu
 
-
-
-
 }
 
 // Sağdaki şirket kartı: sadece kurulum ve abonelik bilgileri

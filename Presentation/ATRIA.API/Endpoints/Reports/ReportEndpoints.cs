@@ -42,8 +42,6 @@ public static class ReportEndpoints
             return response.ToHttpResult();
         });
 
-
-
         // GET /api/reports/me/pdf?from=2026-12-01&to=2026-12-31
         // NE YAPAR: Raporum'un PDF'i ("Kişisel Çalışma Raporu"). 1. sayfa: kişi bilgisi, kartlar ve grafik;
         //           sonraki sayfalar: döküm tablosu, toplantılar, görevler. Bugünün akışı girmez.
@@ -57,8 +55,6 @@ public static class ReportEndpoints
             return response.ToFileResult();
         });
 
-
-
         // GET /api/reports/company?from=2026-12-01&to=2026-12-31&departmentId=...
         // NE YAPAR: Şirket raporu (onaylı tasarım). Kartlar, departman karşılaştırması, şu an ofiste, bekleyen izinler,
         //           ofis doluluğu (son 4 hafta, gün x saat) ve toplantı kapasitesi (sadece müdür).
@@ -71,11 +67,6 @@ public static class ReportEndpoints
             return response.ToHttpResult();
         });
 
-
-
-
-
-
         // GET /api/reports/people?search=ahmet
         // NE YAPAR: Şirket raporundaki "Kişisel raporlar, kişi ara". Sadece raporu açılabilecek kişiler (en fazla 50, ada göre):
         //           id, ad, ünvan, departman, kapatılmış mı. search boşsa ilk 50 kişi.
@@ -86,8 +77,6 @@ public static class ReportEndpoints
             var response = await mediator.Send(new SearchReportPeopleQuery(search), cancellationToken);
             return response.ToHttpResult();
         });
-
-
 
         // GET /api/reports/people/{id}?from=2026-12-01&to=2026-12-31
         // NE YAPAR: Yöneticinin kişi raporu. Raporum ile aynı hesap ve aynı cevap; Bugünün akışı yok.
@@ -101,8 +90,6 @@ public static class ReportEndpoints
             return response.ToHttpResult();
         });
 
-
-
         // GET /api/reports/people/{id}/pdf?from=2026-12-01&to=2026-12-31
         // NE YAPAR: Kişi raporunun PDF'i ("Çalışma Raporu"; altta "Hazırlayan: ad (rol), tarih saat").
         //           Sayfa düzeni Raporum PDF'iyle aynı. Dosya adı: Rapor_Ad_Soyad_baslangic_bitis.pdf
@@ -112,13 +99,6 @@ public static class ReportEndpoints
             var response = await mediator.Send(new GetPersonReportPdfQuery(id, from, to), cancellationToken);
             return response.ToFileResult();
         });
-
-
-
-
-
-
-
 
         // GET /api/reports/company/pdf?from=2026-12-01&to=2026-12-31&departmentId=...
         // NE YAPAR: Şirket raporunun PDF'i (tasarımdaki ekranın aynısı). 1. sayfa: kapsam, kartlar, departman karşılaştırması;
@@ -131,8 +111,6 @@ public static class ReportEndpoints
             return response.ToFileResult();
         });
 
-
-
         // GET /api/reports/company/excel?from=2026-12-01&to=2026-12-31&departmentId=...
         // NE YAPAR: Kişi bazında Excel, iki sayfa: "Kişiler" (kişi başına dönem toplamları, görevler, en altta toplam) ve
         //           "Günlük döküm" (kişi x gün, sadece rakamı olan günler). Süreler [s]:dd. İzin günü sadece toplam (tür yok).
@@ -143,10 +121,6 @@ public static class ReportEndpoints
             var response = await mediator.Send(new GetCompanyReportExcelQuery(from, to, departmentId), cancellationToken);
             return response.ToFileResult();
         });
-
-
-
-
 
         // ---------- YILLIK İZİN DEFTERİ (sadece yıllık izin; hastalık ve mazeret girmez) ----------
         // Kararlar: proje notları, "İzin defteri kararları (16 Aralık 2026)". year boşsa bu yıl; gelecek yıl 400;
@@ -184,16 +158,6 @@ public static class ReportEndpoints
             var response = await mediator.Send(new GetLeaveLedgerExcelQuery(year, departmentId), cancellationToken);
             return response.ToFileResult();
         });
-
-
-
-
-
-
-
-
-
-
 
     }
 }

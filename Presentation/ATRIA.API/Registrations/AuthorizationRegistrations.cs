@@ -19,7 +19,7 @@ public static class AuthorizationRegistrations
             // Token'sız → 401. İlk girişi bitmemiş token ile → 403.
             .SetFallbackPolicy(fallbackPolicy.Build())
 
-            // YENİ: İlk giriş endpoint'leri. Sadece giriş yapmış olmak yeter; sınırlı token da kabul edilir.
+            // İlk giriş endpoint'leri. Sadece giriş yapmış olmak yeter; sınırlı token da kabul edilir.
             .AddPolicy(Policies.FirstLoginSetup, policy =>
             {
                 policy.RequireAuthenticatedUser();
@@ -50,7 +50,7 @@ public static class AuthorizationRegistrations
         return services;
     }
 
-    // YENİ: "Giriş yapmış VE ilk giriş adımlarını bitirmiş" kuralı. Birden çok yerde kullanıldığı için tek yerde.
+    // "Giriş yapmış VE ilk giriş adımlarını bitirmiş" kuralı. Birden çok yerde kullanıldığı için tek yerde.
     // RequireAssertion: kendi koşulumuzu yazmamızı sağlar. Burada: token'da "setupRequired = true" OLMAYACAK.
     private static void RequireCompletedSetup(AuthorizationPolicyBuilder policy)
     {

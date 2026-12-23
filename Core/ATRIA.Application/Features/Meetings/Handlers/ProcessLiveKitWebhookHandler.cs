@@ -41,8 +41,6 @@ public class ProcessLiveKitWebhookHandler(
         logger.LogInformation("LiveKit olayı: {EventType}, oda: {RoomName}, kişi: {UserId}",
             webhookEvent.EventType, webhookEvent.RoomName, webhookEvent.UserId);
 
-
-
         // Birebir arama odası: ayrı işleyici
         if (CallRoomNames.TryParse(webhookEvent.RoomName, out Guid callId))
         {

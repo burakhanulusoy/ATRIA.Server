@@ -27,7 +27,7 @@ public static class DatabaseSeeder
         using var scope = serviceProvider.CreateScope();
         var services = scope.ServiceProvider;
 
-        // DEĞİŞTİ: context artık en başta alınıyor; kanallar her ortamda tamamlanıyor ve ona ihtiyaç duyuyor.
+        // Kanallar her ortamda tamamlandığı için context en başta alınır
         var context = services.GetRequiredService<AppDbContext>();
 
         // 1) ROLLER (her ortamda)
@@ -53,7 +53,7 @@ public static class DatabaseSeeder
 
         await SeedDevelopmentDataAsync(context, userManager, password);
 
-        // YENİ: Test verisi yeni departman oluşturduysa (boş veritabanında ilk açılış) onların kanallarını da tamamla.
+        // Test verisi yeni departman oluşturduysa (boş veritabanında ilk açılış) onların kanallarını da tamamla.
         // Var olan kanallara dokunmaz; ikinci kez çalışması güvenli.
         await EnsureChannelsAsync(context);
     }

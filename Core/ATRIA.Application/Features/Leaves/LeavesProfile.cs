@@ -16,15 +16,15 @@ public class LeavesProfile : Profile
             .ForMember(d => d.HasDocument, o => o.MapFrom(s => s.DocumentStorageKey != null));
 
 
-        // (YENİ) Liste satırı → talep kartı (alan adları aynı, HasDocument satırda zaten hazır)
+        // Liste satırı → talep kartı (alan adları aynı, HasDocument satırda zaten hazır)
         CreateMap<LeaveRow, LeaveRequestResult>();
 
-        // (YENİ) Liste satırı → "İzin onayları" sol listesi (fotoğraf yolu → imzalı adres)
+        // Liste satırı → "İzin onayları" sol listesi (fotoğraf yolu → imzalı adres)
         CreateMap<LeaveRow, LeaveApprovalItemResult>()
             .ForMember(d => d.FullName, o => o.MapFrom(s => s.FirstName + " " + s.LastName))
             .ForMember(d => d.ProfilePhotoUrl, o => o.ConvertUsing<ProfilePhotoUrlConverter, string?>(s => s.ProfilePhotoPath));
 
-        // (YENİ) Takvim: satır (kişi) ve çubuk (izin). WaitingForMe handler'da hesaplanır.
+        // Takvim: satır (kişi) ve çubuk (izin). WaitingForMe handler'da hesaplanır.
         CreateMap<CalendarPersonRow, CalendarPersonResult>()
             .ForMember(d => d.FullName, o => o.MapFrom(s => s.FirstName + " " + s.LastName))
             .ForMember(d => d.ProfilePhotoUrl, o => o.ConvertUsing<ProfilePhotoUrlConverter, string?>(s => s.ProfilePhotoPath));
@@ -32,13 +32,11 @@ public class LeavesProfile : Profile
         CreateMap<LeaveRow, CalendarLeaveResult>()
             .ForMember(d => d.WaitingForMe, o => o.Ignore());
 
-        // (YENİ) Geçmiş satırı → adım (rol anahtarı → Türkçe ad)
+        // Geçmiş satırı → adım (rol anahtarı → Türkçe ad)
         CreateMap<LeaveRequestHistory, LeaveStepResult>()
             .ForMember(d => d.ActorRoleName, o => o.MapFrom(s => DisplayNames.ForRole(s.ActorRole)));
 
-
-
-        // (YENİ) Bakiye ayrıntısı: düzeltmeler ve hak değişiklikleri (rol anahtarı → Türkçe ad)
+        // Bakiye ayrıntısı: düzeltmeler ve hak değişiklikleri (rol anahtarı → Türkçe ad)
         CreateMap<LeaveBalanceAdjustment, LeaveBalanceAdjustmentResult>()
             .ForMember(d => d.AdjustedByRoleName, o => o.MapFrom(s => DisplayNames.ForRole(s.AdjustedByRole)));
 

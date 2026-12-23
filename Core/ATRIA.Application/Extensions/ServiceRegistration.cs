@@ -28,9 +28,6 @@ using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-
-
-
 namespace ATRIA.Application.Extensions;
 
 // Application katmanının servislerini DI'a kaydeder. Program.cs'ten tek satırla çağrılır.
@@ -74,15 +71,13 @@ public static class ServiceRegistration
         // İzin bakiyesi hesabı. Talep oluşturma, bakiye ekranı ve İK ekranı kullanıyor.
         services.AddScoped<LeaveBalanceService>();
 
-        // (YENİ) İzin onay akışının ortak parçaları. Scoped: içlerinde UserManager ve repository var (istek başına).
+        // İzin onay akışının ortak parçaları. Scoped: içlerinde UserManager ve repository var (istek başına).
         services.AddScoped<LeaveApproverResolver>();      // "Talep kimin onayında?" kuralı (yetki + bildirim)
         services.AddScoped<LeaveHistoryFactory>();        // Geçmiş satırı (işlemi yapanın o anki adı ve rolüyle)
         services.AddScoped<LeaveNotificationService>();   // Kime hangi e-posta, kime canlı sinyal
 
 
-        services.AddScoped<LeaveEntitlementService>();    // (YENİ) Yıllık hak değişikliği (gerekçe, kayıt)
-
-
+        services.AddScoped<LeaveEntitlementService>();    // Yıllık hak değişikliği (gerekçe, kayıt)
 
         // Toplantı bildirimlerinde "kime gidecek?" kararı (gizli toplantı sadece davetlilere)
         services.AddScoped<MeetingNotificationService>();
@@ -145,7 +140,7 @@ public static class ServiceRegistration
         services.AddScoped<LeaveLedgerBuilder>();      // Yıllık izin defteri (PDF ve Excel'in verisi)
 
 
-        services.AddScoped<IAuditLog, AuditLogWriter>();   // (YENİ) İşlem kaydına yazmanın tek yolu
+        services.AddScoped<IAuditLog, AuditLogWriter>();   // İşlem kaydına yazmanın tek yolu
 
         services.AddScoped<AuditPersonDescriber>();       // Kişi hedefli kayıtlarda "Taslak" ya da departman adı
 
@@ -180,8 +175,6 @@ public static class ServiceRegistration
         services.AddSingleton<VerificationCodeHasher>();   // Anahtar bir kez okunur, durum tutmaz
         services.AddScoped<VerificationCodeService>();     // Kod gönderme, sınırlar, doğrulama (P4-P7 handler'ları kullanır)
 
-
-
         services.AddScoped<PasswordResetAccountFinder>();  // Şifremi unuttum: kod gönderilebilecek hesabı bulur (P4)
         services.AddScoped<SessionTerminator>();           // Oturumları kapatma: refresh token iptali, damga önbelleği, SessionsChanged (P5)
 
@@ -201,8 +194,6 @@ public static class ServiceRegistration
         services.AddSingleton<SecurityAlertThrottle>();    // Saldırı e-postalarının saatlik sınırı, bellekte (Y2)
         services.AddScoped<SecurityAlertNotifier>();       // Saldırı olunca uygulama sahibine e-posta (Y2)
 
-
-
         services.AddScoped<SupportAttachmentService>();    // Destek dosyaları: yükleme adresi, kontrol, taşıma (D1)
         services.AddScoped<SupportTicketWriter>();         // Talebe mesaj ve iç not ekleyen tek yer (D1)
         services.AddScoped<SupportTicketResultBuilder>();  // Talebin müşteri ve uygulama sahibi görünümü (D1)
@@ -210,10 +201,6 @@ public static class ServiceRegistration
         services.AddScoped<SupportNotificationService>();  // Kime hangi e-posta, kime canlı sinyal (D2)
         services.AddScoped<SupportAnswerEmailJob>();       // Giriş yapamayana cevabın e-postası (D2)
         services.AddScoped<SupportTicketJob>();            // Her gece 01:30: çözme, kapatma, silme (D2)
-
-
-
-
 
         return services;
     }

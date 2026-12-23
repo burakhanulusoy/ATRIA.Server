@@ -69,8 +69,6 @@ public class UserReadService(AppDbContext context) : IUserReadService
         return (rows, totalCount);
     }
 
-
-
     // Tek SQL (EXISTS). Kural Users tablosundaki kısmi tekil indeksle aynı: kapatılmış hesaplar sayılmaz.
     public async Task<bool> IsPhoneNumberTakenAsync(Guid companyId, string phoneNumber, Guid? exceptUserId, CancellationToken cancellationToken = default)
     {
@@ -230,9 +228,6 @@ public class UserReadService(AppDbContext context) : IUserReadService
         return row is null ? null : row.SecurityStamp ?? string.Empty;
     }
 
-
-
-
     public async Task<IReadOnlyList<ConversationMemberRow>> GetConversationMembersAsync(Guid companyId, Guid? departmentId, IReadOnlyCollection<Guid>? userIds, CancellationToken cancellationToken = default)
     {
         // AppUser'da şirket filtresi yok: CompanyId AÇIKÇA kontrol edilir
@@ -257,7 +252,7 @@ public class UserReadService(AppDbContext context) : IUserReadService
             .ToListAsync(cancellationToken);
     }
 
-    // (YENİ) Verilen roldeki aktif kişiler. Rol, kişiler listesindeki rol filtresiyle aynı alt sorguyla aranır.
+    // Verilen roldeki aktif kişiler. Rol, kişiler listesindeki rol filtresiyle aynı alt sorguyla aranır.
     // Tek SQL: kullanıcılar belleğe yüklenmez, sadece Id, ad ve e-posta gelir.
     public async Task<IReadOnlyList<UserContactRow>> GetActiveUsersInRoleAsync(Guid companyId, string roleName, CancellationToken cancellationToken = default)
     {

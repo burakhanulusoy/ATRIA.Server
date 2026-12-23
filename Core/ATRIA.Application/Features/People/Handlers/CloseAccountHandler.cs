@@ -122,8 +122,6 @@ public class CloseAccountHandler(
         return BaseResult<ManagerVacancyResult>.Success(new ManagerVacancyResult(wasManager, wasManager ? department!.Name : null));
     }
 
-
-
     // Kayıttaki ayrıntılar: kaç oturum kapandı, yöneticiyse hangi departman yöneticisiz kaldı
     private static List<AuditLogDetail> BuildAuditDetails(int closedSessions, string? departmentLeftWithoutManager)
     {

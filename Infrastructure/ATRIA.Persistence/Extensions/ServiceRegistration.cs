@@ -30,7 +30,7 @@ public static class ServiceRegistration
         });
 
 
-        // ---------- REPOSITORY VE UNITOFWORK (YENİ) ----------
+        // ---------- REPOSITORY VE UNITOFWORK ----------
         // typeof(IRepository<>): "<>" boş = her tip için. Handler IRepository<Department> isterse
         // DI kendisi GenericRepository<Department> oluşturup verir. Her tablo için ayrı kayıt yazmıyoruz.
         // Scoped: bir HTTP isteği boyunca aynı nesne; böylece repository'ler ve UnitOfWork aynı context'i paylaşır.
@@ -38,7 +38,7 @@ public static class ServiceRegistration
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 
-        // ---------- IDENTITY (YENİ) ----------
+        // ---------- IDENTITY ----------
         // AddIdentityCore: Identity'nin ÇEKİRDEĞİ. Kullanıcı yönetimi (UserManager), şifre hash'leme, kilitleme.
         // ZenBlog'daki AddIdentity'den farkı: AddIdentity cookie ile giriş altyapısını da kurar; biz JWT kullandığımız
         // için cookie'ye ihtiyacımız yok. ZenBlog'da "önce Persistence, sonra Infrastructure kaydedilmeli" diye bir
@@ -71,7 +71,7 @@ public static class ServiceRegistration
         services.AddScoped<IUserReadService, UserReadService>();   // Kullanıcı okuma sorguları (şirket açıkça verilir)
         services.AddScoped<IMessagingReadService, MessagingReadService>();
 
-        services.AddScoped<ILeaveReadService, LeaveReadService>();          // (YENİ) İzin listeleri ve takvim
+        services.AddScoped<ILeaveReadService, LeaveReadService>();          // İzin listeleri ve takvim
         services.AddScoped<IWorkTaskReadService, WorkTaskReadService>();    // Görevlerim listesi, takvimi ve sayıları
 
 
@@ -88,7 +88,7 @@ public static class ServiceRegistration
 
         services.AddScoped<IDemoDataService, DemoDataService>();            // SADECE GELİŞTİRME: örnek veri (/api/dev/demo-activity)
 
-        services.AddScoped<IAuditLogStore, AuditLogStore>();                // (YENİ) İşlem kaydı: sadece ekleme ve okuma
+        services.AddScoped<IAuditLogStore, AuditLogStore>();                // İşlem kaydı: sadece ekleme ve okuma
 
         services.AddScoped<IAuditLogReadService, AuditLogReadService>();    // İşlem kaydı ekranı: liste, ayrıntı (kartlar 4b, Excel 4c)
 
@@ -100,12 +100,7 @@ public static class ServiceRegistration
 
         services.AddScoped<IBackupCodeStore, BackupCodeStore>();              // Uygulama sahibinin yedek kodları
 
-
-
-
         services.AddScoped<ICompanyAdminStore, CompanyAdminStore>();          // Uygulama sahibinin şirketler ekranı ve abonelik gece işi (O2)
-
-
 
         services.AddScoped<ISystemHealthStore, SystemHealthStore>();          // Sistem durumu: kontrol sonuçları ve kesintiler (Y1)
 

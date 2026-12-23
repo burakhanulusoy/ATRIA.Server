@@ -78,9 +78,6 @@ public static class WorkTaskEndpoints
             return response.ToHttpResult();
         });
 
-
-
-
         // =====================================================================
         // GÖREVLERİM
         // =====================================================================
@@ -170,12 +167,6 @@ public static class WorkTaskEndpoints
             var response = await mediator.Send(new GetTeamTasksQuery(departmentId, filter, page), cancellationToken);
             return response.ToHttpResult();
         });
-
-
-
-
-
-
 
     }
 

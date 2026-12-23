@@ -26,8 +26,6 @@ public interface IWorkTaskReadService
     Task<IReadOnlyList<WorkTask>> GetToDoTasksDueBetweenAsync(
         Guid companyId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
 
-
-
     // Şirketteki onay bekleyen BÜTÜN toplantı görevleri (eskiden yeniye). Kimin onaylayacağını handler hesaplar
     // ve listeyi bakan kişiye göre süzer (onaylayıcı veritabanında tutulmaz, sorgu anında belirlenir).
     Task<IReadOnlyList<TaskApprovalRow>> GetAwaitingApprovalTasksAsync(CancellationToken cancellationToken = default);
@@ -37,7 +35,5 @@ public interface IWorkTaskReadService
     Task<(IReadOnlyList<TeamTaskRow> Rows, int TotalCount)> GetTeamTasksPageAsync(
         IReadOnlyCollection<Guid>? departmentIds, WorkTaskFilter? filter, DateOnly today, int page, int pageSize,
         CancellationToken cancellationToken = default);
-
-
 
 }

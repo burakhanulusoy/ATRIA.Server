@@ -15,5 +15,3 @@ public record UploadEmployeeDocumentCommand(
     string ContentType,
     long SizeInBytes) : IRequest<BaseResult<Guid>>;
 
-
-

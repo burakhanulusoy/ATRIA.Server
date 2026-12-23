@@ -16,7 +16,7 @@ public static class Policies
     public const string AppOwner = "AppOwner";
 
 
-    // YENİ: Sadece ilk giriş endpoint'leri (KVKK onayı, şifre belirleme) için.
+    // Sadece ilk giriş endpoint'leri (KVKK onayı, şifre belirleme) için.
     // Giriş yapmış olmak yeterli; "setupRequired" işaretli token da kabul edilir.
     public const string FirstLoginSetup = "FirstLoginSetup";
 

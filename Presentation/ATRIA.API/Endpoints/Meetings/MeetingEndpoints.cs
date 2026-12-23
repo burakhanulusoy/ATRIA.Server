@@ -367,8 +367,6 @@ public static class MeetingEndpoints
             return response.ToHttpResult();
         });
 
-
-
         // =====================================================================
         // GEÇMİŞ VE TUTANAK (sadece biten toplantılar)
         // Kim görür (14 Aralık 2026 kararları): müdür hepsini; İK gizliler hariç hepsini; departman yöneticisi kendi

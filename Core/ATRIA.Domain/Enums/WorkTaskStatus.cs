@@ -9,7 +9,3 @@ public enum WorkTaskStatus
     Done = 3                // Yapıldı
 }
 
-
-
-
-

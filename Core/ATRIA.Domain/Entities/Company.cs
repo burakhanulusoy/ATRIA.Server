@@ -4,58 +4,52 @@ using ATRIA.Domain.Enums;
 
 namespace ATRIA.Domain.Entities;
 
-/// <summary>
-/// Atria'yı kullanan şirket. Uygulama sahibi kurar.
-/// Şirketin kendisi bir şirkete ait olmadığı için CompanyEntity'den değil BaseEntity'den türer.
-/// </summary>
+// Atria'yı kullanan şirket. Uygulama sahibi kurar.
+// Şirketin kendisi bir şirkete ait olmadığı için CompanyEntity'den değil BaseEntity'den türer.
 public class Company : BaseEntity
 {
     // ---------- ŞİRKET KİMLİĞİ (sadece uygulama sahibi değiştirir, müdürde salt okunur) ----------
 
-    /// <summary>Şirket adı. Örnek: "ABC Yazılım A.Ş."</summary>
+    // Şirket adı. Örnek: "ABC Yazılım A.Ş."
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>
-    /// Şirket kodu. Örnek: "ABC-4821". Sistem üretir, benzersizdir.
-    /// Giriş ekranında kullanıcı adı ve şifreyle birlikte girilir; böylece farklı şirketlerde aynı kullanıcı adı karışmaz.
-    /// </summary>
+    // Şirket kodu. Örnek: "ABC-4821". Sistem üretir, benzersizdir.
+    // Giriş ekranında kullanıcı adı ve şifreyle birlikte girilir; böylece farklı şirketlerde aynı kullanıcı adı karışmaz.
     public string Code { get; set; } = string.Empty;
 
-    /// <summary>
-    /// Sektör. Örnek: "Yazılım ve bilişim". Tasarımda liste dışı sektörler de var (Mimarlık, Tasarım),
-    /// bu yüzden enum değil metin.
-    /// </summary>
+    // Sektör. Örnek: "Yazılım ve bilişim". Tasarımda liste dışı sektörler de var (Mimarlık, Tasarım),
+    // bu yüzden enum değil metin.
     public string Sector { get; set; } = string.Empty;
 
-    /// <summary>Vergi dairesi. Örnek: "Kadıköy".</summary>
+    // Vergi dairesi. Örnek: "Kadıköy".
     public string TaxOffice { get; set; } = string.Empty;
 
-    /// <summary>Vergi numarası (10 hane).</summary>
+    // Vergi numarası (10 hane).
     public string TaxNumber { get; set; } = string.Empty;
 
     // ---------- LOGO VE İLETİŞİM (müdür değiştirebilir) ----------
 
-    /// <summary>Logo adresi (Azure Blob). Giriş ekranında ve PDF tutanaklarda görünür. İsteğe bağlı.</summary>
+    // Logo adresi (Azure Blob). Giriş ekranında ve PDF tutanaklarda görünür. İsteğe bağlı.
     public string? LogoUrl { get; set; }
 
-    /// <summary>Şirket telefonu.</summary>
+    // Şirket telefonu.
     public string Phone { get; set; } = string.Empty;
 
-    /// <summary>Şirket e-postası.</summary>
+    // Şirket e-postası.
     public string Email { get; set; } = string.Empty;
 
-    /// <summary>Açık adres.</summary>
+    // Açık adres.
     public string Address { get; set; } = string.Empty;
 
     // ---------- MESAİ (raporlar sadece bu aralığı sayar; geç kalma takibi YOK) ----------
 
-    /// <summary>Mesai başlangıcı. Varsayılan 09:00.</summary>
+    // Mesai başlangıcı. Varsayılan 09:00.
     public TimeOnly WorkStartTime { get; set; } = new(9, 0);
 
-    /// <summary>Mesai bitişi. Varsayılan 18:00.</summary>
+    // Mesai bitişi. Varsayılan 18:00.
     public TimeOnly WorkEndTime { get; set; } = new(18, 0);
 
-    /// <summary>Çalışma günleri. Varsayılan hafta içi.</summary>
+    // Çalışma günleri. Varsayılan hafta içi.
     public WorkDays WorkDays { get; set; } = WorkDays.Weekdays;
 
 
@@ -67,13 +61,13 @@ public class Company : BaseEntity
 
     // ---------- İZİN AYARLARI (müdür ve İK değiştirebilir) ----------
 
-    /// <summary>Yeni eklenen kişilere verilen yıllık izin hakkı (iş günü). Kişiye özel hakkı İK profilden değiştirir.</summary>
+    // Yeni eklenen kişilere verilen yıllık izin hakkı (iş günü). Kişiye özel hakkı İK profilden değiştirir.
     public int DefaultAnnualLeaveDays { get; set; } = 30;
 
-    /// <summary>Türkiye resmi tatilleri otomatik eklensin mi? Eklenirse izin günü sayılmaz, takvimlerde görünür.</summary>
+    // Türkiye resmi tatilleri otomatik eklensin mi? Eklenirse izin günü sayılmaz, takvimlerde görünür.
     public bool AutoAddPublicHolidays { get; set; } = true;
 
-    /// <summary>Bir kişinin aynı anda en fazla kaç bekleyen izin talebi olabilir.</summary>
+    // Bir kişinin aynı anda en fazla kaç bekleyen izin talebi olabilir.
     public int MaxPendingLeaveRequests { get; set; } = 3;
     // Mazeret izni yıllık üst sınırı (gün). İK değiştirebilir.
     public int ExcuseLeaveDaysPerYear { get; set; } = 5;
@@ -91,17 +85,13 @@ public class Company : BaseEntity
     public int DailySummaryRetentionMonths { get; set; } = 24;
 
 
-    // (YENİ) İşlem kayıtları kaç ay tutulur (sonra gece işi gerçekten siler, KVKK). Varsayılan 24, 12-60.
+    // İşlem kayıtları kaç ay tutulur (sonra gece işi gerçekten siler, KVKK). Varsayılan 24, 12-60.
     public int AuditLogRetentionMonths { get; set; } = ReportLimits.DefaultAuditLogRetentionMonths;
 
 
     // Gece işinin özetlediği son gün (Türkiye takvimi). Boşsa hiç özetlenmedi. Sunucu kapalı kaldıysa gece işi
     // bu günden sonrasını (en fazla 31 gün geriye) tamamlar. Kullanıcı ayarı değil, sadece gece işi yazar.
     public DateOnly? ActivitySummarizedThrough { get; set; }
-
-
-
-
 
     // ---------- TOPLANTI ----------
 
@@ -112,16 +102,16 @@ public class Company : BaseEntity
 
     // ---------- ABONELİK (sadece uygulama sahibi değiştirir; ödeme şimdilik yok) ----------
 
-    /// <summary>Paket.</summary>
+    // Paket.
     public SubscriptionPlan Plan { get; set; } = SubscriptionPlan.Trial;
 
-    /// <summary>Şirketin durumu. Yeni şirket "Kurulumda" başlar, müdür ilk girişini tamamlayınca (şifresini belirleyince) "Aktif" olur.</summary>
+    // Şirketin durumu. Yeni şirket "Kurulumda" başlar, müdür ilk girişini tamamlayınca (şifresini belirleyince) "Aktif" olur.
     public CompanyStatus Status { get; set; } = CompanyStatus.Setup;
 
-    /// <summary>Abonelik bitiş tarihi (sadece gün, saat yok).</summary>
+    // Abonelik bitiş tarihi (sadece gün, saat yok).
     public DateOnly SubscriptionEndDate { get; set; }
 
-    /// <summary>Kişi sınırı. Şirketteki aktif kullanıcı sayısı bunu geçemez.</summary>
+    // Kişi sınırı. Şirketteki aktif kullanıcı sayısı bunu geçemez.
     public int UserLimit { get; set; }
 
 
@@ -139,8 +129,8 @@ public class Company : BaseEntity
 
     // ---------- İLİŞKİLER ----------
 
-    /// <summary>Şirketin departmanları (ofis haritasındaki katlar).</summary>
+    // Şirketin departmanları (ofis haritasındaki katlar).
     public ICollection<Department> Departments { get; set; } = new List<Department>();
-    // Şirketin kullanıcıları (YENİ). Kişi sınırı (UserLimit) kontrolü bu listeye bakar.
+    // Şirketin kullanıcıları. Kişi sınırı (UserLimit) kontrolü bu listeye bakar.
     public ICollection<AppUser> Users { get; set; } = new List<AppUser>();
 }

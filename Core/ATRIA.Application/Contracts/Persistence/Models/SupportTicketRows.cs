@@ -48,14 +48,3 @@ public record SupportTimingRow(DateTime CreatedAt, DateTime? FirstRepliedAt, Sup
 // Saklama süresi dolan talep. CompanyId: giriş yapamayanın talebinde boş (şirketin işlem kaydına yazılmaz).
 public record SupportExpiredRow(Guid Id, Guid? CompanyId);
 
-
-
-
-
-
-
-
-
-
-
-

@@ -28,7 +28,7 @@ public class LeaveBalanceAdjustmentConfiguration : IEntityTypeConfiguration<Leav
             .HasForeignKey(a => a.CompanyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.Property(a => a.AdjustedByName).HasMaxLength(200);   // (YENİ)
-        builder.Property(a => a.AdjustedByRole).HasMaxLength(30);    // (YENİ)
+        builder.Property(a => a.AdjustedByName).HasMaxLength(200);
+        builder.Property(a => a.AdjustedByRole).HasMaxLength(30);
     }
 }

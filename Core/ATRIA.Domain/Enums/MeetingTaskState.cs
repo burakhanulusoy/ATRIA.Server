@@ -12,22 +12,5 @@ public enum MeetingTaskState
     Withdrawn = 4,   // Yönetici kaldırdı (ya da kişinin iptal isteğini kabul etti). Silinmez, tutanakta kalır.
     Cancelled = 5    // Toplantı otomatik kapandı, yanıt alınamadı (bekleyen ve reddedilen görevler)
 
-
-
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 

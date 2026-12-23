@@ -1,10 +1,8 @@
 ﻿namespace ATRIA.Domain.Enums;
 
-/// <summary>
-/// Şirketin çalışma günleri. [Flags] sayesinde birden çok gün TEK bir sayıda tutulur.
-/// Örnek: Pzt-Cum = Monday | Tuesday | Wednesday | Thursday | Friday = 31.
-/// Raporlar sadece bu günleri ve mesai saatlerini sayar.
-/// </summary>
+// Şirketin çalışma günleri. [Flags] sayesinde birden çok gün TEK bir sayıda tutulur.
+// Örnek: Pzt-Cum = Monday | Tuesday | Wednesday | Thursday | Friday = 31.
+// Raporlar sadece bu günleri ve mesai saatlerini sayar.
 [Flags]
 public enum WorkDays
 {
@@ -17,6 +15,6 @@ public enum WorkDays
     Saturday = 32,
     Sunday = 64,
 
-    /// <summary>Hafta içi kısayolu (Pzt-Cum). Yeni şirketlerin varsayılanı.</summary>
+    // Hafta içi kısayolu (Pzt-Cum). Yeni şirketlerin varsayılanı.
     Weekdays = Monday | Tuesday | Wednesday | Thursday | Friday
 }

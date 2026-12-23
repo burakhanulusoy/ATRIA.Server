@@ -78,7 +78,7 @@ public static class DisplayNames
         }
     }
 
-    // ---------- İZİNLER (YENİ) ----------
+    // ---------- İZİNLER ----------
 
     public static string ForLeaveType(LeaveType type)
     {

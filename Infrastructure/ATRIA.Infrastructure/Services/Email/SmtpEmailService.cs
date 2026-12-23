@@ -14,14 +14,12 @@ namespace ATRIA.Infrastructure.Services.Email;
 // karışmasın diye MailKit'inkine takma ad veriyoruz.
 public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailService
 {
-    // (YENİ) csproj'daki LogicalName ile AYNI olmalı.
+    // csproj'daki LogicalName ile AYNI olmalı.
     private const string LogoResourceName = "Atria.Email.Logo.png";
 
-    // (YENİ) Logo bir kez okunur ve bellekte tutulur. static: bütün SmtpEmailService nesneleri aynı byte dizisini kullanır.
+    // Logo bir kez okunur ve bellekte tutulur. static: bütün SmtpEmailService nesneleri aynı byte dizisini kullanır.
     // Her e-postada dosyayı yeniden okumaya gerek yok; logo uygulama çalıştığı sürece değişmez.
     private static readonly byte[] LogoBytes = LoadLogo();
-
-
 
     public async Task SendAccountCreatedAsync(LoginCredentialsEmail email, CancellationToken cancellationToken = default)
     {
@@ -47,7 +45,7 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
             TextBody = textBody
         };
 
-        // (YENİ) Logoyu e-postanın İÇİNE göm (CID yöntemi).
+        // Logoyu e-postanın İÇİNE göm (CID yöntemi).
         // LinkedResources: HTML'in içinde kullanılan, e-postayla birlikte giden dosyalar. Ek (attachment) olarak
         // görünmezler, HTML'in parçası sayılırlar. ContentId'ye verdiğimiz "atria-logo", şablondaki
         // <img src="cid:atria-logo"> ile eşleşir ve logo o noktada görünür.
@@ -68,7 +66,7 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await client.DisconnectAsync(true, cancellationToken);
     }
 
-    // (YENİ) Logoyu DLL'in içinden okur.
+    // Logoyu DLL'in içinden okur.
     // GetManifestResourceStream: csproj'da EmbeddedResource olarak işaretlenen dosyayı adıyla açar.
     // Bulamazsa null döner; o zaman uygulama açılırken açık bir hata veriyoruz ki logo sessizce kaybolmasın.
     private static byte[] LoadLogo()
@@ -92,7 +90,7 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, email.FullName, subject, htmlBody, textBody, cancellationToken);
     }
 
-    // ---------- İZİN E-POSTALARI (YENİ) ----------
+    // ---------- İZİN E-POSTALARI ----------
     // Bu metotları handler'lar doğrudan ÇAĞIRMAZ; Hangfire işçisi kuyruktan alıp çağırır.
     // Burada hata fırlarsa (SMTP kapalı gibi) Hangfire işi "başarısız" işaretler ve bir süre sonra tekrar dener.
 
@@ -230,8 +228,6 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
 
-
-
     public async Task SendSelfPhoneChangedAsync(SelfContactChangedEmail email, CancellationToken cancellationToken = default)
     {
         var (subject, htmlBody, textBody) = EmailTemplates.SelfPhoneChanged(email, emailOptions.Value.AppUrl);
@@ -274,7 +270,7 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
 
-    // (YENİ) Bakiye e-postaları
+    // Bakiye e-postaları
     public async Task SendLeaveBalanceAdjustedAsync(LeaveBalanceEmail email, CancellationToken cancellationToken = default)
     {
         var (subject, htmlBody, textBody) = EmailTemplates.LeaveBalanceAdjusted(email, emailOptions.Value.AppUrl);
@@ -286,7 +282,5 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         var (subject, htmlBody, textBody) = EmailTemplates.LeaveEntitlementChanged(email, emailOptions.Value.AppUrl);
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
-
-
 
 }

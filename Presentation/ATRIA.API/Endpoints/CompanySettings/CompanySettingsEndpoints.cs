@@ -52,26 +52,12 @@ public static class CompanySettingsEndpoints
             return response.ToHttpResult();
         });
 
-
-
-
-
-
         // PUT /api/company/report-settings : müdür ve İK, sadece rapor ayarları
         company.MapPut("/report-settings", async (UpdateReportSettingsCommand command, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(command, cancellationToken);
             return response.ToHttpResult();
         });
-
-
-
-
-
-
-
-
-
 
     }
 }

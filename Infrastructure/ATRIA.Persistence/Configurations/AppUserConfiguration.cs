@@ -15,7 +15,7 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.FirstName).HasMaxLength(100).IsRequired();
         builder.Property(u => u.LastName).HasMaxLength(100).IsRequired();
         builder.Property(u => u.Title).HasMaxLength(150).IsRequired();
-        // DEĞİŞTİ: IsRequired kaldırıldı; taslakta kullanıcı adı henüz yok.
+        // Zorunlu değil: taslakta kullanıcı adı henüz yok
         builder.Property(u => u.LoginName).HasMaxLength(100);
         builder.Property(u => u.ProfilePhotoPath).HasMaxLength(500);
         builder.Property(u => u.Status).HasConversion<string>().HasMaxLength(30);
@@ -51,9 +51,6 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
             .HasConversion<string>()
             .HasMaxLength(20)
             .HasDefaultValue(PresenceStatus.Available);
-
-
-
 
         // Profilim > Bildirimler (P9): migration mevcut kullanıcılara "açık" yazar.
         // HasSentinel(true): EF true'yu "değer verilmedi" sayar ve veritabanının varsayılanını (true) kullanır;

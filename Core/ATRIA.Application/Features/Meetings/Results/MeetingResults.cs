@@ -76,9 +76,6 @@ public class MeetingMessageResult
     public DateTime SentAt { get; set; }     // UTC
 }
 
-
-
-
 // Toplantının görev listesindeki bir görev, BAKAN KİŞİYE göre (kural: MeetingTaskRules.ToResult)
 public class MeetingTaskResult
 {

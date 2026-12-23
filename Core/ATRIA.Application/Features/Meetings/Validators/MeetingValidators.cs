@@ -41,8 +41,6 @@ public class InviteToMeetingValidator : AbstractValidator<InviteToMeetingCommand
     }
 }
 
-
-
 public class MuteParticipantValidator : AbstractValidator<MuteParticipantCommand>
 {
     public MuteParticipantValidator()

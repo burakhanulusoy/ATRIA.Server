@@ -46,7 +46,7 @@ public static class EmailTemplates
             preheader: "Atria hesabınız açıldı. Giriş bilgileriniz bu e-postada.");
     }
 
-    // ================== GEÇİCİ ŞİFRE YENİLENDİ (YENİ) ==================
+    // ================== GEÇİCİ ŞİFRE YENİLENDİ ==================
     public static (string Subject, string HtmlBody, string TextBody) TemporaryPasswordReset(LoginCredentialsEmail email, string appUrl)
     {
         return CredentialsEmail(
@@ -198,7 +198,7 @@ public static class EmailTemplates
             ButtonPath: "/leaves"));
     }
 
-    // ================== İZİN E-POSTALARI (YENİ) ==================
+    // ================== İZİN E-POSTALARI ==================
     // Beş e-posta da aynı gövdeyi (LeaveEmailBody) kullanır. Her biri sadece konusunu, başlığını, giriş cümlesini,
     // bilgi satırlarını, notlarını ve düğmesini belirler. Görünüm tek yerde: tasarım değişirse beşi birlikte değişir.
     // Düğme adresleri Angular sayfalarıdır: /approvals (İzin onayları), /leaves (İzinlerim).
@@ -291,7 +291,7 @@ public static class EmailTemplates
             ButtonPath: "/leaves"));
     }
 
-    // ================== BAKİYE E-POSTALARI (YENİ) ==================
+    // ================== BAKİYE E-POSTALARI ==================
 
     // Çalışana: İK bakiyesinde tek seferlik düzeltme yaptı
     public static (string Subject, string HtmlBody, string TextBody) LeaveBalanceAdjusted(LeaveBalanceEmail email, string appUrl)
@@ -854,8 +854,6 @@ public static class EmailTemplates
         return reportLinkToken is null ? "/" : "/secure-account?token=" + Uri.EscapeDataString(reportLinkToken);
     }
 
-
-
     // Telefon ve e-posta değişikliği e-postalarının ortak gövdesi: maskeli değer, zaman, değiştiren ve uyarı notu.
     // Bilet varsa (P8) düğme "Bu işlemi ben yapmadım"; yeni adrese giden "Bu adres tanımlandı" e-postasında bilet yok.
     private static (string Subject, string HtmlBody, string TextBody) ContactChangedBody(
@@ -880,7 +878,7 @@ public static class EmailTemplates
     }
 
 
-    // ================== İZİN: ORTAK PARÇALAR (YENİ) ==================
+    // ================== İZİN: ORTAK PARÇALAR ==================
 
     // Bir izin e-postasının değişen kısımları. Sadece bu dosyanın içinde kullanılır (private).
     private sealed record LeaveEmailContent(
@@ -932,7 +930,7 @@ public static class EmailTemplates
         return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, content);
     }
 
-    // (DEĞİŞTİ) Ortak gövde artık sadece alıcının adını ve şirket adını ister: izin e-postaları da bakiye e-postaları da kullanır.
+    // Ortak gövde sadece alıcının adını ve şirket adını ister: izin e-postaları da bakiye e-postaları da kullanır.
     private static (string Subject, string HtmlBody, string TextBody) NotificationEmailBody(string recipientName, string recipientCompanyName, string appUrl, LeaveEmailContent content)
     {
         string url = appUrl.TrimEnd('/') + content.ButtonPath;
@@ -940,8 +938,8 @@ public static class EmailTemplates
         // Kullanıcıdan gelen her değer HTML'e girmeden önce kodlanır (ad, açıklama, gerekçe...)
         string heading = WebUtility.HtmlEncode(content.Heading);
         string intro = WebUtility.HtmlEncode(content.Intro);
-        string toName = WebUtility.HtmlEncode(recipientName);                  // eskisi: email.ToName
-        string companyName = WebUtility.HtmlEncode(recipientCompanyName);      // eskisi: email.CompanyName
+        string toName = WebUtility.HtmlEncode(recipientName);
+        string companyName = WebUtility.HtmlEncode(recipientCompanyName);
         string buttonText = WebUtility.HtmlEncode(content.ButtonText);
         string tableTitle = WebUtility.HtmlEncode(content.TableTitle);
         string encodedUrl = WebUtility.HtmlEncode(url);
@@ -1012,7 +1010,7 @@ public static class EmailTemplates
 
         // Düz metin sürümü (HTML'siz)
         var text = new StringBuilder();
-        text.Append($"Merhaba {recipientName},\n\n");                          // eskisi: email.ToName
+        text.Append($"Merhaba {recipientName},\n\n");
         text.Append($"{content.Intro}\n\n");
 
         foreach (var row in content.Rows)

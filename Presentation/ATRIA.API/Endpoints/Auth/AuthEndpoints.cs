@@ -26,8 +26,6 @@ public static class AuthEndpoints
                .RequireRateLimiting(RateLimitPolicies.Login)
         .RequireTurnstile();   // Bot doğrulaması: X-Turnstile-Token başlığı (işlem kaydı 5b)
 
-
-
         // POST /api/auth/login/verify → { loginTicket, code, trustDevice } → LoginResult (token'lar, istenirse trustedDeviceToken)
         // NE YAPAR: Girişin 2. adımı. Bilet geçersizse 401, kod yanlışsa 400.
         // KİM: Herkes (token yok; kimlik biletten). ANGULAR: "Doğrulama kodunu girin" ekranı.
@@ -38,8 +36,6 @@ public static class AuthEndpoints
         })
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.Auth);
-
-
 
         // POST /api/auth/login/backup-code → { loginTicket, code: "ABCD-2345", trustDevice } → LoginResult (token'lar)
         // NE YAPAR: SMS kodu yerine yedek kodla girer. 5 yanlışta bilet geçersiz (401, şifre yeniden istenir).
@@ -63,9 +59,6 @@ public static class AuthEndpoints
         })
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.VerificationCode);
-
-
-
 
         // POST /api/auth/kvkk-consent → KVKK onayı
         // FirstLoginSetup: ilk girişi bitmemiş (sınırlı) token da kabul edilir.
@@ -103,9 +96,6 @@ public static class AuthEndpoints
         })
         .AllowAnonymous();
 
-
-
-
         // ---------- ŞİFREMİ UNUTTUM (Profilim P4) ----------
         // Üçü de token OLMADAN çağrılır. Kararlar: proje notları, "Profilim P4 kararları (18 Aralık 2026)".
 
@@ -137,8 +127,6 @@ public static class AuthEndpoints
         })
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.Auth);
-
-
 
         // ---------- BU İŞLEMİ BEN YAPMADIM (Profilim P8) ----------
         // Güvenlik e-postasındaki bağlantı Angular'ın sayfasını açar (/secure-account?token=...); sayfa bileti gövdeyle gönderir.

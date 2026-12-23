@@ -50,6 +50,4 @@ public class MessagingProfile : Profile
         return text[..ReplyPreviewLength] + "…";
     }
 
-
-
 }

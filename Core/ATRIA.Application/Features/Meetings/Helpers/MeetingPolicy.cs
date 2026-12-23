@@ -103,8 +103,6 @@ public static class MeetingPolicy
         return meeting.OwnerId == viewer.UserId;
     }
 
-
-
     // Yönetici ayrıldı ya da bağlantısı koptu: yöneticilik kime geçer? Sadece şu an ODADA olanlar arasından, sırayla:
     //   1) müdür  2) departman toplantısında o departmanın yöneticisi  3) toplantıyı açan kişi  4) odada en uzun süredir olan
     // Odada kimse yoksa null: yöneticilik değişmez (oda boş kalırsa 5 dakika kuralı devreye girer).

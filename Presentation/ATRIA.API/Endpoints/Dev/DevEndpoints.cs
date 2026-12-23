@@ -174,8 +174,6 @@ public static class DevEndpoints
             return BaseResult<CodeVerifyResult>.Success(result).ToHttpResult();
         });
 
-
-
         // POST /api/dev/secure-account-link   (gövde yok)
         // NE YAPAR: P8a'yı e-posta düğmeleri (P8b) gelmeden denemek için: giriş yapan kişinin KENDİ hesabı için
         //           "Bu işlemi ben yapmadım" bileti verir ("Şifreniz değiştirildi (deneme)", 7 gün) ve değerini döner.
@@ -199,16 +197,6 @@ public static class DevEndpoints
 
             return BaseResult<IssuedLink>.Success(link).ToHttpResult();
         });
-
-
-
-
-
-
-
-
-
-
 
     }
 }

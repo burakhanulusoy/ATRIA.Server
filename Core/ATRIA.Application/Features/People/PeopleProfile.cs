@@ -64,10 +64,6 @@ public class PeopleProfile : Profile
             .ForMember(d => d.IsRequired, o => o.MapFrom(s => DocumentTypeRules.IsRequired(s.Type)))
             .ForMember(d => d.IsSpecialCategory, o => o.MapFrom(s => DocumentTypeRules.IsSpecialCategory(s.Type)));
 
-
-
-
-
         // ---------- KİŞİLER LİSTESİ ----------
         CreateMap<PersonListRow, PersonListItemResult>()
             .ForMember(d => d.FullName, o => o.MapFrom(s => s.FirstName + " " + s.LastName))
@@ -77,10 +73,6 @@ public class PeopleProfile : Profile
             .ForMember(d => d.HealthReportDaysLeft, o => o.MapFrom(s => s.HealthReportExpiresOn.HasValue
                 ? s.HealthReportExpiresOn.Value.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber
                 : (int?)null));
-
-
-
-
 
     }
 }

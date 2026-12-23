@@ -1,17 +1,17 @@
 ﻿namespace ATRIA.Domain.Enums;
 
-/// <summary>Abonelik paketi. Ödeme şimdilik yok, kayıt baştan tutulur.</summary>
+// Abonelik paketi. Ödeme şimdilik yok, kayıt baştan tutulur.
 public enum SubscriptionPlan
 {
-    /// <summary>Deneme, 30 gün.</summary>
+    // Deneme, 30 gün.
     Trial = 1,
 
-    /// <summary>Başlangıç paketi.</summary>
+    // Başlangıç paketi.
     Starter = 2,
 
-    /// <summary>Standart paket.</summary>
+    // Standart paket.
     Standard = 3,
 
-    /// <summary>Kurumsal paket.</summary>
+    // Kurumsal paket.
     Enterprise = 4
 }

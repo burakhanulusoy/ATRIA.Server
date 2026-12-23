@@ -154,33 +154,12 @@ public static class PeopleEndpoints
             return response.ToHttpResult();
         });
 
-
-
-
         // GET /api/people/export : filtreye uyan kişiler, kurumsal biçimli Excel dosyası olarak
         people.MapGet("/export", async ([AsParameters] ExportPeopleQuery query, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(query, cancellationToken);
             return response.ToFileResult();   // Hata varsa JSON hata cevabı, yoksa dosya
         });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     }
 }

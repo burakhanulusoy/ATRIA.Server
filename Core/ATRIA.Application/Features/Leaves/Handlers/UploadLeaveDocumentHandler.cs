@@ -53,7 +53,7 @@ public class UploadLeaveDocumentHandler(
         leave.DocumentFileName = Path.GetFileName(request.FileName);
         leave.DocumentContentType = request.ContentType;
 
-        // (DEĞİŞTİ) Geçmiş satırı LeaveHistoryFactory'den: işlemi yapanın adı ve rolü de yazılır
+        // Geçmiş satırı LeaveHistoryFactory'den: işlemi yapanın adı ve rolü de yazılır
         LeaveRequestHistory history = await historyFactory.CreateAsync(leave, LeaveAction.DocumentAdded, userId, leave.DocumentFileName);
         historyRepository.Add(history);
 

@@ -58,11 +58,11 @@ public class UpdateWorkInfoValidator : AbstractValidator<UpdateWorkInfoCommand>
             .WithMessage($"Yıllık izin {MinAnnualLeaveDays} ile {MaxAnnualLeaveDays} iş günü arasında olmalıdır.");
 
 
-        // (YENİ) Hak değişikliğinin gerekçesi (zorunluluğu handler'da: sadece hesabı açık kişide ve hak değişince)
+        // Hak değişikliğinin gerekçesi (zorunluluğu handler'da: sadece hesabı açık kişide ve hak değişince)
         RuleFor(x => x.AnnualLeaveChangeReason)
             .MaximumLength(500).WithMessage("Gerekçe en fazla 500 karakter olabilir.");
 
-        // (YENİ) Yeni hak bu yıldan ya da gelecek yıldan itibaren geçerli olabilir (geçmiş yıllar değişmez)
+        // Yeni hak bu yıldan ya da gelecek yıldan itibaren geçerli olabilir (geçmiş yıllar değişmez)
         RuleFor(x => x.AnnualLeaveEffectiveYear)
             .Must(year => year == LeaveRules.TodayInTurkey().Year || year == LeaveRules.TodayInTurkey().Year + 1)
             .When(x => x.AnnualLeaveEffectiveYear.HasValue)

@@ -29,23 +29,12 @@ public static class OfficeEndpoints
             return response.ToHttpResult();
         });
 
-
-
         // PUT /api/office/status : kendi durumunu seç (gövde: { "status": 2 })
         office.MapPut("/status", async (SetMyStatusCommand command, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(command, cancellationToken);
             return response.ToHttpResult();
         });
-
-
-
-
-
-
-
-
-
 
     }
 }

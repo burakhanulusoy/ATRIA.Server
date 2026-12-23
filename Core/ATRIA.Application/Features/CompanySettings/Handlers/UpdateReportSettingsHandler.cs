@@ -15,7 +15,7 @@ namespace ATRIA.Application.Features.CompanySettings.Handlers;
 
 // Müdür ve İK (endpoint kuralı yeterli). Yeni "uzakta" süresi en geç 30 saniye içinde devreye girer
 // (AwayDetectionService her turda şirket ayarlarını yeniden okur).
-// (YENİ) Değişen ayarlar işlem kaydına yazılır: "Rapor ayarları değişti", önce / sonra değerleriyle.
+// Değişen ayarlar işlem kaydına yazılır: "Rapor ayarları değişti", önce / sonra değerleriyle.
 public class UpdateReportSettingsHandler(
     IRepository<Company> companyRepository,
     IUnitOfWork unitOfWork,
@@ -31,7 +31,7 @@ public class UpdateReportSettingsHandler(
             return BaseResult<bool>.NotFound("Şirket bulunamadı.");
         }
 
-        // (YENİ) Eski değerleri kopyalamadan ÖNCE alıyoruz. Değişmeyen alan listeye girmez.
+        // Eski değerleri kopyalamadan ÖNCE alıyoruz. Değişmeyen alan listeye girmez.
         var changes = new AuditChangeList();
         changes.Track("Uzakta sayılma süresi", AuditValueFormat.Minutes(company.AwayAfterMinutes), AuditValueFormat.Minutes(request.AwayAfterMinutes));
         changes.Track("Aktiflik kayıtlarının saklama süresi", AuditValueFormat.Days(company.ActivityRetentionDays), AuditValueFormat.Days(request.ActivityRetentionDays));
@@ -40,7 +40,7 @@ public class UpdateReportSettingsHandler(
         // Komuttaki dört alan şirkete AYNI isimle kopyalanır.
         mapper.Map(request, company);
 
-        // (YENİ) Bir şey değiştiyse kayda yaz. Kayıt aşağıdaki SaveChangesAsync'le BİRLİKTE gider:
+        // Bir şey değiştiyse kayda yaz. Kayıt aşağıdaki SaveChangesAsync'le BİRLİKTE gider:
         // ayar kaydedilemezse kayıt da yazılmaz, kayıt yazılamazsa ayar da değişmez.
         if (changes.HasChanges)
         {
@@ -60,8 +60,5 @@ public class UpdateReportSettingsHandler(
 
         return BaseResult<bool>.Success(true);
     }
-
-
-
 
 }

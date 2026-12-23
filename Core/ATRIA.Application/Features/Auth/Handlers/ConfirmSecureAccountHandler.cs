@@ -19,8 +19,9 @@ using System.Globalization;
 namespace ATRIA.Application.Features.Auth.Handlers;
 
 // "Hesabımı güvenliğe al": bütün oturumlar kapanır (damga yenilenir, refresh token'lar iptal, açık sekmeler hemen düşer),
-// SecuredAt dolar (giriş, Şifremi unuttum ve token yenileme İK açana kadar kapalı), kişinin diğer bağlantıları iptal,
-// auth.suspicious_activity_reported (Kritik) yazılır, İK'lara ve müdüre haber gider. Kayıt numarası bildirim numarasıdır.
+// SecuredAt dolar (giriş, Şifremi unuttum ve token yenileme hesap açılana kadar kapalı: müdürünkini uygulama sahibi, diğerlerini
+// İK açar), kişinin diğer bağlantıları iptal, auth.suspicious_activity_reported (Kritik) yazılır, AccountSecuredNotifier haber verir.
+// Kayıt numarası bildirim numarasıdır.ConfirmSecureAccountCommand
 // Kişinin geçmişi (toplantı, görev, izin, mesaj, rapor) hiçbir şekilde değişmez.
 // Kararlar: proje notları, "Profilim P8 kararları (18 Aralık 2026)".
 public class ConfirmSecureAccountHandler(

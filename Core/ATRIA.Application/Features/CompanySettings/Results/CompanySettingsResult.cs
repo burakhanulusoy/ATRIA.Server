@@ -37,7 +37,7 @@ public class CompanySettingsResult
     public int AwayAfterMinutes { get; set; }              // Bu kadar dakika hareket yoksa "Uzakta"
     public int ActivityRetentionDays { get; set; }         // Ham aktiflik kayıtları (gün)
     public int DailySummaryRetentionMonths { get; set; }   // Günlük özetler (ay)
-    public int AuditLogRetentionMonths { get; set; }       // (YENİ) İşlem kayıtları (ay)
+    public int AuditLogRetentionMonths { get; set; }       // İşlem kayıtları (ay)
 
     // --- Toplantılar ---
     public int MeetingCapacity { get; set; }

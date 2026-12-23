@@ -45,10 +45,6 @@ public static class AuditLogEndpoints
             return response.ToHttpResult();
         });
 
-
-
-
-
         // GET /api/audit-logs/summary?from=2026-11-18&to=2026-12-17
         // NE YAPAR: Ekranın üst kısmı. Dört kart (toplam kayıt, kritik olay, başarısız giriş, kilitlenen hesap) ve önceki eşit
         //           dönemin sayıları; günlük işlem grafiği (kategoriye göre, başarılı girişler hariç, isWorkDay ile hafta sonu ve
@@ -78,11 +74,6 @@ public static class AuditLogEndpoints
             return response.ToHttpResult();
         });
 
-
-
-
-
-
         // GET /api/audit-logs/excel?from=...&to=...&category=...&severity=...&actorUserId=...&actorKind=...&targetId=...&ip=...&search=...&includeLogins=...
         // NE YAPAR: Listedeki süzgecin BÜTÜN sonuçlarını kurumsal Excel'e aktarır (tek sayfa "Kayıtlar": no, zaman, olay, 
         //           kategori, önem, işlemi yapan, rol, hedef, özet, değişiklikler, ek bilgiler, IP, cihaz). 2. satırda süzgeç.
@@ -94,13 +85,6 @@ public static class AuditLogEndpoints
             var response = await mediator.Send(query, cancellationToken);
             return response.ToFileResult();   // Hata varsa JSON hata cevabı, yoksa dosya
         });
-
-
-
-
-
-
-
 
     }
 }

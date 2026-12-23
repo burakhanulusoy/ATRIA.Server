@@ -85,7 +85,7 @@ public class JwtService(IOptions<JwtOptions> jwtOptions) : IJwtService
         return new JwtToken(token, expiresAt);
     }
 
-    // YENİ: Rastgele refresh token üretir.
+    // Rastgele refresh token üretir.
     // RandomNumberGenerator: tahmin edilemeyen, kriptografik olarak güvenli rastgele sayı üretir
     // (Random sınıfı tahmin edilebilir; güvenlik işlerinde kullanılmaz).
     // 64 bayt = 512 bit rastgelelik; deneme yanılmayla bulunması imkansız.
@@ -109,7 +109,7 @@ public class JwtService(IOptions<JwtOptions> jwtOptions) : IJwtService
         return new GeneratedRefreshToken(value, HashRefreshToken(value), expiresAt);
     }
 
-    // YENİ: SHA-256 hash. Aynı girdi her zaman aynı hash'i verir ama hash'ten girdiye geri dönülemez.
+    // SHA-256 hash. Aynı girdi her zaman aynı hash'i verir ama hash'ten girdiye geri dönülemez.
     // Sonuç 64 karakterlik hex metin (configuration'daki HasMaxLength(64) bundan).
     public string HashRefreshToken(string refreshToken)
     {

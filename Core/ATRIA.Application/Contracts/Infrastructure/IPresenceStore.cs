@@ -31,9 +31,6 @@ public interface IPresenceStore
     // Bütün şirketlerde bağlı olanlar (sunucu kapanırken hepsine "çıktı" yazmak için)
     Task<IReadOnlyList<OnlineUser>> GetAllOnlineUsersAsync();
 
-
-
-
 }
 
 public record UserPresence(bool IsOnline, bool IsAway);

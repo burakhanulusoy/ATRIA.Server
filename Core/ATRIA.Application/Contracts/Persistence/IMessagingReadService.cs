@@ -37,8 +37,4 @@ public interface IMessagingReadService
 
     // Sohbetteki dosyalar, en yeniden eskiye. beforeSequence: bu mesajdan ÖNCEKİLER (sayfalama)
 
-
-
-
-
 }

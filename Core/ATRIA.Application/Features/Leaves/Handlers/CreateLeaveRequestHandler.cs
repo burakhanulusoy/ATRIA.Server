@@ -38,7 +38,7 @@ public class CreateLeaveRequestHandler(
             return BaseResult<LeaveRequestResult>.NotFound("Kullanıcı bulunamadı.");
         }
 
-        // ---------- 0) BEKLEYEN TALEP SINIRI (YENİ): aynı anda en fazla N bekleyen talep (şirket ayarı, varsayılan 3) ----------
+        // ---------- 0) BEKLEYEN TALEP SINIRI: aynı anda en fazla N bekleyen talep (şirket ayarı, varsayılan 3) ----------
         // Onaylanan, reddedilen ve iptal edilenler sayılmaz; sadece yönetici ya da İK adımında bekleyenler.
         Company company = (await companyRepository.GetByIdAsync(companyId))!;
         int pendingCount = await leaveRepository.CountAsync(l =>
@@ -111,14 +111,14 @@ public class CreateLeaveRequestHandler(
             Status = firstStatus
         };
 
-        // (DEĞİŞTİ) Geçmiş satırı LeaveHistoryFactory'den: talep sahibinin adı ve rolü o anki haliyle yazılır
+        // Geçmiş satırı LeaveHistoryFactory'den: talep sahibinin adı ve rolü o anki haliyle yazılır
         LeaveRequestHistory submitted = await historyFactory.CreateAsync(leave, LeaveAction.Submitted, userId, skipNote);
         leave.History.Add(submitted);
 
         leaveRepository.Add(leave);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // ---------- 7) BİLDİRİM (YENİ): ilk onaylayıcıya e-posta (kuyruktan) ve canlı sinyal ----------
+        // ---------- 7) BİLDİRİM: ilk onaylayıcıya e-posta (kuyruktan) ve canlı sinyal ----------
         await notifications.NotifySubmittedAsync(leave, user);
 
         return BaseResult<LeaveRequestResult>.Success(mapper.Map<LeaveRequestResult>(leave));
@@ -152,7 +152,7 @@ public class CreateLeaveRequestHandler(
             return (LeaveStatus.PendingHumanResources, "Departman yöneticisinin kendi talebi; doğrudan İK onayına gönderildi.");
         }
 
-        // (YENİ) Yöneticinin hesabı aktif değilse karar veremez; talep kimsenin önüne düşmeden beklemesin diye doğrudan İK.
+        // Yöneticinin hesabı aktif değilse karar veremez; talep kimsenin önüne düşmeden beklemesin diye doğrudan İK.
         // "Kim onaylayabilir?" kuralı LeaveApproverResolver'da: ilk adım ile onay yetkisi aynı kuralı kullanır.
         if (await approverResolver.GetDepartmentManagerAsync(user) is null)
         {

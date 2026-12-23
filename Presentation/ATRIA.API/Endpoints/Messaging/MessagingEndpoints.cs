@@ -59,8 +59,6 @@ public static class MessagingEndpoints
             return response.ToHttpResult();
         });
 
-
-
         // PUT /api/conversations/{id}/messages/{messageId} : düzenle (gövde { "content": "..." })
         conversations.MapPut("/{id:guid}/messages/{messageId:guid}", async (Guid id, Guid messageId, EditMessageBody body, IMediator mediator, CancellationToken cancellationToken) =>
         {
@@ -144,14 +142,6 @@ public static class MessagingEndpoints
             var response = await mediator.Send(new UpdateConversationSettingsCommand(id, body.IsMuted, body.IsPinned), cancellationToken);
             return response.ToHttpResult();
         });
-
-
-
-
-
-
-
-
 
     }
 

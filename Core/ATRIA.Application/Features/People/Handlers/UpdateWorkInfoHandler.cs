@@ -93,7 +93,7 @@ public class UpdateWorkInfoHandler(
             return BaseResult<bool>.NotFound("Kişinin özlük bilgileri bulunamadı.");
         }
 
-        // (YENİ) YILLIK İZİN HAKKI DEĞİŞİYOR MU? Hesabı açık kişide değişiklik gerekçeyle kaydedilir.
+        // YILLIK İZİN HAKKI DEĞİŞİYOR MU? Hesabı açık kişide değişiklik gerekçeyle kaydedilir.
         // Taslakta hak ilk kez giriliyor sayılır, kayıt gerekmez. Kayıt aşağıdaki kayıtla AYNI işlemde yazılır.
         LeaveEntitlementChange? entitlementChange = null;
 
@@ -168,7 +168,7 @@ public class UpdateWorkInfoHandler(
         }, cancellationToken);
 
 
-        // (YENİ) Hak değiştiyse çalışana e-posta ve canlı sinyal (kayıttan SONRA)
+        // Hak değiştiyse çalışana e-posta ve canlı sinyal (kayıttan SONRA)
         if (entitlementChange is not null)
         {
             await leaveNotifications.NotifyEntitlementChangedAsync(user, entitlementChange);

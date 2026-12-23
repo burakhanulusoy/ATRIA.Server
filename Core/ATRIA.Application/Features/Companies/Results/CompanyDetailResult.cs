@@ -70,6 +70,3 @@ public class CompanyManagerSecuredResult
     public string? SourceTitle { get; set; }
 }
 
-
-
-

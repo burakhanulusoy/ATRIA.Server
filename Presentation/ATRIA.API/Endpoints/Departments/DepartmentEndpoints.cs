@@ -61,9 +61,5 @@ public static class DepartmentEndpoints
             return response.ToHttpResult();
         });
 
-
-
-
-
     }
 }

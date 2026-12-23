@@ -24,7 +24,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
         }
         else if (exception is DbUpdateConcurrencyException)
         {
-            // 2) (YENİ) EŞZAMANLILIK ÇAKIŞMASI: Kayıt okunduktan sonra başka biri değiştirmiş (xmin tutmadı).
+            // 2) EŞZAMANLILIK ÇAKIŞMASI: Kayıt okunduktan sonra başka biri değiştirmiş (xmin tutmadı).
             //    Örnek: iki İK aynı izin talebini aynı anda onayladı; ilki kaydedildi, ikincisi buraya düştü.
             //    Kullanıcının hatası değil, gerçek bir sorun da değil: uyarı olarak loglanır, 409 döner.
             //    DİKKAT: DbUpdateConcurrencyException da bir DbUpdateException; bu yüzden benzersizlik kontrolünden ÖNCE.

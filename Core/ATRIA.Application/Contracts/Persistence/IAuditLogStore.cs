@@ -11,7 +11,7 @@ public interface IAuditLogStore
     // Kaydı EF'e ekler; veritabanına çağıranın SaveChangesAsync'iyle birlikte gider (aynı işlem).
     void Add(AuditLog log);
 
-    // (YENİ) Saklama süresi dolanları GERÇEKTEN siler (gece işi). Silinen kayıt sayısını döner.
+    // Saklama süresi dolanları GERÇEKTEN siler (gece işi). Silinen kayıt sayısını döner.
     // Bir şirketin kayıtları:
     Task<int> DeleteExpiredAsync(Guid companyId, DateTime beforeUtc, CancellationToken cancellationToken = default);
 

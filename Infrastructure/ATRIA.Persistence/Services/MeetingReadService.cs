@@ -114,8 +114,6 @@ public class MeetingReadService(AppDbContext context) : IMeetingReadService
             .ToListAsync(cancellationToken);
     }
 
-
-
     public async Task<IReadOnlyList<MeetingTaskRow>> GetMeetingTasksAsync(Guid meetingId, CancellationToken cancellationToken = default)
     {
         return await context.WorkTasks
@@ -303,10 +301,5 @@ public class MeetingReadService(AppDbContext context) : IMeetingReadService
             m.Participants.Count(p => p.FirstJoinedAt != null),
             context.WorkTasks.Count(t => t.MeetingId == m.Id && t.ReleasedAt != null)));
     }
-
-
-
-
-
 
 }

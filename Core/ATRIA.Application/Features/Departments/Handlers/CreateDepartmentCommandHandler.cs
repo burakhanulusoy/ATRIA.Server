@@ -43,7 +43,7 @@ public class CreateDepartmentCommandHandler(
         department.Floor = nextFloor;
         departmentRepository.Add(department);
 
-        // (YENİ) Departmanın kanalı: "#pazarlama-kati". Departmanla AYNI kayıtta: ya ikisi de oluşur ya hiçbiri.
+        // Departmanın kanalı: "#pazarlama-kati". Departmanla AYNI kayıtta: ya ikisi de oluşur ya hiçbiri.
         conversationRepository.Add(new Conversation
         {
             CompanyId = companyId.Value,

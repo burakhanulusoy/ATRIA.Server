@@ -24,8 +24,8 @@ public class LeaveBalanceResult
 
     // ---------- YILLIK İZİN ----------
     public decimal Entitlement { get; set; }       // Hak (kişiye özel ya da şirketin varsayılanı)
-    public decimal CarriedOver { get; set; }       // (YENİ) Geçen yıldan devir ("2026'dan devir: 2 gün")
-    public decimal CarriedOverRemaining { get; set; } // (YENİ) Devirden kalan (kullanılan gün önce devirden düşer)
+    public decimal CarriedOver { get; set; }       // Geçen yıldan devir ("2026'dan devir: 2 gün")
+    public decimal CarriedOverRemaining { get; set; } // Devirden kalan (kullanılan gün önce devirden düşer)
     public decimal Adjustments { get; set; }       // İK düzeltmelerinin toplamı (açılış bakiyesi, ek izin, hata düzeltmesi)
     public decimal Used { get; set; }              // Onaylanmış
     public decimal Pending { get; set; }           // Onay bekleyen

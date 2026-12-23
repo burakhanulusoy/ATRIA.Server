@@ -73,7 +73,7 @@ public class DecideLeaveRequestHandler(
         }
 
         // ---------- 3) KARAR ----------
-        // (YENİ) Yönetici adımında departmanın aktif yöneticisi yoksa kararı İK verir (resolver bunu sağladı).
+        // Yönetici adımında departmanın aktif yöneticisi yoksa kararı İK verir (resolver bunu sağladı).
         // İK'nın kararı iki adımın yerine geçer: İK adımındaymış gibi işlenir, onayda izin doğrudan kesinleşir.
         bool humanResourcesDecidesManagerStep = leave.Status == LeaveStatus.PendingManager
             && await approverResolver.GetDepartmentManagerAsync(owner) is null;

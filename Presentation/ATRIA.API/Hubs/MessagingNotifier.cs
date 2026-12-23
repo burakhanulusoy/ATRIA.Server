@@ -48,6 +48,4 @@ public class MessagingNotifier(IHubContext<AppHub, IAppClient> hubContext) : IMe
         await GetClients(audience).PinsChanged(message);
     }
 
-
-
 }

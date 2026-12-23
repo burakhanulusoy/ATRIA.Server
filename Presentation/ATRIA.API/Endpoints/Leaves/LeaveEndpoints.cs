@@ -53,7 +53,7 @@ public static class LeaveEndpoints
         });
 
         // =====================================================================
-        // LİSTELER VE TAKVİM (YENİ)
+        // LİSTELER VE TAKVİM
         // =====================================================================
 
         // GET /api/leaves/mine?year=2027&type=Annual&status=Approved&page=1
@@ -117,7 +117,7 @@ public static class LeaveEndpoints
             return response.ToHttpResult();
         });
         // =====================================================================
-        // ONAY VE RET (YENİ)
+        // ONAY VE RET
         // Kimin karar verebileceğini handler belirler (LeaveApproverResolver); buradaki policy sadece CompanyUser.
         // Neden policy'de rol yok? Departman yöneticisi rolü olmayan biri de onaylayıcı olabilir
         // (İK yoksa müdür), rolü olan biri de olmayabilir (başka departmanın talebi). Kural talebe bağlı.
@@ -149,7 +149,7 @@ public static class LeaveEndpoints
         });
 
         // =====================================================================
-        // İPTAL VE KISALTMA (YENİ)
+        // İPTAL VE KISALTMA
         // =====================================================================
 
         // POST /api/leaves/{id}/cancel
@@ -269,7 +269,7 @@ public static class LeaveEndpoints
 
 
         // =====================================================================
-        // BAKİYE DÜZELTMESİ VE AYRINTISI (YENİ)
+        // BAKİYE DÜZELTMESİ VE AYRINTISI
         // =====================================================================
 
         // POST /api/leaves/balance-adjustments
@@ -294,21 +294,14 @@ public static class LeaveEndpoints
             return response.ToHttpResult();
         });
 
-
-
-
-
-
-
-
     }
 
     // ---------- İSTEK GÖVDELERİ ----------
     public record CreateLeaveRequestBody(LeaveType Type, DateOnly StartDate, DateOnly EndDate, HalfDayPart? HalfDay, string? Reason);
     public record HolidayBody(DateOnly Date, string Name, bool IsHalfDay);
 
-    public record ApproveLeaveBody(string? Note);       // (YENİ) Onay notu, isteğe bağlı
-    public record RejectLeaveBody(string? Reason);      // (YENİ) Ret gerekçesi; zorunluluğu validator kontrol eder (Türkçe mesaj için)
+    public record ApproveLeaveBody(string? Note);       // Onay notu, isteğe bağlı
+    public record RejectLeaveBody(string? Reason);      // Ret gerekçesi; zorunluluğu validator kontrol eder (Türkçe mesaj için)
 
     public record CancelLeaveBody(string? Reason);      // İptal açıklaması (İK için zorunlu, handler kontrol eder)
     public record ShortenLeaveBody(DateOnly EndDate, string? Reason);

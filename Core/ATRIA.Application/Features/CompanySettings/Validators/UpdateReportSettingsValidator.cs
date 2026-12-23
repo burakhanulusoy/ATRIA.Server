@@ -16,7 +16,7 @@ public class UpdateReportSettingsValidator : AbstractValidator<UpdateReportSetti
             .InclusiveBetween(ReportLimits.MinActivityRetentionDays, ReportLimits.MaxActivityRetentionDays)
             .WithMessage($"Aktiflik kayıtlarının saklama süresi {ReportLimits.MinActivityRetentionDays} ile {ReportLimits.MaxActivityRetentionDays} gün arasında olmalıdır.");
 
-        // (YENİ) Gövdede hiç yoksa 0 gelir ve bu kurala takılır (400)
+        // Gövdede hiç yoksa 0 gelir ve bu kurala takılır (400)
         RuleFor(x => x.AuditLogRetentionMonths)
             .InclusiveBetween(ReportLimits.MinAuditLogRetentionMonths, ReportLimits.MaxAuditLogRetentionMonths)
             .WithMessage($"İşlem kayıtlarının saklama süresi {ReportLimits.MinAuditLogRetentionMonths} ile {ReportLimits.MaxAuditLogRetentionMonths} ay arasında olmalıdır.");

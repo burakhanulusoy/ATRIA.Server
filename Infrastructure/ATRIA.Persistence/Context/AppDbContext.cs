@@ -39,13 +39,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
         get { return Set<RefreshToken>(); }
     }
 
-    // YENİ
     public DbSet<EmployeeProfile> EmployeeProfiles
     {
         get { return Set<EmployeeProfile>(); }
     }
 
-    // YENİ
     public DbSet<EmployeeDocument> EmployeeDocuments
     {
         get { return Set<EmployeeDocument>(); }
@@ -58,7 +56,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
 
     }
 
-    public DbSet<AuditLog> AuditLogs { get { return Set<AuditLog>(); } }   // (YENİ) İşlem kaydı
+    public DbSet<AuditLog> AuditLogs { get { return Set<AuditLog>(); } }   // İşlem kaydı
     public DbSet<VerificationCode> VerificationCodes { get { return Set<VerificationCode>(); } }   // Doğrulama kodları (Profilim P3)
 
     public DbSet<SecurityToken> SecurityTokens { get { return Set<SecurityToken>(); } }            // Tek kullanımlık güvenlik biletleri (Profilim P4)
@@ -76,15 +74,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<ActivityEvent> ActivityEvents { get { return Set<ActivityEvent>(); } }
     public DbSet<ActivityDailySummary> ActivityDailySummaries { get { return Set<ActivityDailySummary>(); } }
 
-
-
     public DbSet<Call> Calls { get { return Set<Call>(); } }
     public DbSet<WorkTaskHistory> WorkTaskHistories { get { return Set<WorkTaskHistory>(); } }
     public DbSet<Meeting> Meetings { get { return Set<Meeting>(); } }
     public DbSet<MeetingParticipant> MeetingParticipants { get { return Set<MeetingParticipant>(); } }
     public DbSet<MeetingMessage> MeetingMessages { get { return Set<MeetingMessage>(); } }
     public DbSet<WorkTask> WorkTasks { get { return Set<WorkTask>(); } }
-    public DbSet<LeaveEntitlementChange> LeaveEntitlementChanges { get { return Set<LeaveEntitlementChange>(); } }   // (YENİ)
+    public DbSet<LeaveEntitlementChange> LeaveEntitlementChanges { get { return Set<LeaveEntitlementChange>(); } }
     public DbSet<LeaveRequest> LeaveRequests { get { return Set<LeaveRequest>(); } }
     public DbSet<LeaveRequestHistory> LeaveRequestHistories { get { return Set<LeaveRequestHistory>(); } }
     public DbSet<CompanyHoliday> CompanyHolidays { get { return Set<CompanyHoliday>(); } }
@@ -125,7 +121,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
         // 4) Global filtreleri ekle (soft delete + şirket).
         ApplyGlobalFilters(builder);
 
-        // 5) (YENİ) İşlem kaydının şirket filtresi. Tablo CompanyEntity değil (CompanyId boş olabilir), filtreyi elle veriyoruz.
+        // 5) İşlem kaydının şirket filtresi. Tablo CompanyEntity değil (CompanyId boş olabilir), filtreyi elle veriyoruz.
         ApplyAuditLogFilter(builder);
 
 
@@ -200,10 +196,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     }
 
 
-    // ---------- FİLTRE 3: İŞLEM KAYDININ ŞİRKETİ (YENİ) ----------
+    // ---------- FİLTRE 3: İŞLEM KAYDININ ŞİRKETİ ----------
     // Sadece giriş yapanın şirketinin kayıtları. "CompanyId != null" bilerek yazıldı: EF, C#'taki gibi "null == null"u
     // eşit sayar; o zaman şirketsiz kayıtlar (yanlış şirket koduyla giriş denemesi) şirketi olmayan bir istekte görünebilirdi.
-    // Şirketsiz kayıtlar böylece hiçbir sorguya düşmez; uygulama sahibinin paneli ileride IgnoreQueryFilters ile okuyacak.
+    // Şirketsiz kayıtlar böylece hiçbir sorguya düşmez; uygulama sahibinin paneli IgnoreQueryFilters ile okur.
     private void ApplyAuditLogFilter(ModelBuilder builder)
     {
         builder.Entity<AuditLog>().HasQueryFilter(QueryFilterNames.Company, a => a.CompanyId != null && a.CompanyId == CurrentCompanyId);

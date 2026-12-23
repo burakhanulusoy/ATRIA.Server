@@ -18,8 +18,6 @@ public record CompanyAdminRow(
     string? ManagerName,      // İlk müdürün adı; müdür yoksa null
     bool ManagerSecured);     // Müdür hesabını güvenliğe almış ("Bu işlemi ben yapmadım"); uygulama sahibi açar
 
-
-
 // Şirket ayrıntısındaki müdür bilgisi
 public record CompanyManagerRow(
     Guid Id,

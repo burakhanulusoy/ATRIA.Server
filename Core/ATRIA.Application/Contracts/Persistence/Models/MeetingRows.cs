@@ -37,12 +37,8 @@ public record MeetingMessageRow(
     string Content,
     DateTime CreatedAt);
 
-
-
 // Süren bir toplantının kimliği ve şirketi (temizlik işi için)
 public record LiveMeetingRef(Guid MeetingId, Guid CompanyId, DateTime StartedAt);
-
-
 
 // Toplantının görev listesindeki bir görev (açık olanlar: bekleyen, kabul edilen, reddedilen) + kişinin adı.
 // Ret gerekçesi ve iptal isteği burada ham hâlde; kimin göreceğine MeetingTaskRules.ToResult karar verir.
@@ -57,9 +53,6 @@ public record MeetingTaskRow(
     MeetingTaskState State,
     string? RejectionReason,
     string? CancelRequestReason);
-
-
-
 
 // ---------- GEÇMİŞ VE TUTANAK ----------
 
@@ -130,22 +123,4 @@ public record MeetingTaskExportRow(
     DateOnly DueDate,
     WorkTaskStatus Status,
     DateTime? CompletedAt);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 

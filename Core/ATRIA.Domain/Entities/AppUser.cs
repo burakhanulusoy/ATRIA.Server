@@ -31,7 +31,7 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     // ---------- GİRİŞ ----------
 
     // Kullanıcının gördüğü ve girdiği kullanıcı adı: "oguz.nalbant".
-    // DEĞİŞTİ: Artık boş olabilir (string?). Taslakta henüz yok; "Kişiyi ekle ve e-posta gönder" anında üretilir.
+    // Boş olabilir: taslakta henüz yok, "Kişiyi ekle ve e-posta gönder" anında üretilir.
     // Identity'nin UserName'i ise boş olamadığı için taslakta ona geçici olarak "draft:{Id}" yazılır
     // (şifresi olmadığı için bu değerle kimse giriş yapamaz).
     // Etkinleşince UserName = "ŞİRKETKODU:kullanıcıadı" olur. Ayrıntısı etkinleştirme adımında.
@@ -51,14 +51,10 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     public int? KvkkAcceptedVersion { get; set; }
     public DateTime? KvkkVersionAcceptedAt { get; set; }
 
-
-
     // E-posta ve cep telefonunun en son değiştiği an (UTC). Biri değişince kişi diğerini 24 saat değiştiremez
     // (Profilim'deki kendi değişikliğinde; İK'nın değişikliğini bu kural engellemez).
     public DateTime? EmailChangedAt { get; set; }
     public DateTime? PhoneChangedAt { get; set; }
-
-
 
     // İK'nın müdür için yazdığı, 24 saat sonra geçerli olacak numara. Bu sürede kodlar ESKİ numaraya (PhoneNumber) gider;
     // müdür istemediği değişikliği durdurabilsin. Bekleyen değişiklik yoksa ikisi de boş.
@@ -110,7 +106,7 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     public DeskGroup? DeskGroup { get; set; }
     public int? DeskIndex { get; set; }          // Grubun kaçıncı masası (0'dan başlar)
 
-    // ---------- ÖZLÜK (YENİ) ----------
+    // ---------- ÖZLÜK ----------
 
     // Kişisel ve iş bilgileri (bire bir). Uygulama sahibinde ve test kullanıcılarında boş olabilir.
     public EmployeeProfile? Profile { get; set; }
@@ -118,14 +114,9 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     // Özlük dosyasındaki belgeler (güncel + geçmiş).
     public ICollection<EmployeeDocument> Documents { get; set; } = new List<EmployeeDocument>();
 
-
-
     // ---------- ZAMAN (IAuditableEntity) ----------
 
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
-
-
-
 
 }

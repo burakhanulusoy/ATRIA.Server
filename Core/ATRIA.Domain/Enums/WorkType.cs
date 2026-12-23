@@ -7,7 +7,3 @@ public enum WorkType
     PartTime = 2    // Yarı zamanlı
 }
 
-
-
-
-

@@ -41,7 +41,7 @@ public class RemoveLeaveDocumentHandler(
 
         string key = leave.DocumentStorageKey;
 
-        // (DEĞİŞTİ) Geçmiş satırı LeaveHistoryFactory'den: işlemi yapanın adı ve rolü de yazılır
+        // Geçmiş satırı LeaveHistoryFactory'den: işlemi yapanın adı ve rolü de yazılır
         LeaveRequestHistory history = await historyFactory.CreateAsync(leave, LeaveAction.DocumentRemoved, userId, leave.DocumentFileName);
         historyRepository.Add(history);
 

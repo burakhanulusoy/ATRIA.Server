@@ -51,15 +51,3 @@ public record ConversationMemberRow(Guid Id, string FirstName, string LastName, 
 // Arama notunun bilgisi (Kind = Call): kim aradı, sonuç, süre. Notun metnini Angular bakan kişiye göre yazar.
 public record MessageCallRow(Guid CallerId, CallOutcome Outcome, int DurationSeconds);
 
-
-
-
-
-
-
-
-
-
-
-
-

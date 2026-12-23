@@ -28,11 +28,6 @@ public interface ISupportTicketStore
     Task<List<SupportTimingRow>> GetTimingsSinceAsync(DateTime sinceUtc, CancellationToken cancellationToken = default);
     Task<int> CountByCompanyAsync(Guid companyId, CancellationToken cancellationToken = default);
 
-
-
-
-
-
     // ---------- Bildirim ve form (D2) ----------
     // Kişinin açtığı ve okunmamış cevabı olan talepler (menüdeki sayı)
     Task<int> CountUnreadAsync(Guid userId, CancellationToken cancellationToken = default);
@@ -54,8 +49,5 @@ public interface ISupportTicketStore
     Task<List<SupportExpiredRow>> GetExpiredAsync(DateTime resolvedBeforeUtc, CancellationToken cancellationToken = default);
     Task<List<string>> GetStorageKeysAsync(Guid ticketId, CancellationToken cancellationToken = default);
     Task DeleteAsync(Guid ticketId, CancellationToken cancellationToken = default);   // Mesajları ve dosya kayıtlarıyla
-
-
-
 
 }

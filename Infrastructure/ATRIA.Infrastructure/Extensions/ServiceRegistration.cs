@@ -38,9 +38,9 @@ public static class ServiceRegistration
         // Scoped: her HTTP isteği için bir tane. İstek bitince atılır.
         services.AddScoped<ICurrentUserService, CurrentUserService>();
 
-        services.AddScoped<IRequestContext, RequestContext>();   // (YENİ) İsteğin IP'si ve cihazı (işlem kaydı)
+        services.AddScoped<IRequestContext, RequestContext>();   // İsteğin IP'si ve cihazı (işlem kaydı)
 
-        // ---------- JWT (YENİ) ----------
+        // ---------- JWT ----------
         // Secrets.json'daki "JwtOptions" bölümünü JwtOptions sınıfına bağla; IOptions<JwtOptions> isteyen her yer bunu alır.
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.AddScoped<IJwtService, JwtService>();
@@ -50,7 +50,7 @@ public static class ServiceRegistration
         services.AddMemoryCache();
         services.AddScoped<ISessionStampValidator, SessionStampValidator>();
 
-        // ---------- JWT DOĞRULAMA (YENİ) ----------
+        // ---------- JWT DOĞRULAMA ----------
         // Gelen her istekteki token'ı nasıl kontrol edeceğimizi söylüyoruz.
         // Ayarları Secrets.json'dan okuyoruz; yoksa uygulama açılırken net bir hata ver.
         JwtOptions jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
@@ -112,13 +112,10 @@ public static class ServiceRegistration
                     }
                 };
 
-
-
-
             });
 
 
-        // ---------- DOSYA DEPOLAMA (YENİ) ----------
+        // ---------- DOSYA DEPOLAMA ----------
         // Ayarları IOptions<...> olarak kullanılabilir yap.
         services.Configure<AwsS3Options>(configuration.GetSection(AwsS3Options.SectionName));
         services.Configure<AzureBlobStorageOptions>(configuration.GetSection(AzureBlobStorageOptions.SectionName));
@@ -142,28 +139,28 @@ public static class ServiceRegistration
         services.AddScoped<IDocumentStorage, S3DocumentStorage>();
         services.AddScoped<IImageStorage, AzureImageStorage>();
 
-        // ---------- E-POSTA (YENİ) ----------
+        // ---------- E-POSTA ----------
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
         services.AddScoped<IEmailService, SmtpEmailService>();
 
-        // ---------- DIŞA AKTARMA (YENİ) ----------
+        // ---------- DIŞA AKTARMA ----------
         // Singleton: durum tutmuyor, her çağrıda yeni dosya üretiyor; tek nesne yeterli
         services.AddSingleton<IPeopleExcelExporter, PeopleExcelExporter>();
 
 
-        // ---------- CANLI DURUM (YENİ) ----------
+        // ---------- CANLI DURUM ----------
         // Singleton: bağlantı bilgisi uygulama çalıştığı sürece tek yerde tutulmalı
         services.AddSingleton<IPresenceStore, InMemoryPresenceStore>();
         services.Configure<PresenceOptions>(configuration.GetSection(PresenceOptions.SectionName));
 
-        // ---------- MESAJ ŞİFRELEME (YENİ) ----------
+        // ---------- MESAJ ŞİFRELEME ----------
         services.Configure<MessageEncryptionOptions>(configuration.GetSection(MessageEncryptionOptions.SectionName));
         services.AddSingleton<IMessageEncryptor, AesGcmMessageEncryptor>();   // Anahtarlar bir kez okunur
 
         services.AddScoped<IChatAttachmentStorage, S3ChatAttachmentStorage>();
 
-        // ---------- ARKA PLAN İŞLERİ: HANGFIRE (YENİ) ----------
-        // İşler (şimdilik e-postalar; 7. adımda gece işleri) uygulamanın kendi PostgreSQL veritabanında,
+        // ---------- ARKA PLAN İŞLERİ: HANGFIRE ----------
+        // İşler (e-postalar, gece işleri, gecikmeli işler) uygulamanın kendi PostgreSQL veritabanında,
         // ayrı "hangfire" şemasında tutulur. Bizim tablolarımıza karışmaz; şemayı Hangfire ilk açılışta kendisi kurar.
         string connectionString = configuration.GetConnectionString("PostgreSql")
             ?? throw new InvalidOperationException("Bağlantı cümlesi 'PostgreSql' bulunamadı.");
@@ -201,8 +198,6 @@ public static class ServiceRegistration
         // ---------- SİSTEM DURUMU (Yönetim paneli Y1) ----------
         services.AddSystemHealth(configuration);
 
-
-
         services.AddScoped<IMeetingJobScheduler, HangfireMeetingJobScheduler>();   // Toplantının gecikmeli işleri (yönetici 60 sn)
 
         services.AddSingleton<IMeetingHistoryExcelExporter, MeetingHistoryExcelExporter>();   // Toplantı tablosu (Görevler + Toplantılar)
@@ -220,8 +215,6 @@ public static class ServiceRegistration
 
         services.AddSingleton<IPersonalReportPdfRenderer, PersonalReportPdfRenderer>();   // Raporum PDF'i
 
-
-
         services.AddSingleton<ICompanyReportPdfRenderer, CompanyReportPdfRenderer>();     // Şirket raporu PDF'i
         services.AddSingleton<ICompanyReportExcelExporter, CompanyReportExcelExporter>(); // Şirket raporu Excel'i (kişi bazında)
 
@@ -229,8 +222,6 @@ public static class ServiceRegistration
         services.AddSingleton<ILeaveLedgerExcelExporter, LeaveLedgerExcelExporter>();     // Yıllık izin defteri Excel'i
 
         services.AddSingleton<IAuditLogExcelExporter, AuditLogExcelExporter>();           // İşlem kaydı Excel'i
-
-
 
         return services;
     }

@@ -22,16 +22,16 @@ public interface IEmailService
     // Çalışana: "İzin talebiniz reddedildi", reddedenin adı, rolü ve gerekçe
     Task SendLeaveRejectedAsync(LeaveEmail email, CancellationToken cancellationToken = default);
 
-    // (YENİ) Onaylayanlara: "Çalışan onaylı iznini iptal etti"
+    // Onaylayanlara: "Çalışan onaylı iznini iptal etti"
     Task SendLeaveCancelledToApproversAsync(LeaveEmail email, CancellationToken cancellationToken = default);
-    // (YENİ) Çalışana: "İzniniz İK tarafından iptal edildi"
+    // Çalışana: "İzniniz İK tarafından iptal edildi"
     Task SendLeaveCancelledByHumanResourcesAsync(LeaveEmail email, CancellationToken cancellationToken = default);
-    // (YENİ) Çalışana: "İzniniz kısaltıldı" ve yeni tarihler
+    // Çalışana: "İzniniz kısaltıldı" ve yeni tarihler
     Task SendLeaveShortenedAsync(LeaveEmail email, CancellationToken cancellationToken = default);
 
-    // (YENİ) Çalışana: "İzin bakiyeniz güncellendi" (İK düzeltmesi)
+    // Çalışana: "İzin bakiyeniz güncellendi" (İK düzeltmesi)
     Task SendLeaveBalanceAdjustedAsync(LeaveBalanceEmail email, CancellationToken cancellationToken = default);
-    // (YENİ) Çalışana: "Yıllık izin hakkınız güncellendi"
+    // Çalışana: "Yıllık izin hakkınız güncellendi"
     Task SendLeaveEntitlementChangedAsync(LeaveBalanceEmail email, CancellationToken cancellationToken = default);
 
     // ---------- GÜVENLİK E-POSTALARI ----------
@@ -44,13 +44,11 @@ public interface IEmailService
     // Uygulama sahibine: "Yedek kodla giriş yapıldı" (kalan kod sayısıyla)
     Task SendBackupCodeUsedAsync(BackupCodeUsedEmail email, CancellationToken cancellationToken = default);
 
-    // İK'lara ve müdüre: "<kişi> hesabını güvenliğe aldı" ("Bu işlemi ben yapmadım", Profilim P8)
+    // İK'lara ve müdüre (müdürün hesabıysa İK'lara ve uygulama sahibine): "<kişi> hesabını güvenliğe aldı" (Profilim P8)
     Task SendAccountSecuredAsync(AccountSecuredEmail email, CancellationToken cancellationToken = default);
 
     // Hesap sahibine: "Telefon numaranız değiştirildi" (İK ya da müdür değiştirdi); yeni numara maskeli
     Task SendPhoneNumberChangedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default);
-
-
 
     // Müdüre: "Telefon numaranız değiştirilecek" (İK değiştirdi, 24 saat sonra geçerli); yeni numara maskeli
     Task SendPhoneNumberChangeScheduledAsync(ContactChangedEmail email, CancellationToken cancellationToken = default);
@@ -80,16 +78,12 @@ public interface IEmailService
     // Kayıtlı adrese: "Telefon numaranız değiştirildi" (kişi Profilim'den kendisi değiştirdi); yeni numara maskeli
     Task SendSelfPhoneChangedAsync(SelfContactChangedEmail email, CancellationToken cancellationToken = default);
 
-
-
     // ---------- ABONELİK E-POSTALARI (uygulama sahibi O2) ----------
     // Şirketin müdürlerine: "Şirketinizin Atria hesabı askıya alındı" (elle ya da ek süre bitince otomatik)
     Task SendCompanySuspendedAsync(CompanySuspendedEmail email, CancellationToken cancellationToken = default);
 
     // Şirketin müdürlerine: "Atria aboneliğiniz 7 gün sonra / yarın / bugün bitiyor" (gece işi)
     Task SendSubscriptionExpiringAsync(SubscriptionExpiringEmail email, CancellationToken cancellationToken = default);
-
-
 
     // ---------- SİSTEM DURUMU (Yönetim paneli Y1) ----------
     // Uygulama sahibine: "LiveKit cevap vermiyor" / "yeniden çalışıyor". Kuyruğa GİRMEZ: kuyruk da veritabanında,
@@ -100,11 +94,6 @@ public interface IEmailService
     // Uygulama sahibine: saldırı uyarısı (Yönetim paneli Y2). Kuyrukla gider (SecurityAlertNotifier).
     Task SendSecurityAlertAsync(SecurityAlertEmail email, CancellationToken cancellationToken = default);
 
-
-
-
-
-
     // ---------- DESTEK TALEPLERİ (D2) ----------
     // Uygulama sahibine: yeni talep var ya da müşteri cevap yazdı. Mesajın içeriği yazmaz.
     Task SendSupportWaitingAsync(SupportWaitingEmail email, CancellationToken cancellationToken = default);
@@ -114,10 +103,6 @@ public interface IEmailService
 
     // Giriş yapamayana: cevabın METNİ. Kuyruğa doğrudan GİRMEZ: metin Hangfire'da saklanmasın (SupportAnswerEmailJob çağırır).
     Task SendSupportAnswerAsync(SupportAnswerEmail email, CancellationToken cancellationToken = default);
-
-
-
-
 
 }
 
@@ -143,10 +128,6 @@ public record SelfContactChangedEmail(
     string IpAddressText,
     string DeviceText,
     string? ReportLinkToken = null);   // "Bu işlemi ben yapmadım" bileti (P8); boşsa düğme Atria'ya götürür
-
-
-
-
 
 // Şifre sıfırlandı (P4) ve şifre değiştirildi (P5) e-postalarının verileri (hepsi ekrana hazır metin).
 public record PasswordChangedEmail(
@@ -201,7 +182,8 @@ public record BackupCodeUsedEmail(
     string IpAddressText,
     string DeviceText);
 
-// "<kişi> hesabını güvenliğe aldı" e-postasının verileri (İK'lara ve müdüre; hepsi ekrana hazır metin).
+
+// "<kişi> hesabını güvenliğe aldı" e-postasının verileri (kime gittiği: Audience; hepsi ekrana hazır metin).
 public record AccountSecuredEmail(
     string ToEmail,
     string ToName,
@@ -249,7 +231,7 @@ public record LeaveEmail(
     string? Note);             // Onay notu ya da ret gerekçesi
 
 
-// (YENİ) Bakiye düzeltmesi ve yıllık hak değişikliği e-postalarının verileri (hepsi ekrana hazır metin).
+// Bakiye düzeltmesi ve yıllık hak değişikliği e-postalarının verileri (hepsi ekrana hazır metin).
 public record LeaveBalanceEmail(
     string ToEmail,
     string ToName,
@@ -260,9 +242,6 @@ public record LeaveBalanceEmail(
     string ActorName,      // Değişikliği yapan: "Gül Kara"
     string ActorRole,      // Türkçe: "İnsan Kaynakları"
     string Reason);
-
-
-
 
 // "Şirketinizin Atria hesabı askıya alındı" e-postasının verileri (hepsi ekrana hazır metin).
 // Uygulama sahibinin notu buraya girmez: sadece onun ekranında görünür.
@@ -283,8 +262,6 @@ public record SubscriptionExpiringEmail(
     string WhenText,           // "7 gün sonra", "yarın", "bugün"
     string EndDateText,        // "10 Ocak 2027"
     string SuspendsOnText);    // "18 Ocak 2027": ek süre bitince askıya alınacağı gün
-
-
 
 // Sistem durumu uyarısının verileri (hepsi ekrana hazır metin).
 public record ServiceAlertEmail(
@@ -308,9 +285,6 @@ public record SecurityAlertEmail(
     string IpAddressText,      // "203.0.113.47"
     string CompanyText,        // "Kuzey Gıda A.Ş. (son denenen)" ya da "Belli değil"
     string ProtectionText);    // Atria'nın kendiliğinden yaptığı
-
-
-
 
 // ---------- DESTEK TALEPLERİ (D2), hepsi ekrana hazır metin ----------
 
@@ -347,22 +321,4 @@ public record SupportAnswerEmail(
     string Number,
     string AnsweredAtText,
     string AnswerText);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 

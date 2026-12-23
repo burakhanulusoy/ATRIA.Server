@@ -63,8 +63,6 @@ public class MessagesPageResult
     public int? LastMessageSeenCount { get; set; }
 }
 
-
-
 // "👍 4": emoji, kaç kişi, kimler. Angular UserIds'de kendi Id'sini görürse tepkiyi vurgular ("sen de verdin").
 public class ReactionResult
 {

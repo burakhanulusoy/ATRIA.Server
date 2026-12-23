@@ -409,8 +409,6 @@ public class ReportReadService(AppDbContext context) : IReportReadService
             .ToListAsync(cancellationToken);
     }
 
-
-
     public async Task<IReadOnlyList<ReportPersonTaskRow>> GetTaskRowsForPeopleAsync(
         Guid companyId, IReadOnlyCollection<Guid> userIds, DateTime fromUtc, DateTime toUtc, DateOnly today,
         CancellationToken cancellationToken = default)
@@ -426,8 +424,6 @@ public class ReportReadService(AppDbContext context) : IReportReadService
             .Select(t => new ReportPersonTaskRow(t.AssigneeId, t.DueDate, t.Status, t.CompletedAt))
             .ToListAsync(cancellationToken);
     }
-
-
 
     public async Task<IReadOnlyList<LedgerPersonRow>> GetLedgerPeopleAsync(
         Guid companyId, IReadOnlyCollection<Guid>? userIds, Guid? departmentId, CancellationToken cancellationToken = default)

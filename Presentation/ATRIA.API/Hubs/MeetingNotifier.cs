@@ -68,8 +68,6 @@ public class MeetingNotifier(IHubContext<AppHub, IAppClient> hubContext) : IMeet
         await hubContext.Clients.Users(ToIds(userIds)).MeetingOwnerChanged(message);
     }
 
-
-
     public async Task TasksChangedAsync(IReadOnlyCollection<Guid> userIds, MeetingTasksChangedMessage message)
     {
         await hubContext.Clients.Users(ToIds(userIds)).MeetingTasksChanged(message);

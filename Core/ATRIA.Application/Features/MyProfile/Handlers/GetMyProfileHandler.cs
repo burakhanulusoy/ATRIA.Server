@@ -99,8 +99,6 @@ public class GetMyProfileHandler(
             pendingChange?.ActorName,
             pendingChange is null ? null : DisplayNames.ForRole(pendingChange.ActorRole));
 
-
-
     }
 
     private static DateTime? AvailableAfter(DateTime? changedAt, TimeSpan cooldown, DateTime now)

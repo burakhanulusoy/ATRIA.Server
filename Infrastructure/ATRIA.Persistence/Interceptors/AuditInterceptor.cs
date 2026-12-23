@@ -20,7 +20,7 @@ public class AuditInterceptor : SaveChangesInterceptor
     {
         if (eventData.Context is not null)
         {
-            GuardAuditLogs(eventData.Context);   // (YENİ) İşlem kaydı değiştirilemez; önce bu kontrol
+            GuardAuditLogs(eventData.Context);   // İşlem kaydı değiştirilemez; önce bu kontrol
             GuardSupportMessages(eventData.Context);   // Destek mesajları da değiştirilemez (D1)
             var now = DateTime.UtcNow;   // Bütün kayıtlar aynı anı alsın diye bir kere okuyoruz
             ApplySoftDelete(eventData.Context, now);
@@ -31,7 +31,7 @@ public class AuditInterceptor : SaveChangesInterceptor
     }
 
 
-    // (YENİ) İşlem kaydı DEĞİŞMEZ: eklendikten sonra güncellenemez ve silinemez (soft delete'e de çevrilmez).
+    // İşlem kaydı DEĞİŞMEZ: eklendikten sonra güncellenemez ve silinemez (soft delete'e de çevrilmez).
     // Kod içinde yanlışlıkla denense bile kaydetme durur ve hata fırlar; o istekteki diğer değişiklikler de yazılmaz.
     // Önce / sonra listesi ve ek bilgiler (JSON) da kayda dahil. Saklama süresi dolanlar ExecuteDelete ile silinir;
     // o yol SaveChanges'ten geçmediği için buraya hiç uğramaz.
