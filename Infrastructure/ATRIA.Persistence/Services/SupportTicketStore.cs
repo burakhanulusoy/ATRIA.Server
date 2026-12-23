@@ -112,6 +112,88 @@ public class SupportTicketStore(AppDbContext context) : ISupportTicketStore
         return await Tickets(SupportScope.ForOwner).CountAsync(t => t.CompanyId == companyId, cancellationToken);
     }
 
+    // ---------- Bildirim ve form (D2) ----------
+
+    public async Task<int> CountUnreadAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await Tickets(SupportScope.ForOpener(userId)).CountAsync(t => t.HasUnreadReply, cancellationToken);
+    }
+
+    public async Task<int> CountGuestTicketsSinceAsync(string email, DateTime sinceUtc, CancellationToken cancellationToken = default)
+    {
+        return await Tickets(SupportScope.ForOwner)
+            .CountAsync(t => t.ContactEmail == email && t.CreatedAt >= sinceUtc, cancellationToken);
+    }
+
+    public async Task<SupportMessage?> GetMessageWithTicketAsync(Guid messageId, CancellationToken cancellationToken = default)
+    {
+        return await context.SupportMessages
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(m => m.Ticket)
+            .FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken);
+    }
+
+    // ---------- Gece işi (D2) ----------
+    // ExecuteUpdate ve ExecuteDelete tek SQL cümlesidir: koşul ve yazma aynı anda, araya başka istek giremez.
+    // SaveChanges'ten geçmediği için AuditInterceptor'ın "destek mesajı silinemez" kuralına takılmaz.
+
+    public async Task<List<Guid>> GetSilentTicketIdsAsync(DateTime silentBeforeUtc, CancellationToken cancellationToken = default)
+    {
+        return await SilentTickets(silentBeforeUtc).Select(t => t.Id).ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> ResolveIfSilentAsync(Guid ticketId, DateTime silentBeforeUtc, DateTime nowUtc, CancellationToken cancellationToken = default)
+    {
+        int changed = await SilentTickets(silentBeforeUtc)
+            .Where(t => t.Id == ticketId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(t => t.Status, SupportTicketStatus.Resolved)
+                .SetProperty(t => t.ResolvedAt, (DateTime?)nowUtc)
+                .SetProperty(t => t.LastActivityAt, nowUtc)
+                .SetProperty(t => t.HasUnreadReply, true), cancellationToken);
+
+        return changed > 0;
+    }
+
+    public async Task<int> CloseResolvedAsync(DateTime resolvedBeforeUtc, CancellationToken cancellationToken = default)
+    {
+        return await Tickets(SupportScope.ForOwner)
+            .Where(t => t.Status == SupportTicketStatus.Resolved && t.ResolvedAt <= resolvedBeforeUtc)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.Status, SupportTicketStatus.Closed), cancellationToken);
+    }
+
+    public async Task<List<SupportExpiredRow>> GetExpiredAsync(DateTime resolvedBeforeUtc, CancellationToken cancellationToken = default)
+    {
+        return await Tickets(SupportScope.ForOwner)
+            .Where(t => t.Status == SupportTicketStatus.Closed && t.ResolvedAt <= resolvedBeforeUtc)
+            .Select(t => new SupportExpiredRow(t.Id, t.OpenedById == null ? null : t.CompanyId))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<string>> GetStorageKeysAsync(Guid ticketId, CancellationToken cancellationToken = default)
+    {
+        return await context.SupportAttachments
+            .IgnoreQueryFilters()
+            .Where(a => a.Message.TicketId == ticketId)
+            .Select(a => a.StorageKey)
+            .ToListAsync(cancellationToken);
+    }
+
+    // Mesajlar ve dosya kayıtları veritabanındaki CASCADE ile silinir
+    public async Task DeleteAsync(Guid ticketId, CancellationToken cancellationToken = default)
+    {
+        await Tickets(SupportScope.ForOwner)
+            .Where(t => t.Id == ticketId)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private IQueryable<SupportTicket> SilentTickets(DateTime silentBeforeUtc)
+    {
+        return Tickets(SupportScope.ForOwner)
+            .Where(t => t.Status == SupportTicketStatus.WaitingForCustomer && t.LastActivityAt <= silentBeforeUtc);
+    }
+
     private IQueryable<SupportTicket> Tickets(SupportScope scope)
     {
         IQueryable<SupportTicket> query = context.SupportTickets;

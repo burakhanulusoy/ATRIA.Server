@@ -211,10 +211,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     // ---------- FİLTRE 4: DESTEK TALEPLERİNİN ŞİRKETİ ----------
     // Mesajlar ve dosyalar da talebin şirketine bağlı: birinin Id'si bilinse bile başka şirket okuyamaz.
     // Uygulama sahibinin sorguları IgnoreQueryFilters ile okur (SupportTicketStore).
+    // OpenedById boşsa giriş yapamayan biri yazmıştır (D2): şirket kodunu bilen herkes yazabildiği için müdüre GÖSTERİLMEZ.
     private void ApplySupportFilters(ModelBuilder builder)
     {
-        builder.Entity<SupportTicket>().HasQueryFilter(QueryFilterNames.Company, t => t.CompanyId != null && t.CompanyId == CurrentCompanyId);
-        builder.Entity<SupportMessage>().HasQueryFilter(QueryFilterNames.Company, m => m.Ticket.CompanyId != null && m.Ticket.CompanyId == CurrentCompanyId);
-        builder.Entity<SupportAttachment>().HasQueryFilter(QueryFilterNames.Company, a => a.Message.Ticket.CompanyId != null && a.Message.Ticket.CompanyId == CurrentCompanyId);
+        builder.Entity<SupportTicket>().HasQueryFilter(QueryFilterNames.Company, t => t.OpenedById != null && t.CompanyId != null && t.CompanyId == CurrentCompanyId);
+        builder.Entity<SupportMessage>().HasQueryFilter(QueryFilterNames.Company, m => m.Ticket.OpenedById != null && m.Ticket.CompanyId != null && m.Ticket.CompanyId == CurrentCompanyId);
+        builder.Entity<SupportAttachment>().HasQueryFilter(QueryFilterNames.Company, a => a.Message.Ticket.OpenedById != null && a.Message.Ticket.CompanyId != null && a.Message.Ticket.CompanyId == CurrentCompanyId);
     }
 }

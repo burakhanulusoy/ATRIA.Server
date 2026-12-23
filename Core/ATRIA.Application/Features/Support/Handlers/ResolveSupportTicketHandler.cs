@@ -16,6 +16,7 @@ namespace ATRIA.Application.Features.Support.Handlers;
 public class ResolveSupportTicketHandler(
     ISupportTicketStore ticketStore,
     SupportTicketResultBuilder resultBuilder,
+    SupportNotificationService notificationService,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser) : IRequestHandler<ResolveSupportTicketCommand, BaseResult<SupportTicketDetailResult>>
 {
@@ -40,6 +41,7 @@ public class ResolveSupportTicketHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await notificationService.ChangedAsync(ticket, cancellationToken);
 
         return BaseResult<SupportTicketDetailResult>.Success(
             await resultBuilder.ForCustomerAsync(ticket, scope, currentUser.UserId, cancellationToken));

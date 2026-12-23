@@ -6,6 +6,7 @@ using ATRIA.Application.Features.Support.Helpers;
 using ATRIA.Application.Features.Support.Results;
 using ATRIA.Application.Features.Support.Services;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using MediatR;
 
 namespace ATRIA.Application.Features.Support.Handlers;
@@ -14,6 +15,7 @@ namespace ATRIA.Application.Features.Support.Handlers;
 public class UpdateSupportTicketHandler(
     ISupportTicketStore ticketStore,
     SupportTicketResultBuilder resultBuilder,
+    SupportNotificationService notificationService,
     IUnitOfWork unitOfWork) : IRequestHandler<UpdateSupportTicketCommand, BaseResult<SupportAdminTicketResult>>
 {
     public async Task<BaseResult<SupportAdminTicketResult>> Handle(UpdateSupportTicketCommand request, CancellationToken cancellationToken)
@@ -24,9 +26,16 @@ public class UpdateSupportTicketHandler(
             return BaseResult<SupportAdminTicketResult>.NotFound(SupportTexts.TicketNotFound);
         }
 
+        // "Giriş yapamayan" konusu sadece giriş sayfasındaki formdan gelen taleplerde kalabilir
+        if (request.Topic == SupportTopic.LoginProblem && ticket.OpenedById is not null)
+        {
+            return BaseResult<SupportAdminTicketResult>.Fail("Topic", "Bu konu sadece giriş yapamayanların taleplerinde kullanılır.", ErrorType.Validation);
+        }
+
         ticket.Topic = request.Topic;
         ticket.Priority = request.Priority;
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await notificationService.ChangedAsync(ticket, cancellationToken);
 
         return BaseResult<SupportAdminTicketResult>.Success(await resultBuilder.ForOwnerAsync(ticket, cancellationToken));
     }

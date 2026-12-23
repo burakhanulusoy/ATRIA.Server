@@ -18,6 +18,7 @@ public static class SupportTexts
             SupportTopic.HowTo => "Nasıl yapılır",
             SupportTopic.Subscription => "Abonelik",
             SupportTopic.Security => "Güvenlik",
+            SupportTopic.LoginProblem => "Giriş yapamayan",
             _ => "Öneri ve diğer"
         };
     }

@@ -147,6 +147,11 @@ public static class SecurityRegistrations
                 return CreateIpPartition(context, RateLimitPolicies.VerificationCode, RateLimitPolicies.VerificationCodePermitLimit);
             });
 
+            options.AddPolicy(RateLimitPolicies.SupportForm, context =>
+            {
+                return CreateIpPartition(context, RateLimitPolicies.SupportForm, RateLimitPolicies.SupportFormPermitLimit);
+            });
+
             options.OnRejected = OnRejectedAsync;
         });
     }

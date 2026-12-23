@@ -9,10 +9,12 @@ namespace ATRIA.Domain.Constants;
 //      geçen süre raporlanır. Bu bir aydınlatmadır, rıza değil (kayıt onaydan bağımsız tutulur).
 //   3: işlem kaydı maddesi eklendi (17 Aralık 2026): yönetim işlemleri ve giriş denemeleri IP adresi ve cihaz
 //      bilgisiyle kaydedilir, şirketin belirlediği süre kadar (varsayılan 24 ay) saklanır.
+//   4: destek maddesi eklendi (23 Aralık 2026): Atria Destek'e yazılan mesajlar ve eklenen dosyalar şifreli saklanır,
+//      talep kapandıktan 2 yıl sonra silinir.
 // Metnin kendisi Angular'da; Angular aynı sürüm numarasıyla eşleşen metni gösterir.
 public static class KvkkNotice
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
     // Kişi güncel metni onaylamış mı?
     public static bool IsAcceptedBy(AppUser user)
     {

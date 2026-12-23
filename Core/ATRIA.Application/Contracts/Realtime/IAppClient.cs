@@ -125,6 +125,17 @@ public interface IAppClient
     // Angular bildirim gösterir, Kişiler listesini ve açıksa kişinin sayfasını yeniler. Ayrıntı API'den okunur.
     Task AccountSecured(AccountSecuredMessage message);
 
+
+
+
+    // ---------- DESTEK (D2) ----------
+    // (Talebi açana ve müdürlere) Destek talebi değişti: cevap geldi, çözüldü. Angular listeyi, açıksa talebi ve
+    // menüdeki sayıyı API'den yeniden ister. İç notta gönderilmez.
+    Task SupportTicketChanged(SupportTicketChangedMessage message);
+
+
+
+
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }
@@ -178,4 +189,7 @@ public record AccountSecuredMessage(Guid UserId);
 
 
 
+
+// ---------- DESTEK ----------
+public record SupportTicketChangedMessage(Guid TicketId);   // OwnerHub da aynısını gönderir
 

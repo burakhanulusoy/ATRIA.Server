@@ -15,6 +15,7 @@ namespace ATRIA.Application.Features.Support.Handlers;
 public class ResolveAsAtriaHandler(
     ISupportTicketStore ticketStore,
     SupportTicketResultBuilder resultBuilder,
+    SupportNotificationService notificationService,
     IUnitOfWork unitOfWork) : IRequestHandler<ResolveAsAtriaCommand, BaseResult<SupportAdminTicketResult>>
 {
     public async Task<BaseResult<SupportAdminTicketResult>> Handle(ResolveAsAtriaCommand request, CancellationToken cancellationToken)
@@ -33,6 +34,7 @@ public class ResolveAsAtriaHandler(
         SupportTicketFlow.Resolve(ticket, DateTime.UtcNow);
         ticket.HasUnreadReply = ticket.OpenedById is not null;   // Açan kişi listede yeni bir şey olduğunu görsün
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await notificationService.ResolvedByAtriaAsync(ticket, cancellationToken);
 
         return BaseResult<SupportAdminTicketResult>.Success(await resultBuilder.ForOwnerAsync(ticket, cancellationToken));
     }

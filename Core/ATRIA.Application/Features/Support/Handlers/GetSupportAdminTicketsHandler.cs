@@ -79,6 +79,7 @@ public class GetSupportAdminTicketsHandler(ISupportTicketStore ticketStore)
             CompanyId = row.CompanyId,
             CompanyName = row.CompanyName,
             OpenedByRoleText = DisplayNames.ForRole(row.OpenedByRole),
+            IsVerified = row.OpenedById is not null,
             WaitingSince = row.WaitingSince
         };
         SupportItemMapper.Fill(item, row, SupportTexts.ForOwner, now);

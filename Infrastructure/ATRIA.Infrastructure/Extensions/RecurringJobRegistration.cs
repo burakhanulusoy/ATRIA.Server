@@ -3,6 +3,7 @@ using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.Meetings.Jobs;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Reports.Jobs;
+using ATRIA.Application.Features.Support.Jobs;
 using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -49,6 +50,14 @@ public static class RecurringJobRegistration
             "company-subscription-nightly",
             job => job.RunAsync(CancellationToken.None),
             "0 1 * * *",
+            options);
+
+
+        // Her gece 01:30: 7 gün yazılmayan destek talebini çöz, çözülenleri kapat, 2 yıllıkları sil (D2)
+        jobs.AddOrUpdate<SupportTicketJob>(
+            "support-tickets-nightly",
+            job => job.RunAsync(CancellationToken.None),
+            "30 1 * * *",
             options);
 
         // 10 dakikada bir: süren toplantıları LiveKit'le eşitle (kaçan webhook'lar, hayalet toplantılar)

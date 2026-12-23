@@ -18,6 +18,7 @@ public class ReplySupportTicketHandler(
     UserManager<AppUser> userManager,
     ISupportTicketStore ticketStore,
     SupportTicketWriter ticketWriter,
+    SupportNotificationService notificationService,
     SupportTicketResultBuilder resultBuilder,
     ICurrentUserService currentUser) : IRequestHandler<ReplySupportTicketCommand, BaseResult<SupportTicketDetailResult>>
 {
@@ -37,18 +38,21 @@ public class ReplySupportTicketHandler(
             return BaseResult<SupportTicketDetailResult>.Conflict(SupportTexts.TicketClosed);
         }
 
+        bool turnChanged = ticket.Status != SupportTicketStatus.WaitingForAtria;
         SupportTicketFlow.CustomerWrote(ticket, now);
         if (ticket.OpenedById == user.Id)
         {
             ticket.HasUnreadReply = false;   // Cevap yazan, öncekileri okumuştur
         }
 
-        string? fileError = await ticketWriter.SaveMessageAsync(
+        var (_, fileError) = await ticketWriter.SaveMessageAsync(
             ticket, SupportMessageKind.Customer, user, request.Content, request.Attachments, now, isNew: false, cancellationToken);
         if (fileError is not null)
         {
             return BaseResult<SupportTicketDetailResult>.Fail("Attachments", fileError, ErrorType.Validation);
         }
+
+        await notificationService.CustomerWroteAsync(ticket, isNew: false, turnChanged, cancellationToken);
 
         return BaseResult<SupportTicketDetailResult>.Success(await resultBuilder.ForCustomerAsync(ticket, scope, user.Id, cancellationToken));
     }

@@ -15,9 +15,9 @@ public class SupportTicketWriter(
     IMessageEncryptor encryptor,
     IUnitOfWork unitOfWork)
 {
-    // Dosyalardan biri geçersizse hiçbir şey kaydedilmez ve hata metni döner; her şey yolundaysa null.
+    // Giriş yapmış kişinin mesajı. Dosyalardan biri geçersizse hiçbir şey kaydedilmez ve Error dolar; yoksa Message dolar.
     // isNew: talep de bu kayıtta eklenir.
-    public async Task<string?> SaveMessageAsync(
+    public async Task<(SupportMessage? Message, string? Error)> SaveMessageAsync(
         SupportTicket ticket,
         SupportMessageKind kind,
         AppUser author,
@@ -30,28 +30,50 @@ public class SupportTicketWriter(
         var (attachments, error) = await attachmentService.PrepareAsync(files, author.Id, ticket.Id, cancellationToken);
         if (error is not null)
         {
-            return error;
+            return (null, error);
         }
 
-        string text = content?.Trim() ?? string.Empty;
         bool isCustomer = kind == SupportMessageKind.Customer;
+        SupportMessage message = CreateMessage(ticket, kind, content, nowUtc);
+        message.AuthorId = author.Id;
+        message.AuthorName = isCustomer ? author.FullName : SupportRules.AtriaName;
+        message.AuthorTitle = isCustomer ? author.Title : null;
+        message.Attachments = attachments;
 
+        await SaveAsync(ticket, message, isNew, cancellationToken);
+        return (message, null);
+    }
+
+    // Giriş yapamayan kişinin talebi ve mesajı: hesabı yok, dosya ekleyemez
+    public async Task SaveGuestMessageAsync(SupportTicket ticket, string content, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        SupportMessage message = CreateMessage(ticket, SupportMessageKind.Customer, content, nowUtc);
+        message.AuthorName = ticket.OpenedByName;
+
+        await SaveAsync(ticket, message, isNew: true, cancellationToken);
+    }
+
+    private SupportMessage CreateMessage(SupportTicket ticket, SupportMessageKind kind, string? content, DateTime nowUtc)
+    {
+        string text = content?.Trim() ?? string.Empty;
+
+        return new SupportMessage
+        {
+            TicketId = ticket.Id,
+            Kind = kind,
+            EncryptedContent = text.Length == 0 ? string.Empty : encryptor.Encrypt(text, ticket.Id),
+            SentAt = nowUtc
+        };
+    }
+
+    private async Task SaveAsync(SupportTicket ticket, SupportMessage message, bool isNew, CancellationToken cancellationToken)
+    {
         if (isNew)
         {
             ticketStore.Add(ticket);
         }
 
-        ticketStore.AddMessage(new SupportMessage
-        {
-            TicketId = ticket.Id,
-            Kind = kind,
-            AuthorId = author.Id,
-            AuthorName = isCustomer ? author.FullName : SupportRules.AtriaName,
-            AuthorTitle = isCustomer ? author.Title : null,
-            EncryptedContent = text.Length == 0 ? string.Empty : encryptor.Encrypt(text, ticket.Id),
-            SentAt = nowUtc,
-            Attachments = attachments
-        });
+        ticketStore.AddMessage(message);
 
         try
         {
@@ -59,10 +81,8 @@ public class SupportTicketWriter(
         }
         catch
         {
-            await attachmentService.DeleteAsync(attachments);
+            await attachmentService.DeleteAsync(message.Attachments);
             throw;
         }
-
-        return null;
     }
 }

@@ -30,6 +30,7 @@ public class SupportAdminItemResult : SupportTicketItemResult
     public Guid? CompanyId { get; set; }
     public string? CompanyName { get; set; }
     public string OpenedByRoleText { get; set; } = string.Empty;   // "Müdür"
+    public bool IsVerified { get; set; }                           // false: giriş yapamayan yazdı ("Kimliği doğrulanmadı")
     public DateTime? WaitingSince { get; set; }
 }
 
@@ -40,6 +41,11 @@ public class SupportAdminTicketResult : SupportTicketDetailResult
     public int? FirstReplyMinutes { get; set; }
     public string? Device { get; set; }                            // Müşteri göndermediyse boş
     public SupportCompanyResult? Company { get; set; }
+    public SupportGuestResult? Guest { get; set; }                 // Giriş yapamayanın talebiyse dolu
+
+
+
+
 }
 
 // Sağdaki şirket kartı: sadece kurulum ve abonelik bilgileri

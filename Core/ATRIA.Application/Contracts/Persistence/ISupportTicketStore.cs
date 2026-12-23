@@ -27,4 +27,35 @@ public interface ISupportTicketStore
     Task<DateTime?> GetOldestWaitingSinceAsync(CancellationToken cancellationToken = default);
     Task<List<SupportTimingRow>> GetTimingsSinceAsync(DateTime sinceUtc, CancellationToken cancellationToken = default);
     Task<int> CountByCompanyAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+
+
+
+
+
+    // ---------- Bildirim ve form (D2) ----------
+    // Kişinin açtığı ve okunmamış cevabı olan talepler (menüdeki sayı)
+    Task<int> CountUnreadAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    // Giriş yapamayanın formu: bu adresle o andan beri kaç talep açıldı?
+    Task<int> CountGuestTicketsSinceAsync(string email, DateTime sinceUtc, CancellationToken cancellationToken = default);
+
+    // Mesaj ve talebi, bütün şirketlerde (cevap e-postasının arka plan işi)
+    Task<SupportMessage?> GetMessageWithTicketAsync(Guid messageId, CancellationToken cancellationToken = default);
+
+    // ---------- Gece işi (D2); bütün şirketler, doğrudan veritabanına yazar ----------
+    // Atria cevaplamış, müşteri o andan beri yazmamış talepler
+    Task<List<Guid>> GetSilentTicketIdsAsync(DateTime silentBeforeUtc, CancellationToken cancellationToken = default);
+
+    // Talep HÂLÂ sessizse çözer. Müşteri bu arada yazdıysa dokunmaz ve false döner.
+    Task<bool> ResolveIfSilentAsync(Guid ticketId, DateTime silentBeforeUtc, DateTime nowUtc, CancellationToken cancellationToken = default);
+
+    Task<int> CloseResolvedAsync(DateTime resolvedBeforeUtc, CancellationToken cancellationToken = default);
+    Task<List<SupportExpiredRow>> GetExpiredAsync(DateTime resolvedBeforeUtc, CancellationToken cancellationToken = default);
+    Task<List<string>> GetStorageKeysAsync(Guid ticketId, CancellationToken cancellationToken = default);
+    Task DeleteAsync(Guid ticketId, CancellationToken cancellationToken = default);   // Mesajları ve dosya kayıtlarıyla
+
+
+
+
 }

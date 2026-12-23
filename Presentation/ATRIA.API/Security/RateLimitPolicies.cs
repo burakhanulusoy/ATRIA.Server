@@ -9,11 +9,13 @@ public static class RateLimitPolicies
     public const string Login = "login";       // POST /api/auth/login
     public const string Auth = "auth";         // POST /api/auth/refresh ve /initial-password
     public const string VerificationCode = "verification-code";   // Doğrulama kodu gönderen uçlar (Profilim P3; P4'ten itibaren)
+    public const string SupportForm = "support-form";   // Giriş sayfasındaki destek formu (D2)
     public const string Global = "global";     // Geri kalan bütün API (endpoint'e bağlanmaz, GlobalLimiter)
 
     public const int LoginPermitLimit = 10;    // IP başına dakikada
     public const int AuthPermitLimit = 20;     // IP başına dakikada
     public const int VerificationCodePermitLimit = 5;   // IP başına dakikada
+    public const int SupportFormPermitLimit = 3;        // IP başına dakikada
     public const int GlobalPermitLimit = 300;  // Kişi başına dakikada (giriş yapılmamışsa IP başına)
 
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
@@ -41,6 +43,11 @@ public static class RateLimitPolicies
         if (policyName == VerificationCode)
         {
             return $"Doğrulama kodu: IP başına dakikada {VerificationCodePermitLimit} istek";
+        }
+
+        if (policyName == SupportForm)
+        {
+            return $"Destek formu: IP başına dakikada {SupportFormPermitLimit} istek";
         }
 
         return $"Genel: kişi başına dakikada {GlobalPermitLimit} istek";

@@ -659,6 +659,99 @@ public static class EmailTemplates
             Category: "Güvenlik uyarısı"));
     }
 
+    // ---------- DESTEK TALEPLERİ (D2) ----------
+
+    private const string SupportSenderName = "Atria Destek";
+
+    // Uygulama sahibine: yeni talep ya da müşterinin cevabı. Mesajın içeriği bilerek yok.
+    public static (string Subject, string HtmlBody, string TextBody) SupportWaiting(SupportWaitingEmail email, string appUrl)
+    {
+        string heading = email.IsNew
+            ? (email.IsUrgent ? "Yeni acil destek talebi" : "Yeni destek talebi")
+            : "Destek talebine cevap geldi";
+
+        return NotificationEmailBody(PlatformOwnerName, "Atria Yönetim paneli", appUrl, new LeaveEmailContent(
+            Subject: $"{heading}: {email.Title}",
+            Heading: heading,
+            Intro: $"“{email.Title}” talebi cevabınızı bekliyor. Mesajın içeriği e-postada yer almaz.",
+            Preheader: $"{email.CompanyText} · {email.TopicText}",
+            Rows:
+            [
+                ("Numara", email.Number),
+                ("Şirket", email.CompanyText),
+                ("Talebi açan", email.OpenerText),
+                ("Konu", email.TopicText),
+                ("Öncelik", email.IsUrgent ? "Acil" : "Normal"),
+                ("Zaman", email.WrittenAtText)
+            ],
+            Notes: [],
+            ButtonText: "Talebi aç",
+            ButtonPath: $"/admin/support/{email.TicketId}",
+            TableTitle: "Destek talebi",
+            Category: SupportSenderName));
+    }
+
+    // Müdüre ya da İK'ya: talebi cevaplandı ve/ya çözüldü. Cevabın içeriği bilerek yok.
+    public static (string Subject, string HtmlBody, string TextBody) SupportUpdated(SupportUpdatedEmail email, string appUrl)
+    {
+        var (heading, intro) = email switch
+        {
+            { HasReply: true, IsResolved: true } => ("Destek talebiniz cevaplandı ve çözüldü",
+                $"“{email.Title}” talebinize cevap yazdık ve talebi çözüldü olarak işaretledik. Güvenliğiniz için cevabın içeriği e-postada yer almaz."),
+            { HasReply: true } => ("Destek talebiniz cevaplandı",
+                $"“{email.Title}” talebinize cevap yazdık. Güvenliğiniz için cevabın içeriği e-postada yer almaz."),
+            { IsAutomatic: true } => ("Destek talebiniz çözüldü sayıldı",
+                $"“{email.Title}” talebine 7 gündür cevap yazmadığınız için talebi çözülmüş saydık."),
+            _ => ("Destek talebiniz çözüldü",
+                $"“{email.Title}” talebinizi çözüldü olarak işaretledik.")
+        };
+
+        List<(string Label, string Value)> notes = [];
+        AddNote(notes, "Sorun sürüyorsa", email.ReopensUntilText is null
+            ? null
+            : $"{email.ReopensUntilText} tarihine kadar talebe yazın, kendiliğinden yeniden açılır.");
+
+        return NotificationEmailBody(email.ToName, SupportSenderName, appUrl, new LeaveEmailContent(
+            Subject: $"{heading}: {email.Title}",
+            Heading: heading,
+            Intro: intro,
+            Preheader: $"{email.Number} · {email.UpdatedAtText}",
+            Rows:
+            [
+                ("Numara", email.Number),
+                ("Zaman", email.UpdatedAtText)
+            ],
+            Notes: notes,
+            ButtonText: email.HasReply ? "Cevabı oku" : "Talebi aç",
+            ButtonPath: $"/support/{email.TicketId}",
+            TableTitle: "Destek talebi",
+            Category: SupportSenderName));
+    }
+
+    // Giriş yapamayan kişiye: cevabın metni. İçeri giremediği için burada yazılır.
+    public static (string Subject, string HtmlBody, string TextBody) SupportAnswer(SupportAnswerEmail email, string appUrl)
+    {
+        return NotificationEmailBody(email.ToName, SupportSenderName, appUrl, new LeaveEmailContent(
+            Subject: $"Destek talebinize cevabımız ({email.Number})",
+            Heading: "Destek talebinize cevabımız",
+            Intro: "Giriş sayfasındaki destek formundan bize yazmıştınız. Cevabımız aşağıda.",
+            Preheader: $"{email.Number} · {email.AnsweredAtText}",
+            Rows:
+            [
+                ("Numara", email.Number),
+                ("Zaman", email.AnsweredAtText)
+            ],
+            Notes:
+            [
+                ("Cevabımız", email.AnswerText),
+                ("Yeniden yazmak isterseniz", "Bu e-posta yanıtlanamaz. Giriş sayfasındaki Destek formunu yeniden doldurun. Atria sizden e-postayla şifre ya da T.C. kimlik numarası istemez.")
+            ],
+            ButtonText: "Atria'ya git",
+            ButtonPath: "/",
+            TableTitle: "Destek talebi",
+            Category: SupportSenderName));
+    }
+
     // ---------- "BU İŞLEMİ BEN YAPMADIM" DÜĞMESİ (Profilim P8) ----------
     // Güvenlik e-postalarında bilet varsa düğme onay sayfasına (/secure-account?token=...) götürür ve not bunu anlatır;
     // bilet yoksa (kapatılmış ya da güvenliğe alınmış hesap) eskisi gibi Atria'ya götürür.

@@ -18,6 +18,7 @@ using ATRIA.Application.Features.People.Services;
 using ATRIA.Application.Features.Reports.Jobs;
 using ATRIA.Application.Features.Reports.Services;
 using ATRIA.Application.Features.SecurityMonitoring.Services;
+using ATRIA.Application.Features.Support.Jobs;
 using ATRIA.Application.Features.Support.Services;
 using ATRIA.Application.Features.Verification.Services;
 using ATRIA.Application.Features.WorkTasks.Services;
@@ -189,6 +190,14 @@ public static class ServiceRegistration
         services.AddScoped<SupportAttachmentService>();    // Destek dosyaları: yükleme adresi, kontrol, taşıma (D1)
         services.AddScoped<SupportTicketWriter>();         // Talebe mesaj ve iç not ekleyen tek yer (D1)
         services.AddScoped<SupportTicketResultBuilder>();  // Talebin müşteri ve uygulama sahibi görünümü (D1)
+
+        services.AddScoped<SupportNotificationService>();  // Kime hangi e-posta, kime canlı sinyal (D2)
+        services.AddScoped<SupportAnswerEmailJob>();       // Giriş yapamayana cevabın e-postası (D2)
+        services.AddScoped<SupportTicketJob>();            // Her gece 01:30: çözme, kapatma, silme (D2)
+
+
+
+
 
         return services;
     }

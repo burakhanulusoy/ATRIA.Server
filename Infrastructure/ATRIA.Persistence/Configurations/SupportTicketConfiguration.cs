@@ -21,6 +21,12 @@ public class SupportTicketConfiguration : IEntityTypeConfiguration<SupportTicket
         builder.Property(t => t.Title).HasMaxLength(120).IsRequired();
         builder.Property(t => t.Device).HasMaxLength(64);
 
+
+        // Giriş yapamayanın formu (D2)
+        builder.Property(t => t.ContactEmail).HasMaxLength(256);
+        builder.Property(t => t.ContactCompanyCode).HasMaxLength(20);
+        builder.HasIndex(t => new { t.ContactEmail, t.CreatedAt });     // Adres başına günlük sınır
+
         // ÇAKIŞMA KORUMASI (xmin): müşteri ve Atria aynı anda yazarsa ikincisi 409 alır, durum yanlış kalmaz
         builder.Property<uint>("Version").IsRowVersion();
 

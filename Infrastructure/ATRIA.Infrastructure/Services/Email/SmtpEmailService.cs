@@ -192,6 +192,29 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         var (subject, htmlBody, textBody) = EmailTemplates.SecurityAlert(email, emailOptions.Value.AppUrl);
         await SendAsync(email.ToEmail, EmailTemplates.PlatformOwnerName, subject, htmlBody, textBody, cancellationToken);
     }
+
+
+    // Destek talepleri (D2)
+    public async Task SendSupportWaitingAsync(SupportWaitingEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.SupportWaiting(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, EmailTemplates.PlatformOwnerName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendSupportUpdatedAsync(SupportUpdatedEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.SupportUpdated(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+    public async Task SendSupportAnswerAsync(SupportAnswerEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.SupportAnswer(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
+
+
     public async Task SendSelfPhoneChangedAsync(SelfContactChangedEmail email, CancellationToken cancellationToken = default)
     {
         var (subject, htmlBody, textBody) = EmailTemplates.SelfPhoneChanged(email, emailOptions.Value.AppUrl);

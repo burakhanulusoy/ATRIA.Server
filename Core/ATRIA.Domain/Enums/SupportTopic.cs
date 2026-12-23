@@ -7,5 +7,6 @@ public enum SupportTopic
     HowTo = 2,              // Nasıl yapılır
     Subscription = 3,       // Abonelik (sadece müdür açabilir)
     Security = 4,           // Güvenlik
-    Other = 5               // Öneri ve diğer
+    Other = 5,              // Öneri ve diğer
+    LoginProblem = 6        // Giriş yapamayan (giriş sayfasındaki form; müdür ve İK seçemez)
 }

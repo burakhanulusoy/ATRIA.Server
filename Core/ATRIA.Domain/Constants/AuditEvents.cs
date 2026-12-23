@@ -42,6 +42,9 @@ public static class AuditEvents
     public static readonly AuditEventDefinition CompanyReactivated = new("company.reactivated", AuditCategory.CompanySettings, AuditSeverity.Important, "Şirket askıdan çıkarıldı");
     public static readonly AuditEventDefinition ManagerCredentialsResent = new("company.manager_credentials_resent", AuditCategory.People, AuditSeverity.Important, "Müdürün giriş bilgileri yeniden gönderildi");
 
+    // Destek talepleri (D2)
+    public static readonly AuditEventDefinition SupportTicketOpened = new("support.ticket_opened", AuditCategory.CompanySettings, AuditSeverity.Info, "Destek talebi açıldı");
+    public static readonly AuditEventDefinition SupportTicketsCleanedUp = new("support.retention_cleanup", AuditCategory.CompanySettings, AuditSeverity.Info, "Süresi dolan destek talepleri silindi");
 
     // ---------- İZİNLER VE TATİLLER ----------
     public static readonly AuditEventDefinition LeaveApproved = new("leaves.approved", AuditCategory.Leaves, AuditSeverity.Info, "İzin onaylandı");
@@ -114,11 +117,12 @@ public static class AuditEvents
     // DİKKAT: Bu liste yukarıdaki alanlardan SONRA yazılmalı; statik alanlar yukarıdan aşağıya sırayla dolar.
     public static readonly IReadOnlyList<AuditEventDefinition> All =
     [
-              DraftCreated, AccountActivated, WorkInfoChanged, PersonalInfoChanged, PersonDepartmentChanged, AccountClosed,
+        DraftCreated, AccountActivated, WorkInfoChanged, PersonalInfoChanged, PersonDepartmentChanged, AccountClosed,
         TemporaryPasswordResent, PhotoChanged, DocumentUploaded, DocumentDeleted,
         DepartmentCreated, DepartmentUpdated, DepartmentDeleted, DepartmentManagerChanged,
         CompanySettingsChanged, LeaveSettingsChanged, ReportSettingsChanged, LogoChanged, LogoRemoved, AuditLogsCleanedUp, CompanyCreated,
         CompanyIdentityChanged, CompanySubscriptionChanged, CompanySuspended, CompanyReactivated, ManagerCredentialsResent,
+        SupportTicketOpened, SupportTicketsCleanedUp,
         LeaveApproved, LeaveRejected, LeaveCancelled, LeaveShortened, LeaveBalanceAdjusted,
         HolidayCreated, HolidayUpdated, HolidayDeleted, TurkeyHolidaysAdded,
         EmployeeDocumentViewed, LeaveDocumentViewed, PersonReportViewed, PersonReportDownloaded,

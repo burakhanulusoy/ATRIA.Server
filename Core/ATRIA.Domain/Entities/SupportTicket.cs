@@ -19,6 +19,13 @@ public class SupportTicket
     public string OpenedByName { get; set; } = string.Empty;
     public string? OpenedByRole { get; set; }            // Rol anahtarı ("Manager")
 
+
+    // Giriş yapamayanın formu (D2): OpenedById BOŞTUR, aşağıdakiler kişinin yazdığı ve DOĞRULANMAMIŞ bilgilerdir.
+    // Bu talepleri sadece uygulama sahibi görür (AppDbContext filtresi).
+    public string? ContactEmail { get; set; }            // Cevabın gideceği adres, küçük harfle
+    public string? ContactCompanyCode { get; set; }      // Yazdığı şirket kodu; yanlış olabilir
+
+
     public SupportTopic Topic { get; set; }
     public SupportPriority Priority { get; set; }
     public SupportTicketStatus Status { get; set; }

@@ -80,6 +80,7 @@ builder.Services.AddSingleton<IWorkTaskNotifier, WorkTaskNotifier>();   // Göre
 builder.Services.AddHostedService<AwayDetectionService>();   // Hareketsizleri "Uzakta" yapan arka plan görevi
 builder.Services.AddSingleton<ICallNotifier, CallNotifier>();   // Birebir arama: çalıyor, açıldı, bitti
 builder.Services.AddSingleton<ISessionNotifier, SessionNotifier>();   // Oturumların değişti (şifre değişti, hesap kapandı)
+builder.Services.AddSingleton<ISupportNotifier, SupportNotifier>();   // Destek talebi değişti (şirket tarafı ve uygulama sahibi)
 builder.Services.AddSingleton<HangfireDashboardSessions>();   // Hangfire paneli: uygulama sahibinin bileti ve 30 dakikalık çerezi
 builder.Services.AddHostedService<ActivitySessionService>(); // Raporlar: açılışta ve kapanışta açık aktiflik oturumlarını kapatır
 
@@ -155,6 +156,7 @@ app.UseAuthorization();
 app.MapAllEndpoints();
 
 app.MapHub<AppHub>("/hubs/app");   // Atria'nın canlı santrali
+app.MapHub<OwnerHub>("/hubs/owner", options => options.CloseOnAuthenticationExpiration = true);   // Uygulama sahibinin bağlantısı (D2)
 app.MapSelfHealth();               // GET /health/live: uygulama ayakta mı?
 
 

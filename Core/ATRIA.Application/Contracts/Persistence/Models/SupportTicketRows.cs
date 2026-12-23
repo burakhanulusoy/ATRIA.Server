@@ -43,3 +43,19 @@ public record SupportTicketRow(
 
 // Ortalama ilk cevap ve "bu ay açılan" için
 public record SupportTimingRow(DateTime CreatedAt, DateTime? FirstRepliedAt, SupportTicketStatus Status);
+
+
+// Saklama süresi dolan talep. CompanyId: giriş yapamayanın talebinde boş (şirketin işlem kaydına yazılmaz).
+public record SupportExpiredRow(Guid Id, Guid? CompanyId);
+
+
+
+
+
+
+
+
+
+
+
+

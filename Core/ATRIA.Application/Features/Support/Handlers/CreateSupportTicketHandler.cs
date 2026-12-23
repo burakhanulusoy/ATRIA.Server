@@ -2,6 +2,8 @@
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Application.Features.AuditLogs.Models;
+using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Support.Commands;
 using ATRIA.Application.Features.Support.Helpers;
 using ATRIA.Application.Features.Support.Results;
@@ -19,6 +21,9 @@ public class CreateSupportTicketHandler(
     UserManager<AppUser> userManager,
     ISupportTicketStore ticketStore,
     SupportTicketWriter ticketWriter,
+    SupportNotificationService notificationService,
+    IAuditLog auditLog,
+    IUnitOfWork unitOfWork,
     IRequestContext requestContext,
     ICurrentUserService currentUser) : IRequestHandler<CreateSupportTicketCommand, BaseResult<SupportTicketCreatedResult>>
 {
@@ -60,15 +65,47 @@ public class CreateSupportTicketHandler(
         };
         SupportTicketFlow.CustomerWrote(ticket, now);
 
-        string? fileError = await ticketWriter.SaveMessageAsync(
-            ticket, SupportMessageKind.Customer, user, request.Description, request.Attachments, now, isNew: true, cancellationToken);
+        // Talep ve işlem kaydı tek işlemde. İki ayrı kayıt: talebin numarasını veritabanı verir, kayda o yazılır.
+        string? fileError = null;
+        await unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            (_, fileError) = await ticketWriter.SaveMessageAsync(
+                ticket, SupportMessageKind.Customer, user, request.Description, request.Attachments, now, isNew: true, cancellationToken);
+
+            if (fileError is null)
+            {
+                await WriteAuditAsync(ticket, cancellationToken);
+            }
+        }, cancellationToken);
+
         if (fileError is not null)
         {
             return BaseResult<SupportTicketCreatedResult>.Fail("Attachments", fileError, ErrorType.Validation);
         }
 
-        // Numara kaydedilince dolar
+        await notificationService.CustomerWroteAsync(ticket, isNew: true, turnChanged: true, cancellationToken);
+
         return BaseResult<SupportTicketCreatedResult>.Success(
             new SupportTicketCreatedResult(ticket.Id, SupportTexts.Number(ticket.Number, ticket.CreatedAt)));
+    }
+
+    // Başlık bilerek yazılmaz: işlem kaydı şifresiz ve daha uzun saklanır
+    private async Task WriteAuditAsync(SupportTicket ticket, CancellationToken cancellationToken)
+    {
+        string topicText = SupportTexts.ForTopic(ticket.Topic);
+
+        await auditLog.AddAndSaveAsync(new AuditEntry
+        {
+            Event = AuditEvents.SupportTicketOpened,
+            TargetType = AuditTargetType.SupportTicket,
+            TargetId = ticket.Id,
+            TargetName = SupportTexts.Number(ticket.Number, ticket.CreatedAt),
+            Summary = topicText,
+            Details =
+            [
+                new AuditLogDetail { Label = "Konu", Value = topicText },
+                new AuditLogDetail { Label = "Öncelik", Value = ticket.Priority == SupportPriority.Urgent ? "Acil" : "Normal" }
+            ]
+        }, cancellationToken);
     }
 }

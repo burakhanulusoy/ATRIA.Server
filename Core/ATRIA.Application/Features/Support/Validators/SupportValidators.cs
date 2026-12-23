@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Features.Support.Commands;
 using ATRIA.Application.Features.Support.Helpers;
 using ATRIA.Application.Features.Support.Queries;
+using ATRIA.Domain.Enums;
 using FluentValidation;
 
 namespace ATRIA.Application.Features.Support.Validators;
@@ -9,7 +10,12 @@ public class CreateSupportTicketValidator : AbstractValidator<CreateSupportTicke
 {
     public CreateSupportTicketValidator()
     {
-        RuleFor(x => x.Topic).IsInEnum().WithMessage("Konu seçin.");
+        RuleFor(x => x.Topic)
+                .Must(topic => Enum.IsDefined(topic) && topic != SupportTopic.LoginProblem)
+                .WithMessage("Konu seçin.");
+
+
+
         RuleFor(x => x.Priority).IsInEnum().When(x => x.Priority.HasValue).WithMessage("Öncelik geçersiz.");
 
         RuleFor(x => x.Title)
@@ -97,6 +103,34 @@ public class GetSupportAdminTicketsValidator : AbstractValidator<GetSupportAdmin
     public GetSupportAdminTicketsValidator()
     {
         RuleFor(x => x.Search).MaximumLength(100).WithMessage("Arama en fazla 100 karakter olabilir.");
+    }
+}
+
+// Giriş sayfasındaki form
+public class CreateGuestTicketValidator : AbstractValidator<CreateGuestTicketCommand>
+{
+    public CreateGuestTicketValidator()
+    {
+        RuleFor(x => x.CompanyCode).MaximumLength(20).WithMessage("Şirket kodu en fazla 20 karakter olabilir.");
+
+        RuleFor(x => x.FullName)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("Adınızı ve soyadınızı yazın.")
+            .MaximumLength(100).WithMessage("Ad soyad en fazla 100 karakter olabilir.")
+            .Must(name => !name.Any(char.IsControl)).WithMessage("Ad soyad geçersiz.");
+
+        RuleFor(x => x.Email)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("E-posta adresinizi yazın.")
+            .MaximumLength(256).WithMessage("E-posta adresi çok uzun.")
+            .Matches(@"^\s*[^\s@<>,;""]+@[^\s@<>,;""]+\.[^\s@<>,;""]+\s*$").WithMessage("Geçerli bir e-posta adresi girin.");
+
+        RuleFor(x => x.Message)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("Sorununuzu yazın.")
+            .Must(text => text.Trim().Length >= SupportRules.DescriptionMinLength)
+            .WithMessage($"Biraz daha ayrıntı yazın, en az {SupportRules.DescriptionMinLength} karakter olmalı.")
+            .MaximumLength(SupportRules.ContentMaxLength).WithMessage($"Mesaj en fazla {SupportRules.ContentMaxLength} karakter olabilir.");
     }
 }
 

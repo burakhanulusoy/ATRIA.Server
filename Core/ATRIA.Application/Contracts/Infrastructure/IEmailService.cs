@@ -88,6 +88,25 @@ public interface IEmailService
     // Uygulama sahibine: saldırı uyarısı (Yönetim paneli Y2). Kuyrukla gider (SecurityAlertNotifier).
     Task SendSecurityAlertAsync(SecurityAlertEmail email, CancellationToken cancellationToken = default);
 
+
+
+
+
+
+    // ---------- DESTEK TALEPLERİ (D2) ----------
+    // Uygulama sahibine: yeni talep var ya da müşteri cevap yazdı. Mesajın içeriği yazmaz.
+    Task SendSupportWaitingAsync(SupportWaitingEmail email, CancellationToken cancellationToken = default);
+
+    // Talebi açan müdüre ya da İK'ya: cevaplandı, çözüldü. Cevabın içeriği yazmaz.
+    Task SendSupportUpdatedAsync(SupportUpdatedEmail email, CancellationToken cancellationToken = default);
+
+    // Giriş yapamayana: cevabın METNİ. Kuyruğa doğrudan GİRMEZ: metin Hangfire'da saklanmasın (SupportAnswerEmailJob çağırır).
+    Task SendSupportAnswerAsync(SupportAnswerEmail email, CancellationToken cancellationToken = default);
+
+
+
+
+
 }
 
 
@@ -251,6 +270,42 @@ public record SecurityAlertEmail(
 
 
 
+
+// ---------- DESTEK TALEPLERİ (D2), hepsi ekrana hazır metin ----------
+
+// Uygulama sahibine: cevap bekleyen talep
+public record SupportWaitingEmail(
+    string ToEmail,
+    bool IsNew,                // false: müşteri var olan talebe cevap yazdı
+    bool IsUrgent,
+    string Number,             // "D-2026-000148"
+    string Title,
+    string TopicText,          // "Teknik sorun"
+    string CompanyText,        // "ABC Yazılım A.Ş." ya da "Belli değil"
+    string OpenerText,         // "Selim Ertürk · Müdür" ya da "Murat Kuzey · Kimliği doğrulanmadı"
+    string WrittenAtText,      // "23 Aralık 2026, 00:20" (Türkiye saati)
+    string TicketId);          // Düğmenin adresi için
+
+// Talebi açana: cevaplandı ve/ya çözüldü
+public record SupportUpdatedEmail(
+    string ToEmail,
+    string ToName,
+    bool HasReply,             // Atria cevap yazdı
+    bool IsResolved,
+    bool IsAutomatic,          // 7 gün cevap gelmediği için kendiliğinden çözüldü
+    string Number,
+    string Title,
+    string UpdatedAtText,
+    string? ReopensUntilText,  // Çözüldüyse: bu ana kadar yazılırsa yeniden açılır
+    string TicketId);
+
+// Giriş yapamayana: cevabın kendisi
+public record SupportAnswerEmail(
+    string ToEmail,
+    string ToName,
+    string Number,
+    string AnsweredAtText,
+    string AnswerText);
 
 
 

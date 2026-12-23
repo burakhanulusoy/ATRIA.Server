@@ -18,6 +18,11 @@ public static class SupportRules
     // Çözüldükten sonra bu süre içinde yazılırsa talep yeniden açılır, sonra kapanır
     public static readonly TimeSpan ReopenWindow = TimeSpan.FromDays(7);
 
+    public static readonly TimeSpan SilenceWindow = TimeSpan.FromDays(7);   // Müşteri bu kadar yazmazsa talep çözülmüş sayılır
+    public const int RetentionYears = 2;                                    // Kapanan talep bu kadar sonra silinir
+
+    public const int MaxGuestTicketsPerDay = 3;                             // Giriş yapamayanın formu: e-posta adresi başına, 24 saatte
+
     public static bool IsAllowedFile(string? contentType)
     {
         return contentType is not null && AllowedContentTypes.Contains(contentType);

@@ -16,6 +16,7 @@ public class SupportTicketResultBuilder(
     ISupportTicketStore ticketStore,
     IRepository<Company> companyRepository,
     IUserReadService userReadService,
+    ICompanyAdminStore companyAdminStore,
     IMessageEncryptor encryptor,
     SupportAttachmentService attachmentService)
 {
@@ -44,7 +45,8 @@ public class SupportTicketResultBuilder(
             WaitingSince = ticket.WaitingSince,
             FirstReplyMinutes = ticket.FirstRepliedAt is DateTime repliedAt ? (int)Math.Round((repliedAt - ticket.CreatedAt).TotalMinutes) : null,
             Device = ticket.Device,
-            Company = await BuildCompanyAsync(ticket.CompanyId, cancellationToken)
+            Company = await BuildCompanyAsync(ticket.CompanyId, cancellationToken),
+            Guest = await BuildGuestAsync(ticket, cancellationToken)
         };
         Fill(result, ticket, SupportTexts.ForOwner, now);
 
@@ -102,6 +104,24 @@ public class SupportTicketResultBuilder(
         }
 
         return results;
+    }
+
+    // Giriş yapamayanın yazdığı bilgiler. "Aynı adres" sadece ipucudur, kimlik kanıtı değildir.
+    private async Task<SupportGuestResult?> BuildGuestAsync(SupportTicket ticket, CancellationToken cancellationToken)
+    {
+        if (ticket.OpenedById is not null || ticket.ContactEmail is null)
+        {
+            return null;
+        }
+
+        bool? matchesManager = null;
+        if (ticket.CompanyId is Guid companyId)
+        {
+            IReadOnlyList<UserContactRow> managers = await companyAdminStore.GetManagerContactsAsync(companyId, cancellationToken);
+            matchesManager = managers.Any(m => string.Equals(m.Email, ticket.ContactEmail, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return new SupportGuestResult(ticket.OpenedByName, ticket.ContactEmail, ticket.ContactCompanyCode, matchesManager);
     }
 
     private async Task<SupportCompanyResult?> BuildCompanyAsync(Guid? companyId, CancellationToken cancellationToken)

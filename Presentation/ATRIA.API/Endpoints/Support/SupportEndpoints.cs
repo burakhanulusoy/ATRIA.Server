@@ -1,5 +1,6 @@
 ﻿using ATRIA.API.Authorization;
 using ATRIA.API.Extensions;
+using ATRIA.API.Security;
 using ATRIA.Application.Features.Messaging.Commands;
 using ATRIA.Application.Features.Support.Commands;
 using ATRIA.Application.Features.Support.Queries;
@@ -11,6 +12,8 @@ namespace ATRIA.API.Endpoints.Support;
 // DESTEK: iki taraf aynı talebi görür.
 //   /api/support/tickets         → müdür (şirketin bütün talepleri) ve İK (sadece kendi açtıkları)
 //   /api/admin/support/tickets   → uygulama sahibi (bütün şirketler, iç notlarla)
+//   /api/support/guest-tickets   → giriş yapamayanlar (giriş sayfasındaki form, D2)
+// Canlı: SupportTicketChanged, şirket tarafına /hubs/app'ten, uygulama sahibine /hubs/owner'dan.
 // Kararlar: proje notları, "Destek talepleri kararları (22 Aralık 2026)".
 public static class SupportEndpoints
 {
@@ -23,6 +26,19 @@ public static class SupportEndpoints
         MapOwnerEndpoints(app.MapGroup("/api/admin/support/tickets")
             .WithTags("Admin")
             .RequireAuthorization(Policies.AppOwner));
+
+        // POST /api/support/guest-tickets   gövde { companyCode, fullName, email, message } → { number, maskedEmail }
+        // NE YAPAR: Giriş yapamayan kişinin talebi. Token OLMADAN çağrılır; şirket kodu boş olabilir, yanlışsa da cevap aynıdır.
+        // ANGULAR: X-Turnstile-Token başlığı (giriş sayfasındaki gibi).
+        app.MapPost("/api/support/guest-tickets", async (CreateGuestTicketCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command, cancellationToken);
+            return response.ToHttpResult();
+        })
+        .WithTags("Support")
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.SupportForm)
+        .RequireTurnstile();
     }
 
     // ---------- MÜDÜR VE İK ----------
@@ -32,6 +48,13 @@ public static class SupportEndpoints
         tickets.MapGet("", async ([AsParameters] GetSupportTicketsQuery query, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(query, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // GET /api/support/tickets/unread-count → { count }   (menüdeki sayı: kendi taleplerinde okunmamış cevap)
+        tickets.MapGet("/unread-count", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetSupportUnreadCountQuery(), cancellationToken);
             return response.ToHttpResult();
         });
 
@@ -86,6 +109,13 @@ public static class SupportEndpoints
             return response.ToHttpResult();
         });
 
+        // GET /api/admin/support/tickets/waiting-count → { waiting, urgent }   (menüdeki sayı)
+        tickets.MapGet("/waiting-count", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetSupportWaitingCountQuery(), cancellationToken);
+            return response.ToHttpResult();
+        });
+
         // GET /api/admin/support/tickets/{id}   (iç notlar, cihaz ve şirket kartıyla)
         tickets.MapGet("/{id:guid}", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
         {
@@ -101,6 +131,7 @@ public static class SupportEndpoints
         });
 
         // POST /api/admin/support/tickets/{id}/messages   gövde { content, attachments, resolve }
+        // Giriş yapamayanın talebinde cevabın metni e-postayla gider, talep kendiliğinden çözülür; dosya eklenemez.
         tickets.MapPost("/{id:guid}/messages", async (Guid id, SupportAdminReplyBody body, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(new ReplyAsAtriaCommand(id, body.Content, body.Attachments, body.Resolve), cancellationToken);
