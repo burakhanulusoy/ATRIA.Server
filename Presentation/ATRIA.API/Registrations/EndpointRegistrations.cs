@@ -1,4 +1,5 @@
-﻿using ATRIA.API.Endpoints.Admin;
+﻿using ATRIA.API.AiTrial;
+using ATRIA.API.Endpoints.Admin;
 using ATRIA.API.Endpoints.AuditLogs;
 using ATRIA.API.Endpoints.Auth;
 using ATRIA.API.Endpoints.Calls;
@@ -38,6 +39,8 @@ public static class EndpointRegistrations
         app.MapProfileEndpoints();
         app.MapAdminEndpoints();
         app.MapSupportEndpoints();
+
+        app.MapAiTrialEndpoints();   // Toplantı özeti denemesi (geçici)
         // Sadece geliştirmede: örnek veri üretme ve silme (/api/dev). Canlıda tanımlanmaz.
         if (app.ServiceProvider.GetRequiredService<IWebHostEnvironment>().IsDevelopment())
         {

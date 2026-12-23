@@ -1,3 +1,4 @@
+using ATRIA.API.AiTrial;
 using ATRIA.API.BackgroundServices;
 using ATRIA.API.ExceptionHandlers;
 using ATRIA.API.Hubs;
@@ -93,6 +94,12 @@ try
     builder.Services.AddSingleton<HangfireDashboardSessions>();   // Hangfire paneli: uygulama sahibinin bileti ve 30 dakikalık çerezi
     builder.Services.AddHostedService<ActivitySessionService>(); // Raporlar: açılışta ve kapanışta açık aktiflik oturumlarını kapatır
 
+
+    // Toplantı özeti denemesi (geçici, sadece geliştirmede)
+    if (builder.Environment.IsDevelopment())
+    {
+        builder.Services.AddAiTrial(builder.Configuration);
+    }
 
     var app = builder.Build();
 

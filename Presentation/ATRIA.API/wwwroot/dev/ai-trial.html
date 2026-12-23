@@ -1,0 +1,668 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Atria · Toplantı özeti denemesi</title>
+    <!--
+        GEÇİCİ DENEME SAYFASI (sadece geliştirmede açılır). Adres, POST /api/dev/ai-trial cevabındaki kişiye özel bağlantıdır.
+        Herkesin sayfası SADECE kendi mikrofonunu dinler; konuştukça küçük parçalar hâlinde API'ye gönderir.
+    -->
+    <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Segoe UI, Arial, sans-serif;
+            background: #F5F6FA;
+            color: #111827;
+            margin: 0;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        main {
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 20px 16px 48px;
+        }
+
+        h1 {
+            font-size: 22px;
+            margin: 0;
+        }
+
+        h2 {
+            font-size: 16px;
+            margin: 0 0 10px;
+        }
+
+        h3 {
+            font-size: 14px;
+            margin: 18px 0 6px;
+            color: #3443C9;
+        }
+
+        .muted {
+            color: #5B6275;
+            font-size: 13px;
+        }
+
+        .card {
+            background: #fff;
+            border: 1px solid #E3E6EF;
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: 14px;
+        }
+
+        .row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .columns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        @media (max-width: 860px) {
+            .columns {
+                grid-template-columns: 1fr;
+                gap: 0;
+            }
+        }
+
+        button {
+            min-height: 44px;
+            border: 0;
+            border-radius: 8px;
+            padding: 0 16px;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            background: #3443C9;
+            color: #fff;
+        }
+
+            button.plain {
+                background: #E9ECF7;
+                color: #2A3699;
+            }
+
+            button.red {
+                background: #B42318;
+            }
+
+            button:disabled {
+                opacity: .5;
+                cursor: default;
+            }
+
+        .person {
+            display: inline-flex;
+            gap: 6px;
+            align-items: center;
+            background: #EEF0F7;
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-size: 13px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #A3A9BA;
+        }
+
+        .online .dot {
+            background: #15803D;
+        }
+
+        .speaking {
+            outline: 2px solid #22C55E;
+        }
+
+        #level {
+            height: 8px;
+            width: 160px;
+            background: #E3E6EF;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+            #level div {
+                height: 100%;
+                width: 0;
+                background: #15803D;
+            }
+
+        #lines {
+            height: 420px;
+            overflow: auto;
+        }
+
+        .line {
+            padding: 6px 0;
+            border-bottom: 1px solid #F0F1F6;
+        }
+
+            .line b {
+                color: #2A3699;
+            }
+
+            .line .muted {
+                margin-right: 6px;
+            }
+
+        .warning {
+            background: #FEF4E6;
+            color: #8A4B08;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-top: 12px;
+        }
+
+        .error {
+            background: #FDECEA;
+            color: #912018;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-top: 12px;
+        }
+
+        ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        li {
+            margin-bottom: 8px;
+        }
+
+        details {
+            font-size: 13px;
+            color: #5B6275;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1 id="title">Toplantı özeti denemesi</h1>
+        <div class="muted" id="who"></div>
+        <div class="error" id="error" role="alert" hidden></div>
+
+        <!-- 1) Onay -->
+        <section class="card" id="consent" hidden>
+            <h2>Bu toplantıda yapay zekâ not alıyor</h2>
+            <p>
+                Kabul edersen sen konuşurken sesin yazıya çevrilmek üzere OpenAI'a (yurt dışı) gönderilir. Ses kaydedilmez,
+                konuşma metni sadece bu deneme açıkken durur. Kabul etmezsen yine konuşup dinleyebilirsin, sesin gönderilmez.
+            </p>
+            <p class="muted">Bu bir deneme: gerçek şirket bilgisi ve özel bilgi konuşmayın. Yankı olmaması için kulaklık kullan.</p>
+            <div class="row">
+                <button id="accept">Kabul ediyorum, katıl</button>
+                <button id="decline" class="plain">Sesim yazıya çevrilmesin, yine de katıl</button>
+            </div>
+        </section>
+
+        <!-- 2) Toplantı -->
+        <section id="meeting" hidden>
+            <div class="card">
+                <div class="row" id="people"></div>
+                <div class="row" style="margin-top: 14px">
+                    <button id="mic">Mikrofonu kapat</button>
+                    <button id="leave" class="plain">Ayrıl</button>
+                    <button id="finish" class="red" hidden>Bitir ve özetle</button>
+                    <div id="level" aria-hidden="true"><div></div></div>
+                    <span class="muted" id="sending"></span>
+                </div>
+                <div class="warning" id="noise" hidden>Arka planın gürültülü görünüyor. Konuşmadığında mikrofonunu kapat.</div>
+            </div>
+
+            <div class="columns">
+                <div class="card">
+                    <h2>Konuşma metni</h2>
+                    <div id="lines" aria-live="polite"><p class="muted" id="empty">İlk cümleler birkaç saniye içinde burada görünür.</p></div>
+                </div>
+                <div class="card">
+                    <div class="row" style="justify-content: space-between">
+                        <h2>Özet</h2>
+                        <button id="copy" class="plain" hidden>Sonucu kopyala</button>
+                    </div>
+                    <div id="summary"><p class="muted">Yönetici "Bitir ve özetle" deyince burada görünür.</p></div>
+                    <p class="muted" id="cost"></p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const { Room, RoomEvent, Track } = LivekitClient;
+        const trialKey = location.hash.slice(1);
+        const $ = id => document.getElementById(id);
+
+        let room = null;
+        let me = null;
+        let accepted = false;
+        let listener = null;          // MicListener: mikrofonu cümlelere bölen parça
+        let status = 'Collecting';
+        let lastSequence = 0;
+        let lines = [];
+        let summary = null;
+        let speaking = new Set();
+        let pollTimer = null;
+
+        // ---------- API ----------
+        async function api(method, path, body, isAudio) {
+            const headers = { 'X-Trial-Key': trialKey, 'ngrok-skip-browser-warning': '1' };
+            if (body) { headers['Content-Type'] = isAudio ? 'audio/wav' : 'application/json'; }
+            const response = await fetch('/api/dev/ai-trial/guest' + path, {
+                method, headers, body: body ? (isAudio ? body : JSON.stringify(body)) : undefined
+            });
+            const json = await response.json().catch(() => null);
+            if (!response.ok) {
+                const error = new Error(json && json.errors && json.errors.length ? json.errors.map(e => e.errorMessage).join(' ') : 'Sunucuya ulaşılamadı (' + response.status + ').');
+                error.status = response.status;
+                throw error;
+            }
+            return json.data;
+        }
+
+        function showError(message) {
+            $('error').textContent = message || '';
+            $('error').hidden = !message;
+        }
+
+        // =====================================================================
+        // MİKROFONU DİNLEYEN PARÇA
+        // Sesi 16 kHz tek kanala indirir, konuşmanın başladığını ve bittiğini ses yüksekliğinden anlar, her bölümü
+        // ayrı bir WAV dosyası olarak verir. Susarken hiçbir şey göndermez.
+        // =====================================================================
+        const RATE = 16000;
+        const PRE_ROLL = 0.35;        // Konuşma başlamadan önceki kısım da alınır: ilk hece kaybolmasın
+        const END_SILENCE = 1.2;      // Bu kadar susunca bölüm biter
+        const LONG_PART = 15;         // Bölüm uzadıysa daha kısa bir susmada (nefes arası) bölünür: cümle ortasından değil
+        const BREATH_SILENCE = 0.4;
+        const MAX_PART = 28;          // Hiç susmadan konuşan için son sınır
+        const MIN_VOICE = 0.35;       // Bundan kısa sesler (öksürük, tıklama) gönderilmez
+
+        class MicListener {
+            constructor(track, onPart, onLevel) {
+                this.onPart = onPart;
+                this.onLevel = onLevel;
+                this.noise = 0.004;       // Ortamın gürültüsü: son 4 saniyenin en sessiz anlarından ölçülür
+                this.levels = new Array(50).fill(0.004);
+                this.recent = [];         // Konuşma öncesi kısa geçmiş
+                this.recentSamples = 0;
+                this.part = null;
+                this.history = [];        // Gürültü uyarısı için son 30 saniye
+                this.start(track);
+            }
+
+            async start(track) {
+                this.context = new AudioContext();
+                await this.context.resume();
+                const code = `registerProcessor('mic', class extends AudioWorkletProcessor {
+                    constructor() { super(); this.buffer = new Float32Array(2048); this.length = 0; }
+                    process(inputs) {
+                        const input = inputs[0][0];
+                        if (input) {
+                            for (let i = 0; i < input.length; i++) {
+                                this.buffer[this.length++] = input[i];
+                                if (this.length === 2048) { this.port.postMessage(this.buffer.slice()); this.length = 0; }
+                            }
+                        }
+                        return true;
+                    }
+                });`;
+                const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+                await this.context.audioWorklet.addModule(url);
+                URL.revokeObjectURL(url);
+
+                this.source = this.context.createMediaStreamSource(new MediaStream([track]));
+                this.node = new AudioWorkletNode(this.context, 'mic');
+                this.node.port.onmessage = event => this.read(event.data);
+                // Hoparlöre ses vermeden zinciri çalışır tutar
+                const silent = this.context.createGain();
+                silent.gain.value = 0;
+                this.source.connect(this.node).connect(silent).connect(this.context.destination);
+            }
+
+            // Tarayıcının hızından (genelde 48 kHz) 16 kHz'e: her çıkış örneği, karşılık gelen aralığın ortalaması
+            resample(input) {
+                const ratio = this.context.sampleRate / RATE;
+                const output = new Float32Array(Math.floor(input.length / ratio));
+                for (let i = 0; i < output.length; i++) {
+                    const from = Math.floor(i * ratio), to = Math.max(from + 1, Math.floor((i + 1) * ratio));
+                    let sum = 0;
+                    for (let j = from; j < to; j++) { sum += input[j]; }
+                    output[i] = sum / (to - from);
+                }
+                return output;
+            }
+
+            read(raw) {
+                const samples = this.resample(raw);
+                const seconds = samples.length / RATE;
+                let energy = 0;
+                for (const s of samples) { energy += s * s; }
+                const level = Math.sqrt(energy / samples.length);
+
+                // Konuşmada hecelerin arası sessizdir, vantilatör ya da trafik sesi ise hiç kesilmez. Bu yüzden gürültü,
+                // en sessiz %10'luk anlardan okunur; ses bunun belirgin üstündeyse konuşma sayılır.
+                this.levels.push(level);
+                if (this.levels.length > 95) { this.levels.shift(); }
+                this.noise = [...this.levels].sort((a, b) => a - b)[Math.floor(this.levels.length / 10)];
+                const isVoice = level > Math.min(0.05, Math.max(0.01, this.noise * 3));
+                this.onLevel(level, isVoice);
+                this.watchNoise(isVoice, seconds);
+
+                if (!this.part) {
+                    this.recent.push(samples);
+                    this.recentSamples += samples.length;
+                    while (this.recentSamples - this.recent[0].length > PRE_ROLL * RATE) { this.recentSamples -= this.recent.shift().length; }
+                    if (!isVoice) { return; }
+                    this.part = { chunks: this.recent, seconds: this.recentSamples / RATE, voice: 0, silence: 0, startedAt: Date.now() - this.recentSamples / RATE * 1000 };
+                    this.recent = [];
+                    this.recentSamples = 0;
+                } else {
+                    this.part.chunks.push(samples);
+                    this.part.seconds += seconds;
+                }
+
+                if (isVoice) { this.part.voice += seconds; this.part.silence = 0; } else { this.part.silence += seconds; }
+
+                const p = this.part;
+                if (p.silence >= END_SILENCE || (p.seconds >= LONG_PART && p.silence >= BREATH_SILENCE) || p.seconds >= MAX_PART) { this.flush(); }
+            }
+
+            // Eldeki bölümü bitirip verir (susunca, mikrofon kapanınca, toplantı bitince)
+            flush() {
+                const p = this.part;
+                this.part = null;
+                if (p && p.voice >= MIN_VOICE) { this.onPart(toWav(p.chunks), p.startedAt); }
+            }
+
+            // Son 30 saniyenin neredeyse tamamında ses varsa bu konuşma değil, arka plandır
+            watchNoise(isVoice, seconds) {
+                this.history.push(isVoice);
+                const size = Math.round(30 / seconds);
+                if (this.history.length > size) { this.history.shift(); }
+                const ratio = this.history.filter(v => v).length / size;
+                $('noise').hidden = !(this.history.length >= size && ratio > 0.92) && this.noise < 0.02;
+            }
+
+            stop() {
+                this.flush();
+                if (this.context) { this.context.close(); }
+            }
+        }
+
+        function toWav(chunks) {
+            const length = chunks.reduce((sum, c) => sum + c.length, 0);
+            const view = new DataView(new ArrayBuffer(44 + length * 2));
+            const text = (offset, value) => { for (let i = 0; i < value.length; i++) { view.setUint8(offset + i, value.charCodeAt(i)); } };
+            text(0, 'RIFF'); view.setUint32(4, 36 + length * 2, true); text(8, 'WAVEfmt ');
+            view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+            view.setUint32(24, RATE, true); view.setUint32(28, RATE * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+            text(36, 'data'); view.setUint32(40, length * 2, true);
+            let offset = 44;
+            for (const chunk of chunks) {
+                for (const sample of chunk) {
+                    view.setInt16(offset, Math.max(-1, Math.min(1, sample)) * 32767, true);
+                    offset += 2;
+                }
+            }
+            return view.buffer;
+        }
+
+        // ---------- ses gönderme ----------
+        let sendingCount = 0;
+
+        async function sendPart(wav, startedAt) {
+            sendingCount++;
+            showSending();
+            for (let attempt = 1; attempt <= 4; attempt++) {
+                try {
+                    await api('POST', '/audio?startedAgoMs=' + Math.round(Date.now() - startedAt), wav, true);
+                    showError('');
+                    break;
+                } catch (error) {
+                    if (error.status === 404 || error.status === 409) { break; }   // Toplantı bitti ya da bağlantı geçersiz
+                    if (attempt === 4) { showError('Bir ses parçası yazıya çevrilemedi: ' + error.message); break; }
+                    await new Promise(resolve => setTimeout(resolve, attempt * 2000));   // İnternet koptuysa biraz bekle, yine dene
+                }
+            }
+            sendingCount--;
+            showSending();
+        }
+
+        function showSending() {
+            $('sending').textContent = sendingCount > 0 ? 'Yazıya çevriliyor…' : (accepted ? '' : 'Sesin yazıya çevrilmiyor.');
+        }
+
+        // Dinleyiciyi açık mikrofona göre kurar ya da kapatır
+        function updateListener() {
+            const publication = room && room.localParticipant.getTrackPublication(Track.Source.Microphone);
+            const isOn = accepted && status === 'Collecting' && publication && publication.track && !publication.isMuted;
+
+            if (!isOn && listener) {
+                listener.stop();
+                listener = null;
+                $('level').firstElementChild.style.width = '0';
+                $('noise').hidden = true;
+            }
+            if (isOn && !listener) {
+                listener = new MicListener(publication.track.mediaStreamTrack, sendPart, (level, isVoice) => {
+                    $('level').firstElementChild.style.width = Math.min(100, level * 500) + '%';
+                    $('level').firstElementChild.style.background = isVoice ? '#15803D' : '#A3A9BA';
+                });
+            }
+        }
+
+        // ---------- katılma ----------
+        async function join(isAccepted) {
+            $('accept').disabled = $('decline').disabled = true;
+            showError('');
+            try {
+                accepted = isAccepted;
+                const info = await api('POST', '/join', { accepted: isAccepted });
+
+                room = new Room({ audioCaptureDefaults: { noiseSuppression: true, echoCancellation: true, autoGainControl: true } });
+                room.on(RoomEvent.TrackSubscribed, track => { if (track.kind === Track.Kind.Audio) { document.body.appendChild(track.attach()); } });
+                room.on(RoomEvent.TrackUnsubscribed, track => track.detach().forEach(element => element.remove()));
+                room.on(RoomEvent.ActiveSpeakersChanged, speakers => { speaking = new Set(speakers.map(s => s.name)); markSpeaking(); });
+                room.on(RoomEvent.Disconnected, () => { if (listener) { listener.stop(); listener = null; } });
+                await room.connect(info.serverUrl, info.token);
+                await room.localParticipant.setMicrophoneEnabled(true);
+
+                $('consent').hidden = true;
+                $('meeting').hidden = false;
+                $('finish').hidden = !me.isHost;
+                updateMicButton();
+                updateListener();
+                showSending();
+                await poll();
+            } catch (error) {
+                if (room) { room.disconnect(); room = null; }
+                showError(error.name === 'NotAllowedError' ? 'Mikrofon izni verilmedi. Adres çubuğundaki kilit işaretinden izin ver, sonra tekrar dene.' : 'Katılınamadı: ' + error.message);
+                $('accept').disabled = $('decline').disabled = false;
+            }
+        }
+
+        function updateMicButton() {
+            const on = room && room.localParticipant.isMicrophoneEnabled;
+            $('mic').textContent = on ? 'Mikrofonu kapat' : 'Mikrofonu aç';
+            $('mic').className = on ? '' : 'plain';
+        }
+
+        // ---------- durum (3 saniyede bir) ----------
+        async function poll() {
+            clearTimeout(pollTimer);
+            try {
+                const state = await api('GET', '/state?after=' + lastSequence);
+                status = state.status;
+                showPeople(state.guests);
+                addLines(state.lines);
+                $('cost').textContent = 'Yazıya çevrilen konuşma: ' + state.transcribedMinutes.toLocaleString('tr-TR') + ' dakika · tahmini masraf: $' + state.costUsd.toLocaleString('tr-TR', { minimumFractionDigits: 3 });
+                showStatus(state);
+                updateListener();
+            } catch (error) {
+                if (error.status === 404) { showError(error.message); return; }
+            }
+            if (room) { pollTimer = setTimeout(poll, 3000); }
+        }
+
+        function showPeople(guests) {
+            $('people').replaceChildren(...guests.map(g => {
+                const box = document.createElement('span');
+                box.className = 'person' + (g.isOnline ? ' online' : '');
+                box.dataset.name = g.name;
+                const dot = document.createElement('span');
+                dot.className = 'dot';
+                const suffix = g.accepted === false ? ' · yazıya çevrilmiyor' : (g.isOnline ? '' : ' · bağlı değil');
+                box.append(dot, g.name + (g.isHost ? ' (yönetici)' : '') + suffix);
+                return box;
+            }));
+            markSpeaking();
+        }
+
+        function markSpeaking() {
+            document.querySelectorAll('.person').forEach(box => box.classList.toggle('speaking', speaking.has(box.dataset.name)));
+        }
+
+        const timeOf = value => new Date(value).toLocaleTimeString('tr-TR');
+
+        function addLines(newLines) {
+            if (newLines.length === 0) { return; }
+            lastSequence = Math.max(lastSequence, ...newLines.map(l => l.sequence));
+            lines = lines.concat(newLines).sort((a, b) => new Date(a.startedAt) - new Date(b.startedAt));
+
+            const box = $('lines');
+            const isAtEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
+            box.replaceChildren(...lines.map(l => {
+                const row = document.createElement('div');
+                row.className = 'line';
+                const time = document.createElement('span');
+                time.className = 'muted';
+                time.textContent = timeOf(l.startedAt);
+                const name = document.createElement('b');
+                name.textContent = l.speaker + ': ';
+                row.append(time, name, l.text);
+                return row;
+            }));
+            if (isAtEnd) { box.scrollTop = box.scrollHeight; }
+        }
+
+        // ---------- özet ----------
+        function showStatus(state) {
+            $('finish').disabled = status === 'Summarizing' || status === 'Ready';
+            $('finish').textContent = status === 'Failed' ? 'Özeti tekrar dene' : 'Bitir ve özetle';
+
+            if (status === 'Summarizing') { $('summary').innerHTML = '<p class="muted">Özet hazırlanıyor, birkaç dakika sürebilir…</p>'; }
+            if (status === 'Failed') {
+                const p = document.createElement('p');
+                p.className = 'error';
+                p.textContent = state.failureMessage;
+                $('summary').replaceChildren(p);
+            }
+            if (status === 'Ready' && !summary) { summary = state.summary; showSummary(); }
+        }
+
+        function showSummary() {
+            const parts = [];
+            const paragraph = (text, className) => { const p = document.createElement('p'); p.textContent = text; if (className) { p.className = className; } parts.push(p); };
+            const section = (title, items, emptyText) => {
+                const h = document.createElement('h3');
+                h.textContent = title;
+                parts.push(h);
+                if (items.length === 0) { paragraph(emptyText, 'muted'); return; }
+                const list = document.createElement('ul');
+                for (const item of items) {
+                    const li = document.createElement('li');
+                    li.append(item.text);
+                    if (item.note) { const note = document.createElement('div'); note.className = 'muted'; note.textContent = item.note; li.append(note); }
+                    const details = document.createElement('details');
+                    const label = document.createElement('summary');
+                    label.textContent = 'Nereden çıkardı?';
+                    details.append(label);
+                    for (const quote of item.evidence) { const q = document.createElement('div'); q.textContent = quote; details.append(q); }
+                    li.append(details);
+                    list.append(li);
+                }
+                parts.push(list);
+            };
+
+            paragraph(summary.text);
+            section('Alınan kararlar', summary.decisions, 'Karar bulunamadı.');
+            section('Konuşulan konular', summary.topics, 'Konu bulunamadı.');
+            section('Açık kalan konular', summary.openIssues, 'Açık kalan konu yok.');
+            if (summary.hasUnrecordedSpeakers) { paragraph('Bazı katılımcıların konuşması özete dahil değil.', 'muted'); }
+            if (summary.droppedDecisionCount > 0) { paragraph(summary.droppedDecisionCount + ' karar, konuşmada dayanağı bulunamadığı için atıldı.', 'muted'); }
+            $('summary').replaceChildren(...parts);
+            $('copy').hidden = false;
+        }
+
+        function toPlainText() {
+            const list = (title, items) => title + '\n' + (items.length ? items.map((x, i) => (i + 1) + '. ' + x.text + (x.note ? ' (' + x.note + ')' : '')).join('\n') : '-');
+            return ['ÖZET\n' + summary.text, list('KARARLAR', summary.decisions), list('KONULAR', summary.topics), list('AÇIK KALANLAR', summary.openIssues),
+                'KONUŞMA METNİ\n' + lines.map(l => timeOf(l.startedAt) + ' ' + l.speaker + ': ' + l.text).join('\n')].join('\n\n');
+        }
+
+        // ---------- düğmeler ----------
+        $('accept').onclick = () => join(true);
+        $('decline').onclick = () => join(false);
+
+        $('mic').onclick = async () => {
+            await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled);
+            updateMicButton();
+            updateListener();
+        };
+
+        $('leave').onclick = async () => {
+            if (listener) { listener.stop(); listener = null; }   // Son cümle önce gönderilsin
+            clearTimeout(pollTimer);
+            const leaving = room;
+            room = null;
+            await leaving.disconnect();
+            $('meeting').hidden = true;
+            $('consent').hidden = false;
+            $('accept').disabled = $('decline').disabled = false;
+        };
+
+        $('finish').onclick = async () => {
+            if (status === 'Collecting' && !confirm('Toplantının yazıya çevrilmesi duracak ve özet hazırlanacak. Devam edilsin mi?')) { return; }
+            try { await api('POST', '/finish'); showError(''); await poll(); } catch (error) { showError(error.message); }
+        };
+
+        $('copy').onclick = async () => {
+            await navigator.clipboard.writeText(toPlainText());
+            $('copy').textContent = 'Kopyalandı';
+            setTimeout(() => { $('copy').textContent = 'Sonucu kopyala'; }, 2000);
+        };
+
+        // ---------- açılış ----------
+        (async () => {
+            try {
+                me = await api('GET', '/me');
+                $('title').textContent = me.title;
+                $('who').textContent = me.name + (me.isHost ? ' (yönetici)' : '') + ' olarak katılıyorsun';
+                $('consent').hidden = false;
+            } catch (error) {
+                showError(error.message);
+            }
+        })();
+    </script>
+</body>
+</html>
