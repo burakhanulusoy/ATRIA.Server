@@ -99,6 +99,10 @@ public interface IEmailService
     Task SendAiAlertAsync(AiAlertEmail email, CancellationToken cancellationToken = default);
 
 
+    // Uygulama sahibine: yapay zekâ harcaması (%80, sınır doldu, birden arttı, toplam sınır). Kuyrukla gider (AiLimitAlerter).
+    Task SendAiLimitAsync(AiLimitEmail email, CancellationToken cancellationToken = default);
+
+
     // ---------- DESTEK TALEPLERİ (D2) ----------
     // Uygulama sahibine: yeni talep var ya da müşteri cevap yazdı. Mesajın içeriği yazmaz.
     Task SendSupportWaitingAsync(SupportWaitingEmail email, CancellationToken cancellationToken = default);
@@ -300,6 +304,18 @@ public record AiAlertEmail(
     string JobText,            // "Toplantı özeti"
     string ModelText,          // "gpt-6.2-sol"
     string OccurredAtText,     // "23 Aralık 2026, 14:20" (Türkiye saati)
+    string WhatNowText);
+
+
+// Yapay zekâ harcama uyarısının verileri (hepsi ekrana hazır metin)
+public record AiLimitEmail(
+    string ToEmail,
+    string Title,              // "Kuzey Gıda A.Ş. yapay zekâ sınırını doldurdu"
+    string IntroText,
+    string CompanyText,        // Şirketin adı ya da "Bütün şirketler"
+    string SpentText,          // "$25,10"
+    string LimitText,          // "$25,00"
+    string OccurredAtText,
     string WhatNowText);
 
 

@@ -760,6 +760,30 @@ public static class EmailTemplates
             Category: "Yapay zekâ uyarısı"));
     }
 
+
+
+    // Uygulama sahibine: şirket sınıra yaklaştı ya da doldurdu, harcama birden arttı, toplam sınır doldu
+    public static (string Subject, string HtmlBody, string TextBody) AiLimit(AiLimitEmail email, string appUrl)
+    {
+        return NotificationEmailBody(PlatformOwnerName, "Atria Yönetim paneli", appUrl, new LeaveEmailContent(
+            Subject: email.Title,
+            Heading: email.Title,
+            Intro: email.IntroText,
+            Preheader: $"{email.SpentText} / {email.LimitText} · {email.OccurredAtText}",
+            Rows:
+            [
+                ("Şirket", email.CompanyText),
+                ("Bu ay harcanan", email.SpentText),
+                ("Aylık sınır", email.LimitText),
+                ("Zaman", email.OccurredAtText)
+            ],
+            Notes: [("Şimdi ne olacak", email.WhatNowText)],
+            ButtonText: "Yapay zekâ masraflarını aç",
+            ButtonPath: "/admin/ai-costs",
+            TableTitle: "Harcama",
+            Category: "Yapay zekâ uyarısı"));
+    }
+
     // ---------- DESTEK TALEPLERİ (D2) ----------
 
     private const string SupportSenderName = "Atria Destek";

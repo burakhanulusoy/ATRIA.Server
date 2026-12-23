@@ -22,4 +22,26 @@ public class AiUsageStore(AppDbContext context) : IAiUsageStore
             .Select(g => new { KeyId = g.Key, Total = g.Sum(r => r.CostUsd) })
             .ToDictionaryAsync(t => t.KeyId, t => t.Total, cancellationToken);
     }
+
+    public async Task<decimal> GetTotalAsync(Guid? companyId, DateTime fromUtc, CancellationToken cancellationToken = default)
+    {
+        return await context.AiUsageRecords
+            .Where(r => r.CreatedAt >= fromUtc && (companyId == null || r.CompanyId == companyId))
+            .SumAsync(r => r.CostUsd, cancellationToken);
+    }
+
+    public async Task<(decimal Total, int DayCount)> GetSpentDaysAsync(
+        Guid companyId, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default)
+    {
+        IQueryable<AiUsageRecord> records = context.AiUsageRecords
+            .Where(r => r.CompanyId == companyId && r.CreatedAt >= fromUtc && r.CreatedAt < toUtc && r.CostUsd > 0);
+
+        decimal total = await records.SumAsync(r => r.CostUsd, cancellationToken);
+
+        // Türkiye hep UTC+3: gece yarısı sınırı doğru güne düşsün
+        int dayCount = await records.Select(r => r.CreatedAt.AddHours(3).Date).Distinct().CountAsync(cancellationToken);
+
+        return (total, dayCount);
+    }
+
 }

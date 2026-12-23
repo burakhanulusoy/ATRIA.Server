@@ -66,6 +66,10 @@ public static class AiTexts
                 return "OpenAI'a şu an ulaşılamıyor. Anahtarınız yanlış olmayabilir, biraz sonra tekrar deneyin.";
             case AiFailureKind.Rejected:
                 return $"OpenAI {model} modelini bu iş için kabul etmedi. Bu işe uygun bir model seçin.";
+            case AiFailureKind.CompanyClosed:
+                return "Bu şirkette yapay zekâ şu an kapalı.";
+            case AiFailureKind.LimitReached:
+                return "Şirketin bu ayki yapay zekâ hakkı doldu.";
             default:
                 return "Yapay zekânın cevabı okunamadı. Tekrar deneyin.";
         }

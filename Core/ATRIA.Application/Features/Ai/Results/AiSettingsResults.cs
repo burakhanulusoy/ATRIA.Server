@@ -4,7 +4,11 @@ using ATRIA.Domain.Enums;
 namespace ATRIA.Application.Features.Ai.Results;
 
 // GET /api/admin/ai/settings: Yapay zekâ ayarları sayfası (onaylı OwnerAiSettings tasarımı)
-public record AiSettingsResult(AiStatusResult Status, IReadOnlyList<AiApiKeyResult> Keys, IReadOnlyList<AiModelResult> Models);
+public record AiSettingsResult(
+    AiStatusResult Status,
+    IReadOnlyList<AiApiKeyResult> Keys,
+    IReadOnlyList<AiModelResult> Models,
+    AiLimitsResult Limits);
 
 // Üstteki bant. IsTestMode: "Test modu açık" kutusu ayrıca görünür.
 public record AiStatusResult(

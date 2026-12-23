@@ -76,7 +76,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<AiModelSetting> AiModelSettings { get { return Set<AiModelSetting>(); } }        // Her işin modeli, değişiklik başına bir satır
     public DbSet<AiUsageRecord> AiUsageRecords { get { return Set<AiUsageRecord>(); } }           // İstek başına masraf, değişmez
 
-
+    public DbSet<AiLimitSettings> AiLimitSettings { get { return Set<AiLimitSettings>(); } }      // Paket sınırları (tek satır)
+    public DbSet<CompanyAiSetting> CompanyAiSettings { get { return Set<CompanyAiSetting>(); } }  // Şirketin yapay zekâ ayarı
+    public DbSet<AiConsent> AiConsents { get { return Set<AiConsent>(); } }                       // Müdürün kararları
+    public DbSet<AiExtraAllowance> AiExtraAllowances { get { return Set<AiExtraAllowance>(); } }  // Aylık ek haklar
+    public DbSet<AiLimitAlert> AiLimitAlerts { get { return Set<AiLimitAlert>(); } }              // Gönderilmiş harcama uyarıları
 
 
     public DbSet<ActivityEvent> ActivityEvents { get { return Set<ActivityEvent>(); } }

@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223200112_mig_ai_settings";
+    public override string LastMigrationId => "20261223210705_mig_ai_company_limits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -177,6 +177,177 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("AiApiKeys");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AiConsent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Decision")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("NoticeVersion")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("UserName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("CompanyId", "CreatedAt");
+
+                b.ToTable("AiConsents");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AiExtraAllowance", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<decimal>("AmountUsd")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<DateOnly>("Month")
+                    .HasColumnType("date");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "Month");
+
+                b.ToTable("AiExtraAllowances");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AiLimitAlert", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<decimal>("LimitUsd")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)");
+
+                b.Property<DateOnly>("Period")
+                    .HasColumnType("date");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId", "Kind", "Period", "LimitUsd")
+                    .IsUnique();
+
+                b.ToTable("AiLimitAlerts");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AiLimitSettings", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("AllPausedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("DailyQuestionLimit")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<decimal>("EnterpriseLimitUsd")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<decimal>("StandardLimitUsd")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)");
+
+                b.Property<decimal>("StarterLimitUsd")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)");
+
+                b.Property<decimal>("TotalLimitUsd")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)");
+
+                b.Property<decimal>("TrialLimitUsd")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("AiLimitSettings");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.AiModelSetting", b =>
@@ -857,6 +1028,51 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Companies");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.CompanyAiSetting", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<decimal?>("CustomMonthlyLimitUsd")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("EnabledAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("ExtraRequestTicketId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("ExtraRequestedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime?>("PausedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId")
+                    .IsUnique();
+
+                b.ToTable("CompanyAiSettings");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.CompanyHoliday", b =>
@@ -2627,6 +2843,38 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.AiConsent", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AiExtraAllowance", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AiLimitAlert", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.AiUsageRecord", b =>
             {
                 b.HasOne("ATRIA.Domain.Entities.Company", null)
@@ -2768,6 +3016,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Company");
 
                 b.Navigation("Conversation");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.CompanyAiSetting", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.CompanyHoliday", b =>

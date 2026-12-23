@@ -111,6 +111,13 @@ public static class AuditEvents
     public static readonly AuditEventDefinition AiApiKeyChanged = new("ai.api_key_changed", AuditCategory.Security, AuditSeverity.Important, "Yapay zekâ anahtarı değişti");
     public static readonly AuditEventDefinition AiModelChanged = new("ai.model_changed", AuditCategory.Security, AuditSeverity.Important, "Yapay zekâ modeli değişti");
 
+    public static readonly AuditEventDefinition AiLimitsChanged = new("ai.limits_changed", AuditCategory.Security, AuditSeverity.Important, "Yapay zekâ sınırları değişti");
+
+    // Yapay zekâ, şirketin kendi kaydında (müdür okur: tutar yazılmaz)
+    public static readonly AuditEventDefinition AiStateChanged = new("ai.state_changed", AuditCategory.CompanySettings, AuditSeverity.Important, "Yapay zekâ durumu değişti");
+    public static readonly AuditEventDefinition AiExtraGranted = new("ai.extra_granted", AuditCategory.CompanySettings, AuditSeverity.Info, "Ek yapay zekâ hakkı verildi");
+    public static readonly AuditEventDefinition AiConsentChanged = new("ai.consent_changed", AuditCategory.CompanySettings, AuditSeverity.Important, "Yapay zekâ onayı değişti");
+
 
     // Doğrulama kodları (Profilim P3)
     public static readonly AuditEventDefinition VerificationFailed = new("auth.verification_failed", AuditCategory.Security, AuditSeverity.Important, "Doğrulama kodu hakkı bitti",
@@ -146,7 +153,7 @@ public static class AuditEvents
         LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
         InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited, BotCheckFailed,
         PasswordChanged, EmailChanged, PhoneChanged, PhoneChangeScheduled, PhoneChangeCancelled, TrustedDeviceRemoved, BackupCodesCreated, BackupCodeUsed,
-        AiApiKeyChanged, AiModelChanged,
+             AiApiKeyChanged, AiModelChanged, AiLimitsChanged, AiStateChanged, AiExtraGranted, AiConsentChanged,
         VerificationFailed, SmsLimitReached, SmsPumpingSuspected,
         PasswordResetRequested, PasswordReset,
         SuspiciousActivityReported

@@ -15,20 +15,23 @@ public class AiClient(
     AiUsageWriter usageWriter,
     AiStatusMonitor status,
     AiOwnerNotifier notifier,
+    CompanyAiAccess companyAccess,
     ILogger<AiClient> logger)
 {
-    // companyId: masrafı kimin (boş: uygulama sahibinin denemesi)
+    // companyId: masrafı kimin (boş: uygulama sahibinin denemesi). Şirkette yapay zekâ kapalıysa ya da hakkı dolduysa istek gitmez.
     public async Task<AiAnswer<string>> TranscribeAsync(Guid? companyId, AiTranscriptionRequest request, CancellationToken cancellationToken = default)
     {
-        return await CallAsync(AiJob.Transcription, companyId,
+        return await CallAsync(AiJob.Transcription, companyId, finishStartedWork: false,
             (key, model) => provider.TranscribeAsync(key, model, request, cancellationToken));
     }
 
-    // Cevap T'ye çevrilir; şema T'nin alanlarıyla aynı olmalı (camelCase)
-    public async Task<AiAnswer<T>> GenerateAsync<T>(AiJob job, Guid? companyId, AiGenerationRequest request, CancellationToken cancellationToken = default)
+    // Cevap T'ye çevrilir; şema T'nin alanlarıyla aynı olmalı (camelCase).
+    // finishStartedWork: başlamış işin sonu (süren toplantının özeti). Hak dolsa ya da yapay zekâ durdurulsa da çıkar.
+    public async Task<AiAnswer<T>> GenerateAsync<T>(
+        AiJob job, Guid? companyId, AiGenerationRequest request, bool finishStartedWork = false, CancellationToken cancellationToken = default)
         where T : class
     {
-        AiAnswer<string> answer = await CallAsync(job, companyId,
+        AiAnswer<string> answer = await CallAsync(job, companyId, finishStartedWork,
             (key, model) => provider.GenerateAsync(key, model, request, cancellationToken));
 
         if (!answer.Succeeded)
@@ -51,12 +54,17 @@ public class AiClient(
 
     public async Task<AiAnswer<IReadOnlyList<float[]>>> EmbedAsync(Guid? companyId, IReadOnlyList<string> texts, CancellationToken cancellationToken = default)
     {
-        return await CallAsync(AiJob.Search, companyId,
+        return await CallAsync(AiJob.Search, companyId, finishStartedWork: false,
             (key, model) => provider.EmbedAsync(key, model, texts, cancellationToken));
     }
 
-    private async Task<AiAnswer<T>> CallAsync<T>(AiJob job, Guid? companyId, Func<string, string, Task<AiReply<T>>> call)
+    private async Task<AiAnswer<T>> CallAsync<T>(AiJob job, Guid? companyId, bool finishStartedWork, Func<string, string, Task<AiReply<T>>> call)
     {
+        if (companyId is Guid id && !finishStartedWork && await FindBlockAsync(id) is AiFailureKind block)
+        {
+            return new AiAnswer<T>(default, block);
+        }
+
         AiKey? key = await configuration.GetKeyAsync();
         if (key is null)
         {
@@ -95,6 +103,19 @@ public class AiClient(
         notifier.NotifyFallback(job, models.Main.Name, fallback!.Name);
 
         return new AiAnswer<T>(fallbackReply.Value, null);
+    }
+
+    // Şirkette yapay zekâ çalışamıyorsa nedeni
+    private async Task<AiFailureKind?> FindBlockAsync(Guid companyId)
+    {
+        CompanyAiState? state = await companyAccess.GetAsync(companyId);
+
+        switch (state?.Status)
+        {
+            case CompanyAiStatus.Active: return null;
+            case CompanyAiStatus.LimitReached: return AiFailureKind.LimitReached;
+            default: return AiFailureKind.CompanyClosed;
+        }
     }
 
     // Reply null ise Failure geçerlidir

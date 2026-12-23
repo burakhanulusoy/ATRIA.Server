@@ -41,7 +41,9 @@ public enum AiFailureKind
     Busy = 6,               // Çok yoğun (429)
     Unavailable = 7,        // Ulaşılamadı ya da sunucu hatası
     Rejected = 8,           // İstek kabul edilmedi (model bu işe uygun değil gibi)
-    UnreadableAnswer = 9    // Cevap geldi ama okunamadı
+    UnreadableAnswer = 9,   // Cevap geldi ama okunamadı
+    CompanyClosed = 10,     // Şirkette yapay zekâ kapalı ya da durdurulmuş (istek hiç gitmedi)
+    LimitReached = 11       // Şirketin aylık hakkı doldu (istek hiç gitmedi)
 }
 
 public class AiProviderException(AiFailureKind kind) : Exception($"Yapay zekâ isteği başarısız: {kind}")

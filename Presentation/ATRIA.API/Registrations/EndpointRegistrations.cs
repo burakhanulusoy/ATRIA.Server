@@ -27,6 +27,8 @@ public static class EndpointRegistrations
         app.MapAuthEndpoints();
         app.MapPeopleEndpoints();
         app.MapCompanySettingsEndpoints();
+        app.MapCompanyAiEndpoints();
+
         app.MapOfficeEndpoints();
         app.MapMessagingEndpoints();
         app.MapLeaveEndpoints();
@@ -39,6 +41,10 @@ public static class EndpointRegistrations
         app.MapAdminEndpoints();
         app.MapAdminAiEndpoints();
         app.MapSupportEndpoints();
+
+
+
+
         // Sadece geliştirmede: örnek veri üretme ve silme (/api/dev). Canlıda tanımlanmaz.
         if (app.ServiceProvider.GetRequiredService<IWebHostEnvironment>().IsDevelopment())
         {

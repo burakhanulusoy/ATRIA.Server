@@ -47,6 +47,26 @@ public class AiUsageWriter(IServiceScopeFactory scopeFactory, IAiProvider provid
                 "Yapay zekâ masrafı kaydedilemedi: {Job}, {Model}, şirket {CompanyId}, {CostUsd} dolar", job, model.Name, companyId, cost);
         }
 
+        if (companyId is Guid id && cost > 0)
+        {
+            await CheckLimitsAsync(id);
+        }
+
         return cost;
+    }
+
+    // %80, %100, birden artan harcama ve toplam sınır e-postaları
+    private async Task CheckLimitsAsync(Guid companyId)
+    {
+        try
+        {
+            await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<AiLimitAlerter>().CheckAsync(companyId);
+        }
+        catch (Exception exception)
+        {
+            // Uyarı gönderilemedi diye kullanıcının işi bozulmaz; sınır yine de geçerlidir
+            logger.LogError(exception, "Yapay zekâ sınır kontrolü yapılamadı: şirket {CompanyId}", companyId);
+        }
     }
 }

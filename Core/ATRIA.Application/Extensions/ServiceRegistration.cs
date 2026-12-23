@@ -215,7 +215,11 @@ public static class ServiceRegistration
         services.AddSingleton<PendingAiKeys>();            // SMS kodu beklenen yeni anahtar, bellekte
         services.AddScoped<AiKeyCodeSender>();             // Anahtar onay kodu
 
-
+        services.AddScoped<CompanyAiAccess>();             // Bu şirkette yapay zekâ çalışır mı? Kuralın tek yeri
+        services.AddScoped<AiLimitAlerter>();              // Harcama uyarıları: %80, %100, birden artış, toplam sınır
+        services.AddScoped<CompanyAiAdmin>();              // Uygulama sahibi: aç, durdur, sınır, ek hak
+        services.AddScoped<AiLimitEditor>();               // Paket sınırları ve "Hepsini durdur"
+        services.AddScoped<CompanyAiConsentService>();     // Müdürün kararı
 
 
 

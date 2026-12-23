@@ -16,6 +16,7 @@ public class GetAiSettingsHandler(
     IAiUsageStore usageStore,
     AiConfiguration configuration,
     AiStatusMonitor status,
+    CompanyAiAccess companyAccess,
     IAiProvider provider) : IRequestHandler<GetAiSettingsQuery, BaseResult<AiSettingsResult>>
 {
     public async Task<BaseResult<AiSettingsResult>> Handle(GetAiSettingsQuery request, CancellationToken cancellationToken)
@@ -40,6 +41,7 @@ public class GetAiSettingsHandler(
         AiStatusResult statusResult = AiStatusBuilder.Build(
             status.GetSnapshot(), models, keys.Any(k => k.RetiredAt is null), provider.IsTestMode);
 
-        return BaseResult<AiSettingsResult>.Success(new AiSettingsResult(statusResult, keyResults, modelResults));
+        AiLimitsResult limits = AiResultMapper.ToResult(await companyAccess.GetLimitsAsync());
+        return BaseResult<AiSettingsResult>.Success(new AiSettingsResult(statusResult, keyResults, modelResults, limits));
     }
 }

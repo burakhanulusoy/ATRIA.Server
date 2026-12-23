@@ -24,6 +24,17 @@ public static class AiResultMapper
             canHaveFallback ? knownModels.Select(m => m.Name).ToList() : [],
             models.PreviousModel);
     }
+    public static AiLimitsResult ToResult(AiLimitSettings limits)
+    {
+        return new AiLimitsResult(
+            limits.TrialLimitUsd,
+            limits.StarterLimitUsd,
+            limits.StandardLimitUsd,
+            limits.EnterpriseLimitUsd,
+            limits.TotalLimitUsd,
+            limits.DailyQuestionLimit,
+            limits.AllPausedAt);
+    }
 
     public static AiApiKeyResult ToResult(AiApiKey key, decimal totalCostUsd)
     {

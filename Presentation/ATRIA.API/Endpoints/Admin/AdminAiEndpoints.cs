@@ -98,5 +98,70 @@ public static class AdminAiEndpoints
             var response = await mediator.Send(new RevertAiModelCommand(job), cancellationToken);
             return response.ToHttpResult();
         });
+
+
+
+        // PUT /api/admin/ai/limits
+        // gövde: { "trialLimitUsd": 5, "starterLimitUsd": 10, "standardLimitUsd": 25, "enterpriseLimitUsd": 100, "totalLimitUsd": 200, "dailyQuestionLimit": 30 }
+        // NE YAPAR: Paketlerin aylık sınırı, toplam sınır ve kişi başı günlük soru. Hemen geçerli olur. Okuması: settings.limits.
+        ai.MapPut("/limits", async (UpdateAiLimitsCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // POST /api/admin/ai/pause-all   gövde: { "currentPassword": "..." }
+        // NE YAPAR: "Hepsini durdur". Yeni istek gitmez, süren toplantının özeti yine çıkar, şirketlerin kendi ayarı değişmez.
+        ai.MapPost("/pause-all", async (PauseAllAiCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // POST /api/admin/ai/resume-all   (gövde yok)
+        // NE YAPAR: Her şirket önceki hâline döner; tek tek durdurulmuş olan durdurulmuş kalır.
+        ai.MapPost("/resume-all", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new ResumeAllAiCommand(), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // GET /api/admin/ai/companies/{id}
+        // NE YAPAR: Şirketin yapay zekâ durumu, bu ayki harcaması ve hakkı, müdürün kararı, bekleyen ek kullanım isteği.
+        ai.MapGet("/companies/{id:guid}", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetCompanyAiDetailQuery(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // POST /api/admin/ai/companies/{id}/state   gövde: { "action": "Enable" }
+        // NE YAPAR: Enable: aç (müdür kabul edene kadar çalışmaz), Disable: geri al, Pause: durdur, Resume: devam ettir.
+        ai.MapPost("/companies/{id:guid}/state", async (Guid id, ChangeCompanyAiStateCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command with { CompanyId = id }, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // PUT /api/admin/ai/companies/{id}/limit   gövde: { "monthlyLimitUsd": 35 }
+        // NE YAPAR: Şirkete özel aylık sınır. null: paketin sınırına döner.
+        ai.MapPut("/companies/{id:guid}/limit", async (Guid id, SetCompanyAiLimitCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command with { CompanyId = id }, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+        // POST /api/admin/ai/companies/{id}/extra   gövde: { "amountUsd": 10 }
+        // NE YAPAR: Sadece bu ay için ek hak. Sınırı dolmuş şirketin yapay zekâsı hemen açılır.
+        ai.MapPost("/companies/{id:guid}/extra", async (Guid id, GrantAiExtraCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command with { CompanyId = id }, cancellationToken);
+            return response.ToHttpResult();
+        });
     }
 }
