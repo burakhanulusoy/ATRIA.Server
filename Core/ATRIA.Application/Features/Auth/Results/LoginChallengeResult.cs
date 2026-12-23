@@ -21,6 +21,10 @@ public class LoginChallengeResult
     // false → "Kodu e-postayla gönder" gösterilmez (ilk giriş: geçici şifre de aynı posta kutusunda)
     public required bool CanUseEmail { get; init; }
     public string? MaskedEmail { get; init; }
+
+
+    // true → "Yedek kod kullan" gösterilir (kullanılmamış yedek kodu olan uygulama sahibi)
+    public bool CanUseBackupCode { get; set; }
 }
 
 public enum LoginCodeStatus

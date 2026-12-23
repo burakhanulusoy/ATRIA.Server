@@ -35,5 +35,6 @@ public class SecurityToken : BaseEntity
 
     // Giriş bileti (iki adımlı giriş). Diğer biletlerde boş.
     public bool IsRememberMe { get; set; }              // "Oturumum açık kalsın" (kod doğrulanınca açılan oturuma geçer)
+    public int FailedAttempts { get; set; }             // Bu biletle girilen yanlış yedek kod sayısı (5'te bilet geçersiz)
     public string? StampFingerprint { get; set; }       // Bilet verildiği andaki güvenlik damgasının özeti; damga değişince bilet geçmez
 }

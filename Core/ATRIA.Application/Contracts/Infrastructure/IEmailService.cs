@@ -41,6 +41,9 @@ public interface IEmailService
     // Hesap sahibine: "Şifreniz doğru girildi ama kod doğrulanamadı" (girişte kod 5 kez yanlış girildi)
     Task SendLoginCodeFailedAsync(LoginCodeFailedEmail email, CancellationToken cancellationToken = default);
 
+    // Uygulama sahibine: "Yedek kodla giriş yapıldı" (kalan kod sayısıyla)
+    Task SendBackupCodeUsedAsync(BackupCodeUsedEmail email, CancellationToken cancellationToken = default);
+
     // İK'lara ve müdüre: "<kişi> hesabını güvenliğe aldı" ("Bu işlemi ben yapmadım", Profilim P8)
     Task SendAccountSecuredAsync(AccountSecuredEmail email, CancellationToken cancellationToken = default);
 
@@ -181,6 +184,15 @@ public record LoginCodeFailedEmail(
     string IpAddressText,
     string DeviceText,
     string? ReportLinkToken = null);   // "Bu işlemi ben yapmadım" bileti (P8)
+
+// "Yedek kodla giriş yapıldı" e-postasının verileri (uygulama sahibi; hepsi ekrana hazır metin). Kodun kendisi yazılmaz.
+public record BackupCodeUsedEmail(
+    string ToEmail,
+    string ToName,
+    string RemainingText,      // "9"
+    string UsedAtText,         // "23 Aralık 2026, 12:42" (Türkiye saati)
+    string IpAddressText,
+    string DeviceText);
 
 // "<kişi> hesabını güvenliğe aldı" e-postasının verileri (İK'lara ve müdüre; hepsi ekrana hazır metin).
 public record AccountSecuredEmail(

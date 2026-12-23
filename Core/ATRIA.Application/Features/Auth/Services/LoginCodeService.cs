@@ -12,7 +12,9 @@ namespace ATRIA.Application.Features.Auth.Services;
 // Bir anda tek açık kod olur: yeni kanaldan kod gidince diğer kanalın kodu geçersiz kalır.
 // Sınırlar (3 dakika, 5 deneme, 60 saniye, saatte 5 / günde 10) VerificationCodeService'te.
 // Kararlar: proje notları, "İki adımlı giriş kararları (23 Aralık 2026)".
-public class LoginCodeService(VerificationCodeService codeService)
+public class LoginCodeService(
+    VerificationCodeService codeService,
+    BackupCodeService backupCodes)
 {
     private const int CodeLength = 6;
 
@@ -23,6 +25,21 @@ public class LoginCodeService(VerificationCodeService codeService)
     }
 
     public async Task<LoginChallengeResult> SendAsync(
+        AppUser user, VerificationChannel channel, IssuedLoginTicket ticket, CancellationToken cancellationToken)
+    {
+        LoginChallengeResult result = await SendCodeAsync(user, channel, ticket, cancellationToken);
+
+        // Uygulama sahibinin kullanılmamış yedek kodu varsa ekranda "Yedek kod kullan" seçeneği çıkar
+        if (BackupCodeService.IsAvailableFor(user))
+        {
+            BackupCodeStatus status = await backupCodes.GetStatusAsync(user.Id, cancellationToken);
+            result.CanUseBackupCode = status.Remaining > 0;
+        }
+
+        return result;
+    }
+
+    private async Task<LoginChallengeResult> SendCodeAsync(
         AppUser user, VerificationChannel channel, IssuedLoginTicket ticket, CancellationToken cancellationToken)
     {
         VerificationPurpose purpose = PurposeFor(channel);

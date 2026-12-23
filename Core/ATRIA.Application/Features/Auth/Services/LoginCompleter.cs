@@ -16,9 +16,34 @@ public class LoginCompleter(
     IUnitOfWork unitOfWork,
     IJwtService jwtService,
     IImageStorage imageStorage,
+    TrustedDeviceService trustedDevices,
+    BackupCodeService backupCodes,
     LoginAuditService loginAudit)
 {
-    // verificationText: işlem kaydındaki "Doğrulama" satırı ("SMS kodu", "E-posta kodu")
+    // Kod adımından geçen giriş (SMS, e-posta ya da yedek kod): bileti harcar, istenirse cihaza güvenir, oturumu açar.
+    public async Task<LoginResult> CompleteTicketAsync(
+        OpenLoginTicket ticket, bool trustDevice, string verificationText, CancellationToken cancellationToken)
+    {
+        // Bilet ve cihaz aşağıdaki CompleteAsync'in kaydıyla yazılır
+        DateTime now = DateTime.UtcNow;
+        ticket.Token.UsedAt = now;
+
+        // "Bu cihaza 30 gün güven". İlk girişte kutu yok, gelse de sayılmaz.
+        IssuedDeviceTrust? trust = null;
+        if (trustDevice && TrustedDeviceService.CanTrust(ticket.User))
+        {
+            trust = trustedDevices.Trust(ticket.User, now);
+            verificationText += ", cihaza 30 gün güvenildi";
+        }
+
+        LoginResult result = await CompleteAsync(ticket.User, ticket.Token.IsRememberMe, verificationText, cancellationToken);
+        result.TrustedDeviceToken = trust?.Value;
+        result.TrustedDeviceExpiresAt = trust?.ExpiresAt;
+
+        return result;
+    }
+
+    // verificationText: işlem kaydındaki "Doğrulama" satırı ("SMS kodu", "Güvenilen cihaz")
     public async Task<LoginResult> CompleteAsync(
         AppUser user, bool rememberMe, string verificationText, CancellationToken cancellationToken)
     {
@@ -44,6 +69,12 @@ public class LoginCompleter(
 
         result.RefreshToken = refreshToken.Value;
         result.RefreshTokenExpiresAt = refreshToken.ExpiresAt;
+
+        // Uygulama sahibi: yedek kodu yoksa kurulum ekranı, azaldıysa uyarı
+        if (BackupCodeService.IsAvailableFor(user))
+        {
+            result.BackupCodes = await backupCodes.GetStatusAsync(user.Id, cancellationToken);
+        }
 
         return result;
     }

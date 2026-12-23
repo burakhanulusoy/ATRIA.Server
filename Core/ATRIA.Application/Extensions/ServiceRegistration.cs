@@ -156,6 +156,12 @@ public static class ServiceRegistration
         services.AddScoped<LoginTicketService>();          // Şifre ile kod arasındaki 10 dakikalık bilet
         services.AddScoped<LoginCodeService>();
         services.AddScoped<TrustedDeviceService>();        // "Bu cihaza 30 gün güven": verme, tanıma, kaldırma// Giriş kodunu gönderme ve doğrulama (SMS, istenirse e-posta)
+
+
+        services.AddScoped<BackupCodeService>();           // Uygulama sahibinin yedek kodları: üretme, kullanma, durum
+        services.AddScoped<BackupCodeUsedNotifier>();      // Yedek kodla giriş yapıldı e-postası
+
+
         services.AddScoped<LoginCompleter>();              // Oturumu açan tek yer: token'lar, son giriş, işlem kaydı
         services.AddScoped<LoginCodeAlertNotifier>();      // Kod 5 kez yanlış: hesap sahibine e-posta
 

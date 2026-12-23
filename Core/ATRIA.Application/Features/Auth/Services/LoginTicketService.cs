@@ -17,6 +17,7 @@ public class LoginTicketService(
     UserManager<AppUser> userManager)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+    public const int MaxFailedAttempts = 5;   // Yanlış yedek kod hakkı (SMS ve e-posta kodunun hakkı kodun kendisinde)
 
     // Bileti ekler ama KAYDETMEZ (çağıranın kaydıyla yazılır); değeri kullanıcıya bir kez döner
     public IssuedLoginTicket Issue(AppUser user, bool rememberMe)
@@ -35,6 +36,20 @@ public class LoginTicketService(
         });
 
         return new IssuedLoginTicket(value, expiresAt);
+    }
+
+    // Yanlış yedek kodu sayar; hak bitince bileti geçersiz kılar. Kalan hakkı döner. KAYDETMEZ.
+    public static int CountFailedAttempt(SecurityToken token, DateTime nowUtc)
+    {
+        token.FailedAttempts++;
+        int left = MaxFailedAttempts - token.FailedAttempts;
+        if (left <= 0)
+        {
+            token.RevokedAt = nowUtc;
+            return 0;
+        }
+
+        return left;
     }
 
     // Geçerli bilet ve sahibi; bilet kullanılmış, süresi dolmuş ya da hesabın durumu değişmişse null

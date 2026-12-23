@@ -397,6 +397,29 @@ public static class EmailTemplates
             Category: "Güvenlik bildirimi"));
     }
 
+    // Uygulama sahibine: yedek kodla giriş yapıldı. "Bu işlemi ben yapmadım" düğmesi yok (hesabı açacak İK'sı yok);
+    // onun yerine şifresini yenilemesi istenir: bütün oturumlar ve güvenilen cihazlar kapanır.
+    public static (string Subject, string HtmlBody, string TextBody) BackupCodeUsed(BackupCodeUsedEmail email, string appUrl)
+    {
+        return NotificationEmailBody(email.ToName, "Atria", appUrl, new LeaveEmailContent(
+            Subject: "Yedek kodla giriş yapıldı",
+            Heading: "Yedek kodla giriş yapıldı",
+            Intro: $"Atria yönetim hesabınıza yedek kodlarınızdan biriyle giriş yapıldı. Bu kod artık kullanılamaz; {email.RemainingText} kodunuz kaldı.",
+            Preheader: $"{email.UsedAtText} · {email.IpAddressText}",
+            Rows:
+            [
+                ("Zaman", email.UsedAtText),
+                ("Kalan yedek kod", email.RemainingText),
+                ("IP adresi", email.IpAddressText),
+                ("Cihaz", email.DeviceText)
+            ],
+            Notes: [("Bu girişi siz yapmadıysanız", "\"Şifremi unuttum\" ile şifrenizi hemen yenileyin; bütün oturumlarınız kapanır. Ardından yedek kodlarınızı da yenileyin.")],
+            ButtonText: "Şifremi unuttum",
+            ButtonPath: "/forgot-password",
+            TableTitle: "Giriş",
+            Category: "Güvenlik bildirimi"));
+    }
+
     // İK'lara ve müdüre: kişi "Bu işlemi ben yapmadım" ile hesabını güvenliğe aldı (Profilim P8).
     // Bildirim numarası kişinin İK ile görüşürken söyleyeceği numaradır (işlem kaydı numarası).
     public static (string Subject, string HtmlBody, string TextBody) AccountSecured(AccountSecuredEmail email, string appUrl)

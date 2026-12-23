@@ -64,6 +64,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<SecurityToken> SecurityTokens { get { return Set<SecurityToken>(); } }            // Tek kullanımlık güvenlik biletleri (Profilim P4)
 
     public DbSet<TrustedDevice> TrustedDevices { get { return Set<TrustedDevice>(); } }            // Güvenilen cihazlar (iki adımlı giriş)
+    public DbSet<BackupCode> BackupCodes { get { return Set<BackupCode>(); } }                     // Uygulama sahibinin yedek kodları
     public DbSet<SupportTicket> SupportTickets { get { return Set<SupportTicket>(); } }               // Destek talepleri (D1)
     public DbSet<SupportMessage> SupportMessages { get { return Set<SupportMessage>(); } }
     public DbSet<SupportAttachment> SupportAttachments { get { return Set<SupportAttachment>(); } }

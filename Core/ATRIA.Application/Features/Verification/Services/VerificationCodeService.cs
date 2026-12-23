@@ -341,6 +341,7 @@ public class VerificationCodeService(
             VerificationPurpose.EmailChangeNewEmail => "E-posta değiştirme (yeni adres)",
             VerificationPurpose.LoginSms => "Giriş",
             VerificationPurpose.LoginEmail => "Giriş (e-posta kodu)",
+            VerificationPurpose.BackupCodeRenewal => "Yedek kodları yenileme",
             _ => purpose.ToString()
         };
     }

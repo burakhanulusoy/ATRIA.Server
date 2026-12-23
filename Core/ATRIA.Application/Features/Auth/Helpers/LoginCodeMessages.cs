@@ -9,6 +9,14 @@ public static class LoginCodeMessages
 {
     public const string TicketExpired = "Giriş süreniz doldu. Güvenliğiniz için şifrenizle yeniden giriş yapın.";
     public const string EmailNotAllowed = "İlk girişte kod sadece cep telefonunuza gönderilir. SMS gelmiyorsa şirketinizin insan kaynakları birimine başvurun.";
+    public const string BackupCodeNotAvailable = "Bu hesapta yedek kod kullanılamaz.";
+    public const string BackupAttemptsExhausted = "Yedek kod 5 kez yanlış girildi. Güvenliğiniz için şifrenizle yeniden giriş yapın.";
+
+    public static string WrongBackupCode(int remainingAttempts)
+    {
+        return $"Yedek kod hatalı ya da daha önce kullanılmış. {remainingAttempts} deneme hakkınız kaldı.";
+    }
+
 
     public static string ForStatus(LoginCodeStatus status, VerificationChannel channel, string sentTo, bool canUseEmail)
     {

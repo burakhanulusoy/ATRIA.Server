@@ -16,6 +16,17 @@ public class VerifyLoginCodeCommandValidator : AbstractValidator<VerifyLoginCode
     }
 }
 
+public class LoginWithBackupCodeCommandValidator : AbstractValidator<LoginWithBackupCodeCommand>
+{
+    public LoginWithBackupCodeCommandValidator()
+    {
+        RuleFor(x => x.LoginTicket).NotEmpty().WithMessage(LoginCodeMessages.TicketExpired);
+        RuleFor(x => x.Code)
+            .NotEmpty().WithMessage("Yedek kodunuzu yazın.")
+            .Matches(@"^\s*[A-Za-z0-9]{4}[- ]?[A-Za-z0-9]{4}\s*$").WithMessage("Yedek kod 8 karakter olmalı, örneğin ABCD-2345.");
+    }
+}
+
 public class SendLoginCodeCommandValidator : AbstractValidator<SendLoginCodeCommand>
 {
     public SendLoginCodeCommandValidator()

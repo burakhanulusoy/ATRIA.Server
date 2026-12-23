@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223091206_mig_trusted_devices";
+    public override string LastMigrationId => "20261223101953_mig_backup_codes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -431,6 +431,51 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("IpAddress", "OccurredAt");
 
                 b.ToTable("AuditLogs");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.BackupCode", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("BatchId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("CodeHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<DateTime?>("ConfirmedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("UsedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("BackupCodes");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Call", b =>
@@ -1734,6 +1779,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("ExpiresAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<int>("FailedAttempts")
+                    .HasColumnType("integer");
+
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean");
 
@@ -2500,6 +2548,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Changes");
 
                 b.Navigation("Details");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.BackupCode", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Call", b =>

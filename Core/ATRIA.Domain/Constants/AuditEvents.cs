@@ -98,6 +98,9 @@ public static class AuditEvents
     // İki adımlı giriş: Profilim'den güvenilen cihaz kaldırıldı (tek ya da hepsi)
     public static readonly AuditEventDefinition TrustedDeviceRemoved = new("account.trusted_device_removed", AuditCategory.Security, AuditSeverity.Info, "Güvenilen cihaz kaldırıldı");
 
+    // Yedek kodlar (uygulama sahibi)
+    public static readonly AuditEventDefinition BackupCodesCreated = new("account.backup_codes_created", AuditCategory.Security, AuditSeverity.Important, "Yedek kodlar oluşturuldu");
+    public static readonly AuditEventDefinition BackupCodeUsed = new("auth.backup_code_used", AuditCategory.Security, AuditSeverity.Important, "Yedek kodla giriş yapıldı");
 
     // Doğrulama kodları (Profilim P3)
     public static readonly AuditEventDefinition VerificationFailed = new("auth.verification_failed", AuditCategory.Security, AuditSeverity.Important, "Doğrulama kodu hakkı bitti",
@@ -133,7 +136,7 @@ public static class AuditEvents
         CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, PeopleListExported, MeetingHistoryExported, AuditLogExported,
         LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
         InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited, BotCheckFailed,
-        PasswordChanged, EmailChanged, PhoneChanged, TrustedDeviceRemoved,
+        PasswordChanged, EmailChanged, PhoneChanged, TrustedDeviceRemoved, BackupCodesCreated, BackupCodeUsed,
         VerificationFailed, SmsLimitReached, SmsPumpingSuspected,
         PasswordResetRequested, PasswordReset,
         SuspiciousActivityReported

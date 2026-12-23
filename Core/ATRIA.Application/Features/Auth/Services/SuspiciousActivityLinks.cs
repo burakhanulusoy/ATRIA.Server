@@ -44,7 +44,8 @@ public class SuspiciousActivityLinks(
     // (kapatılmış, taslak ya da zaten güvenliğe alınmış hesap: e-posta düğmesiz, eskisi gibi gider).
     public IssuedLink? TryIssue(AppUser user, string title, DateTime occurredAtUtc)
     {
-        if (user.Status is AccountStatus.Closed or AccountStatus.Draft || user.SecuredAt is not null)
+        // Uygulama sahibinin İK'sı yok: hesabını güvenliğe alsa açacak kimse olmaz, bu yüzden düğme verilmez
+        if (user.Status is AccountStatus.Closed or AccountStatus.Draft || user.SecuredAt is not null || user.CompanyId is null)
         {
             return null;
         }
@@ -66,7 +67,8 @@ public class SuspiciousActivityLinks(
         AppUser? user = await userManager.FindByIdAsync(token.UserId.ToString());
         if (user is null
             || user.Status is AccountStatus.Closed or AccountStatus.Draft
-            || user.SecuredAt is not null)
+            || user.SecuredAt is not null
+            || user.CompanyId is null)
         {
             return null;
         }

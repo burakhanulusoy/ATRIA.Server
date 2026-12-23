@@ -39,6 +39,20 @@ public static class AuthEndpoints
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.Auth);
 
+
+
+        // POST /api/auth/login/backup-code → { loginTicket, code: "ABCD-2345", trustDevice } → LoginResult (token'lar)
+        // NE YAPAR: SMS kodu yerine yedek kodla girer. 5 yanlışta bilet geçersiz (401, şifre yeniden istenir).
+        // KİM: Uygulama sahibi (token yok; kimlik biletten). ANGULAR: "Yedek kodunuzu girin" ekranı.
+        auth.MapPost("/login/backup-code", async (LoginWithBackupCodeCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Auth);
+
+
         // POST /api/auth/login/send-code → { loginTicket, channel: "Sms" | "Email" }
         // NE YAPAR: Yeni kod gönderir; diğer kanaldaki kod geçersiz olur. İlk girişte Email kapalı (400).
         // KİM: Herkes (token yok; kimlik biletten). ANGULAR: "Tekrar gönder" ve "Kodu e-postayla gönder".

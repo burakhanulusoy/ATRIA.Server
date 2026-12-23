@@ -19,6 +19,12 @@ public class VerificationCodeHasher(IOptions<VerificationCodeOptions> options)
         return Hash($"code|{codeId:N}|{purpose}|{code.Trim()}");
     }
 
+    // Yedek kod kişiye bağlıdır: aynı kod başka bir hesapta geçmez
+    public string HashBackupCode(Guid userId, string code)
+    {
+        return Hash($"backup|{userId:N}|{code}");
+    }
+
     // Numara ya da adres: boşluklar atılır, küçük harfe çevrilir (Ahmet@ABC.com ile ahmet@abc.com aynı hedef)
     public string HashDestination(string destination)
     {

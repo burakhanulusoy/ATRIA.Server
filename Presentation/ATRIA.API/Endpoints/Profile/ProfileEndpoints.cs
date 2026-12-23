@@ -1,4 +1,5 @@
-﻿using ATRIA.API.Extensions;
+﻿using ATRIA.API.Authorization;
+using ATRIA.API.Extensions;
 using ATRIA.API.Security;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Features.MyProfile.Commands;
@@ -162,6 +163,54 @@ public static class ProfileEndpoints
             var response = await mediator.Send(new RemoveAllTrustedDevicesCommand(), cancellationToken);
             return response.ToHttpResult();
         });
+
+        // ---------- YEDEK KODLAR (iki adımlı giriş) ----------
+        // KİM: Beşi de sadece uygulama sahibi (diğerleri 403).
+        RouteGroupBuilder backupCodes = profile.MapGroup("/backup-codes").RequireAuthorization(Policies.AppOwner);
+
+        // GET /api/profile/backup-codes → { total, remaining, requiresSetup, isLow }
+        // ANGULAR: Hesap ayarlarındaki "Yedek kodlar" kartı.
+        backupCodes.MapGet("", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetBackupCodeStatusQuery(), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/profile/backup-codes   (gövde yok) → { batchId, codes }
+        // NE YAPAR: İLK 10 kod. Kodlar /confirm çağrılana kadar geçersiz. Zaten kod varsa 409.
+        // ANGULAR: "Yedek kodlarınızı kaydedin" ekranı açılınca.
+        backupCodes.MapPost("", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new CreateBackupCodesCommand(), cancellationToken);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.Auth);
+
+        // POST /api/profile/backup-codes/confirm   gövde: { "batchId": "..." }
+        // NE YAPAR: Ekrandaki kodlar geçerli olur, eski kodlar iptal. ANGULAR: "Kaydettim" kutusu ve devam düğmesi.
+        backupCodes.MapPost("/confirm", async (ConfirmBackupCodesCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        });
+
+        // POST /api/profile/backup-codes/request-code   gövde: { "currentPassword": "..." }
+        // NE YAPAR: Yenilemenin 1. adımı; şifre doğruysa telefona kod gider. ANGULAR: "Yedek kodları yenile" penceresi.
+        backupCodes.MapPost("/request-code", async (RequestBackupCodeRenewalCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.VerificationCode);
+
+        // POST /api/profile/backup-codes/renew   gövde: { "code": "482913" } → { batchId, codes }
+        // NE YAPAR: Yenilemenin 2. adımı; 10 yeni kod döner. Eski kodlar /confirm çağrılana kadar çalışır.
+        backupCodes.MapPost("/renew", async (RenewBackupCodesCommand command, IMediator mediator) =>
+        {
+            var response = await mediator.Send(command);
+            return response.ToHttpResult();
+        })
+        .RequireRateLimiting(RateLimitPolicies.Auth);
 
         // ---------- TELEFONU DEĞİŞTİR (Profilim P7) ----------
         // Onaylı tasarımdaki 3 adım: şifre ve numara → e-posta kodu → numarayı onayla.

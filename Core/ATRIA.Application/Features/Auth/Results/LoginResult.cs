@@ -15,6 +15,9 @@ public class LoginResult
     public string? RefreshToken { get; set; }
     public DateTime? RefreshTokenExpiresAt { get; set; }
 
+    // Sadece uygulama sahibinde dolu: RequiresSetup true → "Yedek kodlarınızı kaydedin" ekranı, IsLow true → uyarı.
+    public BackupCodeStatus? BackupCodes { get; set; }
+
     // "Bu cihaza 30 gün güven" işaretlendiyse cihazın anahtarı; SADECE bu cevapta bir kez döner.
     // Angular kullanıcı başına saklar ve isteklerde X-Trusted-Device başlığında gönderir.
     public string? TrustedDeviceToken { get; set; }

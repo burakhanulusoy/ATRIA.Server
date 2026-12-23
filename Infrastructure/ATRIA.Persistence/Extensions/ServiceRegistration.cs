@@ -98,6 +98,11 @@ public static class ServiceRegistration
         services.AddScoped<ISecurityTokenStore, SecurityTokenStore>();        // Tek kullanımlık güvenlik biletleri (şifre sıfırlama, P8 bağlantısı)
         services.AddScoped<ITrustedDeviceStore, TrustedDeviceStore>();        // Güvenilen cihazlar (iki adımlı giriş)
 
+        services.AddScoped<IBackupCodeStore, BackupCodeStore>();              // Uygulama sahibinin yedek kodları
+
+
+
+
         services.AddScoped<ICompanyAdminStore, CompanyAdminStore>();          // Uygulama sahibinin şirketler ekranı ve abonelik gece işi (O2)
 
 
