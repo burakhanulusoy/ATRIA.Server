@@ -216,6 +216,16 @@ public static class ProfileEndpoints
         // Onaylı tasarımdaki 3 adım: şifre ve numara → e-posta kodu → numarayı onayla.
         // Kararlar: proje notları, "Profilim P7 kararları (18 Aralık 2026)".
 
+        // DELETE /api/profile/phone/pending
+        // NE YAPAR: İK'nın yazdığı ve 24 saat bekleyen yeni numarayı iptal eder; şu anki numara kalır. Bekleyen yoksa 404.
+        // KİM: Numarası beklemede olan müdür. ANGULAR: Profilim'de "Telefonunuz ... tarihinde değişecek" bandındaki "İptal et".
+        profile.MapDelete("/phone/pending", async (IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new CancelPendingPhoneChangeCommand(), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
         // POST /api/profile/phone/request-code   gövde: { "currentPassword": "...", "newPhoneNumber": "+905331234560" }
         // NE YAPAR: 1. adım. 24 saat kuralı, mevcut şifre ve yeni numara uygunsa kayıtlı e-postaya kod.
         //           "Kodu tekrar gönder" (e-posta) aynı gövdeyle bu ucu yeniden çağırır.

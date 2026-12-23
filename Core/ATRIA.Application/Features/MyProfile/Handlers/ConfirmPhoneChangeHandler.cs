@@ -81,6 +81,8 @@ public class ConfirmPhoneChangeHandler(
         user.PhoneNumber = newPhoneNumber;
         user.PhoneChangedAt = now;
 
+        user.ClearPendingPhone();   // İK'nın bekleyen değişikliği varsa kişinin kendi seçimi geçerli
+
         await trustedDevices.RevokeOthersAsync(user.Id, now, cancellationToken);   // Bu cihazın güveni kalır (az önce kodla doğrulandı)
 
         var changes = new AuditChangeList();

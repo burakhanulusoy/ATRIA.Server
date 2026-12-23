@@ -87,7 +87,9 @@ public class GetMyProfileHandler(
             user.Email,
             ContactMask.Phone(user.PhoneNumber),
             AvailableAfter(user.PhoneChangedAt, EmailChangeGuard.Cooldown, now),
-            AvailableAfter(user.EmailChangedAt, PhoneChangeGuard.Cooldown, now));
+            AvailableAfter(user.EmailChangedAt, PhoneChangeGuard.Cooldown, now),
+            user.PendingPhoneNumber is null ? null : ContactMask.Phone(user.PendingPhoneNumber),
+            user.PendingPhoneEffectiveAt);
     }
 
     private static DateTime? AvailableAfter(DateTime? changedAt, TimeSpan cooldown, DateTime now)

@@ -50,6 +50,12 @@ public interface IEmailService
     // Hesap sahibine: "Telefon numaranız değiştirildi" (İK ya da müdür değiştirdi); yeni numara maskeli
     Task SendPhoneNumberChangedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default);
 
+
+
+    // Müdüre: "Telefon numaranız değiştirilecek" (İK değiştirdi, 24 saat sonra geçerli); yeni numara maskeli
+    Task SendPhoneNumberChangeScheduledAsync(ContactChangedEmail email, CancellationToken cancellationToken = default);
+
+
     // ESKİ adrese: "E-posta adresiniz değiştirildi"; yeni adres maskeli
     Task SendEmailAddressChangedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default);
 
@@ -160,7 +166,8 @@ public record ContactChangedEmail(
     string ChangedAtText,      // "18 Aralık 2026, 14:52" (Türkiye saati)
     string ActorName,          // Değiştiren: "Gül Kara"
     string ActorRole,          // Türkçe: "İnsan Kaynakları"
-    string? ReportLinkToken = null);   // "Bu işlemi ben yapmadım" bileti (P8); yeni adrese giden e-postada boş
+    string? ReportLinkToken = null,    // "Bu işlemi ben yapmadım" bileti (P8); yeni adrese giden e-postada boş
+    string? EffectiveAtText = null);   // Sadece müdürün bekleyen numarasında: "24 Aralık 2026, 14:10"
 
 
 // Hesap kilitlendi e-postasının verileri (hepsi ekrana hazır metin; LeaveEmail'deki açıklama burada da geçerli).

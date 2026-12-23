@@ -456,6 +456,15 @@ public static class EmailTemplates
             valueLabel: "Yeni numara");
     }
 
+    // Müdüre: numarasını başkası değiştirdi, 24 saat sonra geçerli olacak. Bu sürede iptal edebilir.
+    public static (string Subject, string HtmlBody, string TextBody) PhoneNumberChangeScheduled(ContactChangedEmail email, string appUrl)
+    {
+        return ContactChangedBody(email, appUrl,
+            subject: "Telefon numaranız değiştirilecek",
+            intro: $"{email.ActorName} ({email.ActorRole}), Atria hesabınızdaki cep telefonu numarasını değiştirmek istedi. Yeni numara {email.EffectiveAtText} tarihinde geçerli olacak; o zamana kadar doğrulama kodları şu anki numaranıza gelir. İstemiyorsanız Profilim sayfasından iptal edebilirsiniz.",
+            valueLabel: "Yeni numara");
+    }
+
     // ESKİ adrese: hesabın e-posta adresi değiştirildi. Bu adrese Atria'dan başka e-posta gelmeyecek.
     public static (string Subject, string HtmlBody, string TextBody) EmailAddressChanged(ContactChangedEmail email, string appUrl)
     {
@@ -813,7 +822,7 @@ public static class EmailTemplates
     private static (string Label, string Value) ReportNote(string label, string? reportLinkToken)
     {
         return reportLinkToken is null
-            ? (label, "Şirketinizin İK birimine ya da yöneticinize hemen haber verin.")
+                       ? (label, "Giriş ekranındaki \"Şifremi unuttum\" ile şifrenizi hemen yenileyin. Bir şirkette çalışıyorsanız İK birimine ya da yöneticinize de haber verin.")
             : (label, "Aşağıdaki \"Bu işlemi ben yapmadım\" düğmesine tıklayın. Hesabınızı hemen güvenliğe alır ve şirketinizin İK birimine haber veririz. Bağlantı 7 gün geçerlidir ve bir kez kullanılabilir.");
     }
 

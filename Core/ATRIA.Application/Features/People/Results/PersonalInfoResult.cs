@@ -12,6 +12,10 @@ public class PersonalInfoResult
     public string LastName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string? PhoneNumber { get; set; }
+
+    // Müdürün 24 saat sonra geçerli olacak yeni numarası; yoksa ikisi de null (AutoMapper kullanıcıdan doldurur)
+    public string? PendingPhoneNumber { get; set; }
+    public DateTime? PendingPhoneEffectiveAt { get; set; }   // UTC
     public string? ProfilePhotoUrl { get; set; }            // Sihirbazdaki fotoğraf alanında gösterilir
     public AccountStatus Status { get; set; }               // Draft ise Angular "Taslak" rozeti gösterir
     public DateTime LastSavedAt { get; set; }               // Tasarımdaki "Son taslak kaydı: bugün 21:40"

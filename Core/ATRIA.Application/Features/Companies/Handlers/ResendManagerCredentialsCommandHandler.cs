@@ -19,11 +19,13 @@ namespace ATRIA.Application.Features.Companies.Handlers;
 
 // Şirket Kurulumda iken müdüre yeni geçici şifre ("Atria hesabınız hazır" e-postası yeniden). E-posta yanlış yazıldıysa
 // burada düzeltilir. Şirket Aktif olunca bu iş şirketin müdürünün ve İK'nın (Kişiler > Geçici şifre gönder).
-// Şifre, e-posta düzeltmesi ve işlem kaydı tek işlemde; e-posta gidemezse hiçbiri kaydedilmez, eski şifre geçerli kalır.
+// Cep telefonu da düzeltilebilir: ilk girişin kodu SMS'le gelir, numara yanlışsa müdür hiç giremez.
+// Şifre, e-posta ve telefon düzeltmesi, işlem kaydı tek işlemde; e-posta gidemezse hiçbiri kaydedilmez, eski şifre geçerli kalır.
 public class ResendManagerCredentialsCommandHandler(
     UserManager<AppUser> userManager,
     IRepository<Company> companyRepository,
     ICompanyAdminStore companyAdminStore,
+    IUserReadService userReadService,
     IAuditLog auditLog,
     IEmailService emailService,
     IUnitOfWork unitOfWork) : IRequestHandler<ResendManagerCredentialsCommand, BaseResult<string>>
@@ -64,9 +66,18 @@ public class ResendManagerCredentialsCommandHandler(
             }
         }
 
+        // Yeni numara verildiyse ve farklıysa: şirkette başka hesapta olmamalı
+        string? newPhone = string.IsNullOrWhiteSpace(request.ManagerPhone) ? null : request.ManagerPhone.Trim();
+        bool phoneChanged = newPhone is not null && newPhone != manager.PhoneNumber;
+
+        if (phoneChanged && await userReadService.IsPhoneNumberTakenAsync(company.Id, newPhone!, manager.Id, cancellationToken))
+        {
+            return BaseResult<string>.Fail(nameof(request.ManagerPhone), PhoneNumberMessages.Taken, ErrorType.Conflict);
+        }
+
         string temporaryPassword = TemporaryPasswordGenerator.Create();
 
-        // Adresler kayda yazılmaz (müdür bu kaydı sonra kendi şirketinin işlem kaydında görür)
+        // Adres ve numara kayda yazılmaz (müdür bu kaydı sonra kendi şirketinin işlem kaydında görür)
         var auditEntry = new AuditEntry
         {
             Event = AuditEvents.ManagerCredentialsResent,
@@ -74,7 +85,11 @@ public class ResendManagerCredentialsCommandHandler(
             TargetId = manager.Id,
             TargetName = manager.FullName,
             TargetDetail = company.Name,
-            Details = [new AuditLogDetail { Label = "E-posta adresi düzeltildi", Value = AuditValueFormat.YesNo(emailChanged) }],
+            Details =
+            [
+                new AuditLogDetail { Label = "E-posta adresi düzeltildi", Value = AuditValueFormat.YesNo(emailChanged) },
+                new AuditLogDetail { Label = "Telefon düzeltildi", Value = AuditValueFormat.YesNo(phoneChanged) }
+            ],
             CompanyId = company.Id,
             ActorKind = AuditActorKind.System,
             PlatformActor = true
@@ -83,6 +98,13 @@ public class ResendManagerCredentialsCommandHandler(
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             await auditLog.AddAsync(auditEntry, cancellationToken);
+
+            // Aşağıdaki şifre kaydıyla birlikte yazılır
+            if (phoneChanged)
+            {
+                manager.PhoneNumber = newPhone;
+                manager.PhoneChangedAt = DateTime.UtcNow;
+            }
 
             // SetEmailAsync: adresi ve normalize halini yazar, damgayı yeniler ve kaydeder (işlem kaydı da bu kayıtla yazılır)
             if (emailChanged)

@@ -25,7 +25,10 @@ namespace ATRIA.Application.Features.People.Services;
 // Kişinin kendi adresine giden iki e-postada (telefon değişti, eski adrese "e-posta değişti") "Bu işlemi ben yapmadım"
 // bağlantısı var (P8); bilet de 1. adımda eklenir, handler'ın kaydıyla yazılır. Yeni adrese gidende bağlantı yok.
 //
-// Kararlar: proje notları, "Profilim P1b kararları (18 Aralık 2026)".
+// MÜDÜR KORUMASI: müdürün numarasını başkası değiştirirse yeni numara 24 saat sonra geçerli olur (PendingPhoneChangeJob);
+// telefon ve e-posta kaydı Kritik yazılır. Yoksa numarayı değiştiren kişi "Şifremi unuttum" ile müdürün hesabına girebilirdi.
+//
+// Kararlar: proje notları, "Profilim P1b kararları (18 Aralık 2026)" ve "İki adımlı giriş kararları (23 Aralık 2026)".
 public class PersonContactChangeService(
     UserManager<AppUser> userManager,
     ICurrentUserService currentUser,
@@ -34,9 +37,12 @@ public class PersonContactChangeService(
     AuditPersonDescriber personDescriber,
     SuspiciousActivityLinks reportLinks,
     TrustedDeviceService trustedDevices,
+    IAccountJobScheduler jobScheduler,
     IEmailQueue emailQueue)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
+    private static readonly TimeSpan ManagerPhoneDelay = TimeSpan.FromHours(24);
 
     private const string EmailSentNote = "Gönderildi";
     private const string EmailSentToBothNote = "Eski ve yeni adrese gönderildi";
@@ -49,18 +55,55 @@ public class PersonContactChangeService(
         // Sadece büyük-küçük harf farkı aynı posta kutusudur: değişiklik sayılmaz
         bool emailChanged = !string.Equals(previousEmail, user.Email, StringComparison.OrdinalIgnoreCase);
 
+        // Müdürün bilgisini müdürün kendisi değil, başkası mı değiştiriyor?
+        bool isProtectedManager = (phoneChanged || emailChanged)
+            && currentUser.UserId != user.Id
+            && await userManager.IsInRoleAsync(user, RoleNames.Manager);
+
+        // Form yeniden kaydedildi ve aynı numara zaten bekliyor: süre baştan başlamaz, yeni kayıt ve e-posta olmaz
+        if (phoneChanged && isProtectedManager && user.PhoneNumber == user.PendingPhoneNumber)
+        {
+            user.PhoneNumber = previousPhoneNumber;
+            phoneChanged = false;
+        }
+
         if (!phoneChanged && !emailChanged)
         {
             return ContactChangeEmails.None;
         }
 
         DateTime now = DateTime.UtcNow;
+        Guid? pendingPhoneUserId = null;
         ChangeContext context = await GetContextAsync(user, now, cancellationToken);
         var emails = new List<(ContactEmailKind Kind, ContactChangedEmail Email)>();
 
-        if (phoneChanged)
+        if (phoneChanged && isProtectedManager)
+        {
+            // Numara hemen DEĞİŞMEZ: eskisi yerinde kalır, yenisi 24 saat bekler
+            string newPhoneNumber = user.PhoneNumber!;
+            DateTime effectiveAt = now + ManagerPhoneDelay;
+
+            user.PhoneNumber = previousPhoneNumber;
+            user.PendingPhoneNumber = newPhoneNumber;
+            user.PendingPhoneEffectiveAt = effectiveAt;
+            pendingPhoneUserId = user.Id;
+
+            await auditLog.AddAsync(BuildEntry(AuditEvents.PhoneChangeScheduled, "Telefon", previousPhoneNumber, newPhoneNumber,
+                user, context, EmailSentNote), cancellationToken);
+
+            // E-posta da aynı anda değiştiyse uyarı ESKİ adrese gider: yeni adres müdürün olmayabilir
+            string warningAddress = emailChanged && !string.IsNullOrWhiteSpace(previousEmail) ? previousEmail : user.Email!;
+            IssuedLink? reportLink = reportLinks.TryIssue(user, "Telefon numaranız değiştirilecek", now);
+            emails.Add((ContactEmailKind.PhoneChangeScheduled,
+                BuildEmail(warningAddress, user, context, ContactMask.Phone(newPhoneNumber), reportLink) with
+                {
+                    EffectiveAtText = AppTimeZone.ToTurkeyTime(effectiveAt).ToString("d MMMM yyyy, HH:mm", Turkish)
+                }));
+        }
+        else if (phoneChanged)
         {
             user.PhoneChangedAt = now;
+            user.ClearPendingPhone();
 
             await trustedDevices.RevokeAllAsync(user.Id, now, cancellationToken);   // Numarayı başkası değiştirdi: her cihazda kod yeniden sorulur
 
@@ -77,7 +120,7 @@ public class PersonContactChangeService(
         {
             user.EmailChangedAt = now;
             await auditLog.AddAsync(BuildEntry(AuditEvents.EmailChanged, "E-posta", previousEmail, user.Email,
-                user, context, EmailSentToBothNote), cancellationToken);
+                user, context, EmailSentToBothNote, isProtectedManager ? AuditSeverity.Critical : null), cancellationToken);
 
             string maskedEmail = ContactMask.Email(user.Email);
             if (!string.IsNullOrWhiteSpace(previousEmail))
@@ -89,12 +132,17 @@ public class PersonContactChangeService(
             emails.Add((ContactEmailKind.EmailAdded, BuildEmail(user.Email!, user, context, maskedEmail, reportLink: null)));
         }
 
-        return new ContactChangeEmails(emails);
+        return new ContactChangeEmails(emails, pendingPhoneUserId);
     }
 
-    // Hazırlanan e-postaları kuyruğa bırakır. Sadece değişiklik KAYDEDİLDİKTEN sonra çağrılır.
+    // Hazırlanan e-postaları kuyruğa bırakır, bekleyen numaranın işini zamanlar. Sadece değişiklik KAYDEDİLDİKTEN sonra çağrılır.
     public void EnqueueEmails(ContactChangeEmails emails)
     {
+        if (emails.PendingPhoneUserId is Guid userId)
+        {
+            jobScheduler.SchedulePendingPhoneChange(userId, ManagerPhoneDelay);
+        }
+
         foreach (var (kind, email) in emails.Items)
         {
             // Expression içindeki değer yerel değişkenden okunur; Hangfire onu JSON olarak saklar
@@ -103,6 +151,9 @@ public class PersonContactChangeService(
             {
                 case ContactEmailKind.PhoneChanged:
                     emailQueue.Enqueue(service => service.SendPhoneNumberChangedAsync(data, CancellationToken.None));
+                    break;
+                case ContactEmailKind.PhoneChangeScheduled:
+                    emailQueue.Enqueue(service => service.SendPhoneNumberChangeScheduledAsync(data, CancellationToken.None));
                     break;
                 case ContactEmailKind.EmailChanged:
                     emailQueue.Enqueue(service => service.SendEmailAddressChangedAsync(data, CancellationToken.None));
@@ -116,7 +167,7 @@ public class PersonContactChangeService(
 
     // Kayıtta değer yazılmaz (KVKK), sadece "Telefon değişti". Özette kimin rolüyle değiştirildiği yazar.
     private static AuditEntry BuildEntry(AuditEventDefinition auditEvent, string field, string? before, string? after,
-        AppUser user, ChangeContext context, string emailNote)
+        AppUser user, ChangeContext context, string emailNote, AuditSeverity? severity = null)
     {
         var changes = new AuditChangeList();
         changes.TrackHidden(field, before, after);
@@ -130,7 +181,8 @@ public class PersonContactChangeService(
             TargetDetail = context.PersonDetail,
             Summary = string.IsNullOrEmpty(context.ActorRole) ? "Değiştirildi" : $"{context.ActorRole} tarafından değiştirildi",
             Changes = changes.Items,
-            Details = [new AuditLogDetail { Label = "E-posta bildirimi", Value = emailNote }]
+            Details = [new AuditLogDetail { Label = "E-posta bildirimi", Value = emailNote }],
+            Severity = severity
         };
     }
 
@@ -176,17 +228,23 @@ public sealed class ContactChangeEmails
 {
     public static readonly ContactChangeEmails None = new([]);
 
-    internal ContactChangeEmails(IReadOnlyList<(ContactEmailKind Kind, ContactChangedEmail Email)> items)
+    internal ContactChangeEmails(
+        IReadOnlyList<(ContactEmailKind Kind, ContactChangedEmail Email)> items, Guid? pendingPhoneUserId = null)
     {
         Items = items;
+        PendingPhoneUserId = pendingPhoneUserId;
     }
 
     internal IReadOnlyList<(ContactEmailKind Kind, ContactChangedEmail Email)> Items { get; }
+
+    // Doluysa bu kişinin yeni numarası 24 saat sonra geçerli olacak (müdür koruması)
+    internal Guid? PendingPhoneUserId { get; }
 }
 
 internal enum ContactEmailKind
 {
-    PhoneChanged,     // Kişiye: "Telefon numaranız değiştirildi"
-    EmailChanged,     // Eski adrese: "E-posta adresiniz değiştirildi"
-    EmailAdded        // Yeni adrese: "Bu adres Atria hesabınıza tanımlandı"
+    PhoneChanged,           // Kişiye: "Telefon numaranız değiştirildi"
+    PhoneChangeScheduled,   // Müdüre: "Telefon numaranız değiştirilecek" (24 saat sonra)
+    EmailChanged,           // Eski adrese: "E-posta adresiniz değiştirildi"
+    EmailAdded              // Yeni adrese: "Bu adres Atria hesabınıza tanımlandı"
 }

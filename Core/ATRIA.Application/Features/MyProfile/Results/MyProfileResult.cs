@@ -31,7 +31,9 @@ public record ProfileSecurityResult(
     string? Email,                               // Kişinin kendi adresi: tam
     string MaskedPhone,                          // "0532 *** ** 41"; telefon yoksa boş
     DateTime? EmailChangeAvailableAt,            // 24 saat kuralı işliyorsa düğme bu zamana kadar pasif; yoksa null
-    DateTime? PhoneChangeAvailableAt);
+    DateTime? PhoneChangeAvailableAt,
+    string? PendingMaskedPhone,                  // Müdürde: İK'nın yazdığı, bekleyen yeni numara; yoksa null
+    DateTime? PendingPhoneEffectiveAt);          // Bekleyen numaranın geçerli olacağı an (UTC)
 
 // Kişisel bilgiler (sadece görüntüleme; İK yönetir). Adres ve acil durum telefonu gösterilmez.
 public record ProfilePersonalResult(

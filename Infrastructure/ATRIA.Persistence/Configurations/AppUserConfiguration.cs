@@ -20,6 +20,8 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.ProfilePhotoPath).HasMaxLength(500);
         builder.Property(u => u.Status).HasConversion<string>().HasMaxLength(30);
 
+        builder.Property(u => u.PendingPhoneNumber).HasMaxLength(20);
+
         // FullName hesaplanan bir alan, sütunu yok. EF zaten eşlemezdi; okuyan kişi anlasın diye açıkça yazıyoruz.
         builder.Ignore(u => u.FullName);
 

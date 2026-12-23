@@ -53,6 +53,8 @@ public class ConfirmSecureAccountHandler(
         token.UsedAt = now;
         user.SecuredAt = now;
 
+        user.ClearPendingPhone();   // İK'nın bekleyen telefon değişikliği de iptal (müdür koruması)
+
         IReadOnlyList<RefreshToken> revokedTokens = await sessionTerminator.RevokeRefreshTokensAsync(user.Id, now);
 
         await trustedDevices.RevokeAllAsync(user.Id, now, cancellationToken);   // Hiçbir cihaza güvenilmez

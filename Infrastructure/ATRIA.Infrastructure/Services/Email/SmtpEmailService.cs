@@ -141,6 +141,12 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
         await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
     }
 
+    public async Task SendPhoneNumberChangeScheduledAsync(ContactChangedEmail email, CancellationToken cancellationToken = default)
+    {
+        var (subject, htmlBody, textBody) = EmailTemplates.PhoneNumberChangeScheduled(email, emailOptions.Value.AppUrl);
+        await SendAsync(email.ToEmail, email.ToName, subject, htmlBody, textBody, cancellationToken);
+    }
+
     public async Task SendEmailAddressChangedAsync(ContactChangedEmail email, CancellationToken cancellationToken = default)
     {
         var (subject, htmlBody, textBody) = EmailTemplates.EmailAddressChanged(email, emailOptions.Value.AppUrl);

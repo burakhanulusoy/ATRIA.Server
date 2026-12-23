@@ -213,6 +213,9 @@ public static class ServiceRegistration
         services.AddSingleton<IMeetingMinutesPdfRenderer, MeetingMinutesPdfRenderer>();
 
         services.AddScoped<ICallJobScheduler, HangfireCallJobScheduler>();   // Aramanın 45 saniye yedek kontrolü
+
+        services.AddScoped<IAccountJobScheduler, HangfireAccountJobScheduler>();   // Müdürün bekleyen numarası (24 saat)
+
         services.AddScoped<ISupportJobScheduler, HangfireSupportJobScheduler>();   // Giriş yapamayana destek cevabının e-postası (D2)
 
         services.AddSingleton<IPersonalReportPdfRenderer, PersonalReportPdfRenderer>();   // Raporum PDF'i

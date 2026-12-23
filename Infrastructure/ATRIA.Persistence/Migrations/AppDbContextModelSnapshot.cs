@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223101953_mig_backup_codes";
+    public override string LastMigrationId => "20261223105440_mig_manager_phone_delay";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -276,6 +276,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("PasswordHash")
                     .HasColumnType("text");
+
+                b.Property<DateTime?>("PendingPhoneEffectiveAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("PendingPhoneNumber")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
 
                 b.Property<DateTime?>("PhoneChangedAt")
                     .HasColumnType("timestamp with time zone");

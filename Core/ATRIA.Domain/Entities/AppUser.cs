@@ -58,6 +58,20 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     public DateTime? EmailChangedAt { get; set; }
     public DateTime? PhoneChangedAt { get; set; }
 
+
+
+    // İK'nın müdür için yazdığı, 24 saat sonra geçerli olacak numara. Bu sürede kodlar ESKİ numaraya (PhoneNumber) gider;
+    // müdür istemediği değişikliği durdurabilsin. Bekleyen değişiklik yoksa ikisi de boş.
+    public string? PendingPhoneNumber { get; set; }
+    public DateTime? PendingPhoneEffectiveAt { get; set; }
+
+    public void ClearPendingPhone()
+    {
+        PendingPhoneNumber = null;
+        PendingPhoneEffectiveAt = null;
+    }
+
+
     // Şifrenin en son değiştiği an (UTC): Şifremi unuttum (P4) ve Şifreyi değiştir (P5). Profilim'deki "Son değişiklik".
     public DateTime? PasswordChangedAt { get; set; }
 

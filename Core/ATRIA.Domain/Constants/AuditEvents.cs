@@ -95,6 +95,11 @@ public static class AuditEvents
     public static readonly AuditEventDefinition PhoneChanged = new("account.phone_changed", AuditCategory.Security, AuditSeverity.Important, "Telefon numarası değiştirildi");
 
 
+    // Müdürün numarasını İK değiştirdi: 24 saat sonra geçerli olur
+    public static readonly AuditEventDefinition PhoneChangeScheduled = new("account.phone_change_scheduled", AuditCategory.Security, AuditSeverity.Critical, "Müdürün telefonu değiştirilmek istendi",
+    "Müdürün telefon numarası başka biri tarafından değiştirildi; yeni numara 24 saat sonra geçerli olur, müdür bu sürede iptal edebilir.");
+    public static readonly AuditEventDefinition PhoneChangeCancelled = new("account.phone_change_cancelled", AuditCategory.Security, AuditSeverity.Important, "Telefon değişikliği iptal edildi");
+
     // İki adımlı giriş: Profilim'den güvenilen cihaz kaldırıldı (tek ya da hepsi)
     public static readonly AuditEventDefinition TrustedDeviceRemoved = new("account.trusted_device_removed", AuditCategory.Security, AuditSeverity.Info, "Güvenilen cihaz kaldırıldı");
 
@@ -136,7 +141,7 @@ public static class AuditEvents
         CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, PeopleListExported, MeetingHistoryExported, AuditLogExported,
         LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
         InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited, BotCheckFailed,
-        PasswordChanged, EmailChanged, PhoneChanged, TrustedDeviceRemoved, BackupCodesCreated, BackupCodeUsed,
+        PasswordChanged, EmailChanged, PhoneChanged, PhoneChangeScheduled, PhoneChangeCancelled, TrustedDeviceRemoved, BackupCodesCreated, BackupCodeUsed,
         VerificationFailed, SmsLimitReached, SmsPumpingSuspected,
         PasswordResetRequested, PasswordReset,
         SuspiciousActivityReported

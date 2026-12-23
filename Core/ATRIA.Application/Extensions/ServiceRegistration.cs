@@ -14,6 +14,7 @@ using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.MyProfile.Services;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Office.Services;
+using ATRIA.Application.Features.People.Jobs;
 using ATRIA.Application.Features.People.Services;
 using ATRIA.Application.Features.Reports.Jobs;
 using ATRIA.Application.Features.Reports.Services;
@@ -164,6 +165,8 @@ public static class ServiceRegistration
 
         services.AddScoped<LoginCompleter>();              // Oturumu açan tek yer: token'lar, son giriş, işlem kaydı
         services.AddScoped<LoginCodeAlertNotifier>();      // Kod 5 kez yanlış: hesap sahibine e-posta
+
+        services.AddScoped<PendingPhoneChangeJob>();       // Müdürün bekleyen numarası 24 saat sonra geçerli olur (Hangfire gecikmeli iş)
 
         services.AddScoped<PersonContactChangeService>();  // Açılmış hesapta telefon ve e-posta değişikliği: güvenlik kaydı ve bilgi e-postaları
         services.AddScoped<EmployeeDocumentsReader>();     // Özlük dosyası listesi: İK'nın kişi sayfası ve Profilim (P9)

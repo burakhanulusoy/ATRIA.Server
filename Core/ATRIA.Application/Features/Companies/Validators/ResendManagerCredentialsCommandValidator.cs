@@ -11,5 +11,9 @@ public class ResendManagerCredentialsCommandValidator : AbstractValidator<Resend
             .EmailAddress().WithMessage("Geçerli bir e-posta adresi girin.")
             .MaximumLength(256).WithMessage("E-posta en fazla 256 karakter olabilir.")
             .When(x => !string.IsNullOrWhiteSpace(x.ManagerEmail));
+
+        RuleFor(x => x.ManagerPhone)
+            .Matches(@"^\+905\d{9}$").WithMessage("Cep telefonu 5 ile başlayan 10 haneli olmalıdır.")
+            .When(x => !string.IsNullOrWhiteSpace(x.ManagerPhone));
     }
 }
