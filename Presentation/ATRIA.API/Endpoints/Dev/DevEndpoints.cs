@@ -26,6 +26,14 @@ public static class DevEndpoints
             .WithTags("Dev")
             .RequireAuthorization(Policies.CompanyUser);
 
+        // POST /api/dev/error-test
+        // NE YAPAR: Bilerek beklenmeyen hata fırlatır; 500 cevabındaki hata kodunu ve Seq kaydını denemek için.
+        // KİM: Şirketteki herhangi biri.
+        dev.MapPost("/error-test", IResult () =>
+        {
+            throw new InvalidOperationException("Deneme hatası (POST /api/dev/error-test).");
+        });
+
 
         // POST /api/dev/demo-activity
         // NE YAPAR: Örnek veriyi baştan üretir (önce eskisini siler): 10 örnek çalışan ("demo." kullanıcı adları, seed şifresi),

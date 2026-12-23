@@ -1,0 +1,24 @@
+# Atria - Seq (hata kaydı ekranı), geliştirme bilgisayarında çalışır.
+# Çalıştırma (bu klasörde):  docker compose up -d
+# Ekran:                     http://localhost:5341  (kullanıcı adı: admin, şifre: .env dosyasındaki)
+# Durdurma:                  docker compose down      (kayıtlar silinmez, seq-data içinde kalır)
+#
+# Şifre .env dosyasından gelir (.env.example'ı kopyala). .env GitHub'a GİTMEZ (.gitignore).
+services:
+  seq:
+    # Canlıya alırken burada sabit bir sürüm numarası yazılacak (latest yerine)
+    image: datalust/seq:latest
+    container_name: atria-seq
+    ports:
+      # 127.0.0.1: sadece bu bilgisayardan açılır, ağdaki başka cihazlar ulaşamaz
+      - "127.0.0.1:5341:80"
+    environment:
+      ACCEPT_EULA: "Y"
+      # Sadece ilk açılışta okunur; sonra şifre Seq'in kendi ekranından değişir
+      SEQ_PASSWORD: ${SEQ_PASSWORD}
+    volumes:
+      - seq-data:/data
+    restart: unless-stopped
+
+volumes:
+  seq-data:

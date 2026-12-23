@@ -18,7 +18,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
 
         if (exception is ValidationException validationException)
         {
-            // 1) VALIDASYON HATASI: ValidationBehavior'ın fırlattığı. Kullanıcının hatası, log gerekmez (behavior zaten logluyor).
+            // 1) VALIDASYON HATASI: ValidationBehavior'ın fırlattığı. Kullanıcının hatası, ayrıca loglanmaz (istek satırında 400 görünür).
             result = BaseResult<object>.Fail(validationException.Errors);
             statusCode = StatusCodes.Status400BadRequest;
         }
@@ -53,9 +53,10 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
         {
             // 5) BEKLENMEYEN HATA: Gerçek bir sorun. Tüm ayrıntısıyla LOGLA ama kullanıcıya ayrıntı GÖSTERME.
             //    exception.Message içinde tablo adları, SQL, sunucu bilgisi olabilir; saldırgana ipucu vermemek için
-            //    kullanıcı sadece genel bir mesaj görür. Ayrıntıyı biz logdan okuruz.
+            //    kullanıcı sadece genel bir mesaj ve hata kodu görür. Aynı kod Seq'te aranınca (RequestCode) ayrıntı çıkar.
             logger.LogError(exception, "Beklenmeyen hata: {Path}", httpContext.Request.Path);
-            result = BaseResult<object>.Fail("Beklenmeyen bir hata oluştu. Lütfen daha sonra tekrar deneyin.");
+            result = BaseResult<object>.Fail(
+                                           $"Beklenmeyen bir hata oluştu. Lütfen daha sonra tekrar deneyin. Hata kodu: {httpContext.TraceIdentifier}");
             statusCode = StatusCodes.Status500InternalServerError;
         }
 
