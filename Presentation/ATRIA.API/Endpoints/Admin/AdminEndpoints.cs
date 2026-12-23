@@ -100,11 +100,13 @@ public static class AdminEndpoints
         });
 
 
-        // POST /api/admin/companies/{id}/resend-manager-credentials   gövde isteğe bağlı: { managerEmail, managerPhone }
-        // NE YAPAR: Şirket Kurulumda iken müdüre yeni geçici şifre; e-posta ya da cep telefonu yanlış yazıldıysa düzeltir.
+        // POST /api/admin/companies/{id}/resend-manager-credentials   gövde: { managerEmail, managerPhone, identityVerified }
+        // NE YAPAR: Müdüre yeni geçici şifre gönderir, e-posta ya da cep telefonunu düzeltir. Müdür hesabını güvenliğe aldıysa
+        //           hesabı da açar (İK açamaz). identityVerified yeni kurulan şirket dışında zorunlu, yoksa 400.
+        // KİM: Uygulama sahibi. ANGULAR: Şirketler > işlemler menüsü > "Müdür hesabını aç" ve "Giriş bilgilerini yeniden gönder".
         admin.MapPost("/companies/{id:guid}/resend-manager-credentials", async (Guid id, ResendManagerCredentialsCommand? command, IMediator mediator, CancellationToken cancellationToken) =>
         {
-            var response = await mediator.Send(new ResendManagerCredentialsCommand(id, command?.ManagerEmail, command?.ManagerPhone), cancellationToken);
+            var response = await mediator.Send(new ResendManagerCredentialsCommand(id, command?.ManagerEmail, command?.ManagerPhone, command?.IdentityVerified ?? false), cancellationToken);
             return response.ToHttpResult();
         })
         .RequireRateLimiting(RateLimitPolicies.Auth);

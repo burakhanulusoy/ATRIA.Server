@@ -1,4 +1,5 @@
-﻿using ATRIA.Domain.Enums;
+﻿using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 
 namespace ATRIA.Application.Contracts.Persistence.Models;
 
@@ -14,7 +15,10 @@ public record CompanyAdminRow(
     int UserLimit,
     DateTime CreatedAt,
     int SeatCount,            // Aktif + ilk girişi bekleyen (taslak ve kapalı hesaplar sayılmaz)
-    string? ManagerName);     // İlk müdürün adı; müdür yoksa null
+    string? ManagerName,      // İlk müdürün adı; müdür yoksa null
+    bool ManagerSecured);     // Müdür hesabını güvenliğe almış ("Bu işlemi ben yapmadım"); uygulama sahibi açar
+
+
 
 // Şirket ayrıntısındaki müdür bilgisi
 public record CompanyManagerRow(
@@ -23,4 +27,11 @@ public record CompanyManagerRow(
     string? LoginName,
     string Email,
     AccountStatus Status,
-    DateTime? LastLoginAt);
+     DateTime? LastLoginAt,
+    string? PhoneNumber,
+    DateTime? SecuredAt);     // Hesabını güvenliğe aldıysa o an (UTC)
+
+// Müdür hesabını açmadan önce uygulama sahibinin görmesi gerekenler
+public record ManagerSecurityRow(
+    AuditLog? Report,                     // En son "Bu işlemi ben yapmadım" bildirimi
+    DateTime? EmailChangedByOthersAt);    // E-postasını şirketten başka biri değiştirdiyse o an (UTC)

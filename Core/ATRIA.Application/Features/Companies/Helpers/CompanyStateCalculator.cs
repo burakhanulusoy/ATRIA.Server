@@ -67,6 +67,12 @@ public static class CompanyStateCalculator
             : new CompanyState(CompanyDisplayStatus.Active, "Aktif", daysLeft, null);
     }
 
+    // Müdür hesabını güvenliğe aldıysa listede ve ayrıntıda bu yazar (askıdaki şirkette askı yazısı kalır)
+    public static string StatusText(CompanyState state, bool managerSecured)
+    {
+        return managerSecured && state.Status != CompanyDisplayStatus.Suspended ? "Müdür güvenliğe alındı" : state.Label;
+    }
+
     public static bool Matches(CompanyDisplayStatus status, CompanyListFilter filter)
     {
         switch (filter)

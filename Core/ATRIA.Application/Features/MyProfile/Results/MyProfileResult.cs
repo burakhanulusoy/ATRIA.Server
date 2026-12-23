@@ -33,7 +33,9 @@ public record ProfileSecurityResult(
     DateTime? EmailChangeAvailableAt,            // 24 saat kuralı işliyorsa düğme bu zamana kadar pasif; yoksa null
     DateTime? PhoneChangeAvailableAt,
     string? PendingMaskedPhone,                  // Müdürde: İK'nın yazdığı, bekleyen yeni numara; yoksa null
-    DateTime? PendingPhoneEffectiveAt);          // Bekleyen numaranın geçerli olacağı an (UTC)
+    DateTime? PendingPhoneEffectiveAt,           // Bekleyen numaranın geçerli olacağı an (UTC)
+    string? PendingPhoneActorName,               // Bekleyen numarayı yazan: "Gül Kara"
+    string? PendingPhoneActorRoleText);          // "İnsan Kaynakları"
 
 // Kişisel bilgiler (sadece görüntüleme; İK yönetir). Adres ve acil durum telefonu gösterilmez.
 public record ProfilePersonalResult(

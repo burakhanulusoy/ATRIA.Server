@@ -54,6 +54,15 @@ public class UpdatePersonalInfoHandler(
         mapper.Map(request, user);
         mapper.Map(request, profile);
 
+        // 3b) Hesabını güvenliğe alan müdürün telefonu ve e-postası kilitli; doğrusunu uygulama sahibi yazar
+        bool contactChanged = user.PhoneNumber != previousPhoneNumber
+            || !string.Equals(previousEmail, user.Email, StringComparison.OrdinalIgnoreCase);
+        if (user.SecuredAt is not null && contactChanged && await userManager.IsInRoleAsync(user, RoleNames.Manager))
+        {
+            return BaseResult<bool>.Conflict(ManagerAccountMessages.ContactLocked);
+        }
+
+
         // 4) E-posta değiştiyse yenisi başkasında olmamalı
         if (!string.Equals(previousEmail, user.Email, StringComparison.OrdinalIgnoreCase) &&
             await userManager.FindByEmailAsync(user.Email!) is not null)

@@ -40,4 +40,7 @@ public class CompanyListItemResult
     public DateOnly SubscriptionEndDate { get; set; }
     public int DaysLeft { get; set; }                             // Bitişe kalan gün (geçtiyse eksi)
     public bool NeedsAttention { get; set; }
+    public bool ManagerSecured { get; set; }                      // İşlemler menüsünde "Müdür hesabını aç" görünür
+
+
 }

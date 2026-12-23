@@ -211,7 +211,16 @@ public record AccountSecuredEmail(
     string SecuredAtText,      // "18 Aralık 2026, 14:32" (Türkiye saati)
     string SourceTitle,        // Bağlantının geldiği e-posta: "Şifreniz değiştirildi"
     string IpAddressText,
-    string DeviceText);
+       string DeviceText,
+    AccountSecuredAudience Audience = AccountSecuredAudience.Staff);
+
+// E-postayı okuyana göre "Yapmanız gerekenler" notu ve düğme değişir
+public enum AccountSecuredAudience
+{
+    Staff = 0,               // İK ve müdür: bir çalışan güvenliğe aldı, geçici şifreyi siz gönderirsiniz
+    StaffAboutManager = 1,   // İK: müdür güvenliğe aldı, hesabı Atria açar
+    PlatformOwner = 2        // Uygulama sahibi: müdür güvenliğe aldı, hesabı siz açarsınız
+}
 
 
 // "Atria hesabınız hazır" e-postasının verileri ("Yeni şirket kur" tasarımındaki e-posta).

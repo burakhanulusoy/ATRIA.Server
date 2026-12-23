@@ -36,7 +36,8 @@ public class CompanyDetailResult
     public CompanySuspensionResult? Suspension { get; set; }   // Askıdaysa
 
     public CompanyManagerResult? Manager { get; set; }
-    public bool CanResendManagerCredentials { get; set; }  // Şirket Kurulumda ve müdür ilk girişini bekliyor
+    public bool CanResendManagerCredentials { get; set; }  // Müdür ilk girişini bekliyor ya da hesabı güvenlikte (şirket askıda değilse)
+    public bool ManagerIdentityCheckRequired { get; set; } // true: "Müdürle görüştüm, kimliğini doğruladım" kutusu zorunlu
 }
 
 public class CompanySuspensionResult
@@ -56,4 +57,19 @@ public class CompanyManagerResult
     public AccountStatus Status { get; set; }
     public string StatusText { get; set; } = string.Empty;   // "İlk giriş bekleniyor"
     public DateTime? LastLoginAt { get; set; }
+    public string MaskedPhone { get; set; } = string.Empty;          // "0532 *** ** 41"
+    public DateTime? EmailChangedByOthersAt { get; set; }            // Doluysa uyarı: "Bu adres ... şirket içinden değiştirildi" (UTC)
+    public CompanyManagerSecuredResult? Secured { get; set; }        // Hesabını güvenliğe aldıysa "Müdür hesabını aç" penceresi
 }
+
+// "23 Aralık 2026, 14:32 · Bildirim K-2026-018771 · "E-posta adresiniz değiştirildi" e-postasından"
+public class CompanyManagerSecuredResult
+{
+    public DateTime At { get; set; }                       // UTC
+    public string? ReportNumber { get; set; }              // Kaydın saklama süresi dolduysa null
+    public string? SourceTitle { get; set; }
+}
+
+
+
+

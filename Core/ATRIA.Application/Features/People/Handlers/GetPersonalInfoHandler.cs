@@ -41,21 +41,22 @@ public class GetPersonalInfoHandler(
         // Hesap güvenliğe alındıysa bant (Profilim P8): bildirim numarası ve kaynak e-posta işlem kaydından
         if (user.SecuredAt is DateTime securedAt)
         {
-            result.Secured = await BuildSecuredInfoAsync(user.Id, securedAt, cancellationToken);
+            result.Secured = await BuildSecuredInfoAsync(user, securedAt, cancellationToken);
         }
 
         return BaseResult<PersonalInfoResult>.Success(result);
     }
 
-    private async Task<SecuredAccountInfo> BuildSecuredInfoAsync(Guid userId, DateTime securedAt, CancellationToken cancellationToken)
+    private async Task<SecuredAccountInfo> BuildSecuredInfoAsync(AppUser user, DateTime securedAt, CancellationToken cancellationToken)
     {
-        AuditLog? log = await auditLogStore.GetLatestAsync(AuditEvents.SuspiciousActivityReported.Code, userId, cancellationToken);
+        bool isManager = await userManager.IsInRoleAsync(user, RoleNames.Manager);
+        AuditLog? log = await auditLogStore.GetLatestAsync(AuditEvents.SuspiciousActivityReported.Code, user.Id, cancellationToken);
         if (log is null)
         {
-            return new SecuredAccountInfo(securedAt, null, null);
+            return new SecuredAccountInfo(securedAt, null, null, isManager);
         }
 
         string? sourceTitle = log.Details.FirstOrDefault(d => d.Label == SecureAccountMessages.SourceDetailLabel)?.Value;
-        return new SecuredAccountInfo(securedAt, AuditLogItemMapper.FormatNumber(log.Number, log.OccurredAt), sourceTitle);
+        return new SecuredAccountInfo(securedAt, AuditLogItemMapper.FormatNumber(log.Number, log.OccurredAt), sourceTitle, isManager);
     }
 }

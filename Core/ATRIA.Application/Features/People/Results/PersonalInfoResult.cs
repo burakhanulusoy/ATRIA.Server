@@ -36,4 +36,5 @@ public class PersonalInfoResult
 public record SecuredAccountInfo(
     DateTime At,                  // UTC
     string? ReportNumber,         // "K-2026-018502"; kayıt bulunamazsa (saklama süresi dolduysa) null
-    string? SourceTitle);         // Bağlantının geldiği e-posta: "Şifreniz değiştirildi"
+    string? SourceTitle,          // Bağlantının geldiği e-posta: "Şifreniz değiştirildi"
+    bool OpenedByPlatform);       // Müdür hesabı: "Geçici şifre gönder" yok, telefon ve e-posta kilitli; hesabı Atria açar

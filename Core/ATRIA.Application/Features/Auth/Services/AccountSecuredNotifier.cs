@@ -4,10 +4,12 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Contracts.Realtime;
 using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Options;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using System.Globalization;
 using System.Net;
 
@@ -15,7 +17,8 @@ namespace ATRIA.Application.Features.Auth.Services;
 
 // "Bu işlemi ben yapmadım" ile hesap güvenliğe alındı: kime haber verilir, ne gider.
 // Alıcılar: şirketin aktif İK'ları ve müdürü. Bildiren İK ise sadece müdüre, bildiren müdür ise sadece İK'lara
-// (kişi kendi bildirimini almaz). Uygulama sahibine gitmez (şirket içeriği). Her alıcıya e-posta ve AccountSecured sinyali;
+// (kişi kendi bildirimini almaz). Müdürün hesabını uygulama sahibi açtığı için o durumda ona da e-posta gider
+// (SystemHealth:AlertEmail); çalışanlarınki gitmez. Her alıcıya e-posta ve AccountSecured sinyali;
 // bildirim merkezi yapılınca kalıcı bildirim de eklenecek.
 // Bildirim kayıttan SONRA çağrılır; hata olursa güvenliğe alma geri alınmaz, hata log'a yazılır.
 // Kararlar: proje notları, "Profilim P8 kararları (18 Aralık 2026)".
@@ -25,6 +28,7 @@ public class AccountSecuredNotifier(
     IRepository<Company> companyRepository,
     IEmailQueue emailQueue,
     ISessionNotifier sessionNotifier,
+    IOptions<SystemHealthOptions> healthOptions,
     ILogger<AccountSecuredNotifier> logger)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -58,34 +62,28 @@ public class AccountSecuredNotifier(
             .ToList();
     }
 
-    public async Task NotifyAsync(AppUser user, IReadOnlyList<UserContactRow> recipients, SecuredReport report)
+    public async Task NotifyAsync(AppUser user, bool isManager, IReadOnlyList<UserContactRow> recipients, SecuredReport report)
     {
-        if (recipients.Count == 0)
-        {
-            return;
-        }
-
         try
         {
             Company? company = user.CompanyId is Guid companyId ? await companyRepository.GetByIdAsync(companyId) : null;
+            string companyName = company?.Name ?? "Atria";
 
+            AccountSecuredAudience audience = isManager ? AccountSecuredAudience.StaffAboutManager : AccountSecuredAudience.Staff;
             foreach (UserContactRow recipient in recipients)
             {
-                var email = new AccountSecuredEmail(
-                    ToEmail: recipient.Email,
-                    ToName: recipient.FullName,
-                    CompanyName: company?.Name ?? "Atria",
-                    PersonName: user.FullName,
-                    ReportNumber: report.ReportNumber,
-                    SecuredAtText: AppTimeZone.ToTurkeyTime(report.SecuredAt).ToString("d MMMM yyyy, HH:mm", Turkish),
-                    SourceTitle: report.SourceTitle,
-                    IpAddressText: IpAddressDisplay.Format(report.IpAddress),
-                    DeviceText: report.Device ?? UnknownText);
-
-                emailQueue.Enqueue(service => service.SendAccountSecuredAsync(email, CancellationToken.None));
+                EnqueueEmail(recipient.Email, recipient.FullName, companyName, user, report, audience);
             }
 
-            await sessionNotifier.AccountSecuredAsync(recipients.Select(r => r.Id).ToList(), user.Id);
+            if (isManager)
+            {
+                EnqueuePlatformEmail(companyName, user, report);
+            }
+
+            if (recipients.Count > 0)
+            {
+                await sessionNotifier.AccountSecuredAsync(recipients.Select(r => r.Id).ToList(), user.Id);
+            }
         }
         catch (Exception exception)
         {
@@ -93,10 +91,46 @@ public class AccountSecuredNotifier(
         }
     }
 
-    // Kayda yazılacak "Haber verilen" metni
-    public static string DescribeRecipients(IReadOnlyList<UserContactRow> recipients)
+    private void EnqueuePlatformEmail(string companyName, AppUser user, SecuredReport report)
     {
-        return recipients.Count == 0 ? "Kimse (şirkette alıcı yok)" : $"{recipients.Count.ToString(Turkish)} kişiye e-posta";
+        string? toEmail = healthOptions.Value.AlertEmail;
+        if (string.IsNullOrWhiteSpace(toEmail))
+        {
+            logger.LogWarning("Müdür hesabı e-postası gönderilmedi: Secrets.json'da 'SystemHealth:AlertEmail' yok.");
+            return;
+        }
+
+        EnqueueEmail(toEmail.Trim(), "Atria yönetimi", companyName, user, report, AccountSecuredAudience.PlatformOwner);
+    }
+
+    private void EnqueueEmail(
+        string toEmail, string toName, string companyName, AppUser user, SecuredReport report, AccountSecuredAudience audience)
+    {
+        var email = new AccountSecuredEmail(
+            ToEmail: toEmail,
+            ToName: toName,
+            CompanyName: companyName,
+            PersonName: user.FullName,
+            ReportNumber: report.ReportNumber,
+            SecuredAtText: AppTimeZone.ToTurkeyTime(report.SecuredAt).ToString("d MMMM yyyy, HH:mm", Turkish),
+            SourceTitle: report.SourceTitle,
+            IpAddressText: IpAddressDisplay.Format(report.IpAddress),
+            DeviceText: report.Device ?? UnknownText,
+            Audience: audience);
+
+        emailQueue.Enqueue(service => service.SendAccountSecuredAsync(email, CancellationToken.None));
+    }
+
+    // Kayda yazılacak "Haber verilen" metni
+    public static string DescribeRecipients(IReadOnlyList<UserContactRow> recipients, bool isManager)
+    {
+        if (recipients.Count == 0)
+        {
+            return isManager ? "Atria'ya e-posta" : "Kimse (şirkette alıcı yok)";
+        }
+
+        string text = $"{recipients.Count.ToString(Turkish)} kişiye e-posta";
+        return isManager ? $"{text}, ayrıca Atria'ya" : text;
     }
 }
 

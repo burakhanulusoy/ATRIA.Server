@@ -46,6 +46,9 @@ public class ConfirmSecureAccountHandler(
 
         (SecurityToken token, AppUser user) = link;
         string sourceTitle = token.ContextTitle ?? "Güvenlik bildirimi";
+
+        bool isManager = await userManager.IsInRoleAsync(user, RoleNames.Manager);
+
         IReadOnlyList<UserContactRow> recipients = await notifier.GetRecipientsAsync(user, cancellationToken);
 
         // 1) Bilet, hesap, oturumlar ve kayıt: hepsi aşağıdaki TEK kayıtla yazılır (UpdateSecurityStampAsync
@@ -63,7 +66,7 @@ public class ConfirmSecureAccountHandler(
         {
             new() { Label = SecureAccountMessages.SourceDetailLabel, Value = sourceTitle },
             new() { Label = "Kapatılan oturum", Value = revokedTokens.Count.ToString(Turkish) },
-            new() { Label = "Haber verilen", Value = AccountSecuredNotifier.DescribeRecipients(recipients) }
+            new() { Label = "Haber verilen", Value = AccountSecuredNotifier.DescribeRecipients(recipients, isManager) }
         };
 
         if (token.ContextOccurredAt is DateTime occurredAt)
@@ -99,9 +102,9 @@ public class ConfirmSecureAccountHandler(
         await links.RevokeAllAsync(user.Id, now, cancellationToken);
 
         string reportNumber = AuditLogItemMapper.FormatNumber(log.Number, log.OccurredAt);
-        await notifier.NotifyAsync(user, recipients,
-            new SecuredReport(reportNumber, now, sourceTitle, requestContext.IpAddress, requestContext.Device));
+        await notifier.NotifyAsync(user, isManager, recipients,
+                        new SecuredReport(reportNumber, now, sourceTitle, requestContext.IpAddress, requestContext.Device));
 
-        return BaseResult<SecureAccountResult>.Success(new SecureAccountResult(reportNumber, now));
+        return BaseResult<SecureAccountResult>.Success(new SecureAccountResult(reportNumber, now, isManager));
     }
 }

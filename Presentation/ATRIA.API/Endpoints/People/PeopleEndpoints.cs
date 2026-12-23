@@ -139,7 +139,7 @@ public static class PeopleEndpoints
             return response.ToHttpResult();
         });
 
-        // POST /api/people/{id}/resend-password : geçici şifreyi yeniden gönder
+        // POST /api/people/{id}/resend-password : geçici şifreyi yeniden gönder. Müdürde 403: onunkini uygulama sahibi gönderir.
         people.MapPost("/{id:guid}/resend-password", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(new ResendTemporaryPasswordCommand(id), cancellationToken);

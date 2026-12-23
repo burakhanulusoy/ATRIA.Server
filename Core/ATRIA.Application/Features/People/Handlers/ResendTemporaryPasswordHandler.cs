@@ -34,6 +34,14 @@ public class ResendTemporaryPasswordHandler(
             return BaseResult<string>.NotFound("Kişi bulunamadı.");
         }
 
+        // Müdürün geçici şifresini sadece uygulama sahibi gönderir (ResendManagerCredentialsCommandHandler):
+        // müdürün e-postasını değiştiren İK, şifreyi kendine gönderemesin
+        if (await userManager.IsInRoleAsync(user, RoleNames.Manager))
+        {
+            return BaseResult<string>.Forbidden(ManagerAccountMessages.PasswordByPlatform);
+        }
+
+
         // İlk girişini yapan kişi kendi şifresini belirlemiştir; ona geçici şifre gönderilmez
         // (unutursa "Şifremi unuttum" akışı kullanılacak). İstisna: hesabı güvenliğe alınmış kişi (kapatılmamışsa).
         bool reopensSecured = user.SecuredAt is not null

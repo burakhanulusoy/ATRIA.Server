@@ -6,6 +6,7 @@ using ATRIA.Application.Features.Auth.Models;
 using ATRIA.Application.Features.Auth.Results;
 using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Options;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
@@ -122,7 +123,8 @@ public class LoginCommandHandler(
         if (user.SecuredAt is not null)
         {
             await RecordFailedAsync(LoginFailureReasons.AccountSecured, user, company, cancellationToken);
-            return BaseResult<LoginResult>.Forbidden(SecureAccountMessages.LoginClosed);
+            bool isManager = await userManager.IsInRoleAsync(user, RoleNames.Manager);
+            return BaseResult<LoginResult>.Forbidden(SecureAccountMessages.LoginClosedFor(isManager));
         }
 
         if (user.Status == AccountStatus.Draft)

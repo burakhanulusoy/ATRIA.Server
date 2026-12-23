@@ -7,8 +7,10 @@ public static class CompanyMessages
     public const string AlreadySuspended = "Şirket zaten askıya alınmış.";
     public const string NotSuspended = "Şirket askıda değil.";
     public const string RenewFirst = "Aboneliğin ek süresi de bitmiş. Önce abonelik bitiş tarihini ileri alın.";
-    public const string NotInSetup = "Müdür ilk girişini yaptı. Geçici şifreyi artık şirketin müdürü ya da İK gönderir.";
-    public const string NoPendingManager = "İlk girişini bekleyen müdür bulunamadı.";
+    public const string ManagerNotFound = "Şirketin müdürü bulunamadı.";
+    public const string ManagerActive = "Müdür ilk girişini yaptı ve hesabı açık. Şifresini unuttuysa giriş ekranındaki \"Şifremi unuttum\"u kullanır.";
+    public const string CompanySuspended = "Şirket askıda. Müdüre giriş bilgisi göndermek için önce şirketi askıdan çıkarın.";
+    public const string IdentityNotVerified = "Hesabı açmadan önce müdürle görüşüp kimliğini doğrulayın.";
     public const string EmailTaken = "Bu e-posta adresi başka bir hesapta kullanılıyor.";
 
     public static string UserLimitBelowSeats(int seatCount)

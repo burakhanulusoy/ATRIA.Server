@@ -154,8 +154,8 @@ public static class AuthEndpoints
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.Auth);
 
-        // POST /api/auth/secure-account/confirm → { token } → { reportNumber, securedAt }
-        // "Hesabımı güvenliğe al": bütün oturumlar kapanır, giriş ve Şifremi unuttum İK açana kadar kapalı, İK'ya ve müdüre haber.
+        // POST /api/auth/secure-account/confirm → { token } → { reportNumber, securedAt, isManager }
+        // "Hesabımı güvenliğe al": bütün oturumlar kapanır, giriş ve Şifremi unuttum hesap açılana kadar kapalı. Hesabı İK açar; müdürünkini uygulama sahibi.
         auth.MapPost("/secure-account/confirm", async (ConfirmSecureAccountCommand command, IMediator mediator) =>
         {
             var response = await mediator.Send(command);

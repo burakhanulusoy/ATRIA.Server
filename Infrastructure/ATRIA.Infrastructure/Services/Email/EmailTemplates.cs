@@ -426,10 +426,27 @@ public static class EmailTemplates
     {
         string subject = $"{email.PersonName} hesabını güvenliğe aldı";
 
+
+        // İK ve müdüre: çalışanın hesabını onlar açar
+        string todo = "Kişiyle görüşüp kimliğini doğrulayın, gerekirse telefonunu ve e-postasını düzeltin, sonra Kişiler sayfasından geçici şifre gönderin. Geçici şifre hesabı açar.";
+        string buttonText = "Kişiler'e git";
+        string buttonPath = "/people";
+
+        if (email.Audience == AccountSecuredAudience.StaffAboutManager)
+        {
+            todo = "Bir şey yapmanız gerekmiyor. Müdür hesabını Atria açar; o zamana kadar müdürün telefonu ve e-postası değiştirilemez.";
+        }
+        else if (email.Audience == AccountSecuredAudience.PlatformOwner)
+        {
+            todo = $"{email.CompanyName} şirketinin müdürüyle görüşüp kimliğini doğrulayın. E-postası şirket içinden değiştirilmiş olabilir; doğru adresini kendisine sorun, sonra Şirketler sayfasından hesabı açın.";
+            buttonText = "Şirketler'e git";
+            buttonPath = "/admin/companies";
+        }
+
         return NotificationEmailBody(email.ToName, email.CompanyName, appUrl, new LeaveEmailContent(
             Subject: subject,
             Heading: subject,
-            Intro: $"{email.PersonName}, \"{email.SourceTitle}\" e-postasındaki \"Bu işlemi ben yapmadım\" bağlantısıyla hesabını güvenliğe aldı. Bütün oturumları kapatıldı; giriş ve şifre sıfırlama siz açana kadar kapalı.",
+             Intro: $"{email.PersonName}, \"{email.SourceTitle}\" e-postasındaki \"Bu işlemi ben yapmadım\" bağlantısıyla hesabını güvenliğe aldı. Bütün oturumları kapatıldı; giriş ve şifre sıfırlama hesap açılana kadar kapalı.",
             Preheader: $"Bildirim {email.ReportNumber} · {email.SecuredAtText}",
             Rows:
             [
@@ -440,9 +457,9 @@ public static class EmailTemplates
                 ("IP adresi", email.IpAddressText),
                 ("Cihaz", email.DeviceText)
             ],
-            Notes: [("Yapmanız gerekenler", "Kişiyle görüşüp kimliğini doğrulayın, gerekirse telefonunu ve e-postasını düzeltin, sonra Kişiler sayfasından geçici şifre gönderin. Geçici şifre hesabı açar.")],
-            ButtonText: "Kişiler'e git",
-            ButtonPath: "/people",
+            Notes: [("Yapmanız gerekenler", todo)],
+            ButtonText: buttonText,
+            ButtonPath: buttonPath,
             TableTitle: "Bildirim",
             Category: "Güvenlik bildirimi"));
     }
@@ -823,7 +840,7 @@ public static class EmailTemplates
     {
         return reportLinkToken is null
                        ? (label, "Giriş ekranındaki \"Şifremi unuttum\" ile şifrenizi hemen yenileyin. Bir şirkette çalışıyorsanız İK birimine ya da yöneticinize de haber verin.")
-            : (label, "Aşağıdaki \"Bu işlemi ben yapmadım\" düğmesine tıklayın. Hesabınızı hemen güvenliğe alır ve şirketinizin İK birimine haber veririz. Bağlantı 7 gün geçerlidir ve bir kez kullanılabilir.");
+                       : (label, "Aşağıdaki \"Bu işlemi ben yapmadım\" düğmesine tıklayın. Hesabınızı hemen güvenliğe alır ve hesabınızı açacak kişilere haber veririz. Bağlantı 7 gün geçerlidir ve bir kez kullanılabilir.");
     }
 
     private static string ReportButtonText(string? reportLinkToken)

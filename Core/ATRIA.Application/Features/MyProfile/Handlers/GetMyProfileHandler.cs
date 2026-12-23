@@ -69,7 +69,7 @@ public class GetMyProfileHandler(
 
         return BaseResult<MyProfileResult>.Success(new MyProfileResult(
             header,
-            BuildSecurity(user, now),
+            await BuildSecurityAsync(user, now, cancellationToken),
             personal,
             work,
             documents,
@@ -79,8 +79,14 @@ public class GetMyProfileHandler(
     }
 
     // 24 saat kuralı: telefon değiştiyse e-posta, e-posta değiştiyse telefon bekler (P6, P7)
-    private static ProfileSecurityResult BuildSecurity(AppUser user, DateTime now)
+    private async Task<ProfileSecurityResult> BuildSecurityAsync(AppUser user, DateTime now, CancellationToken cancellationToken)
     {
+        // "Telefonun ... tarihinde değişecek" bandı: numarayı kimin yazdığı işlem kaydından okunur
+        AuditLog? pendingChange = user.PendingPhoneNumber is null
+            ? null
+            : await auditLogStore.GetLatestAsync(AuditEvents.PhoneChangeScheduled.Code, user.Id, cancellationToken);
+
+
         return new ProfileSecurityResult(
             user.LoginName,
             user.PasswordChangedAt,
@@ -89,7 +95,12 @@ public class GetMyProfileHandler(
             AvailableAfter(user.PhoneChangedAt, EmailChangeGuard.Cooldown, now),
             AvailableAfter(user.EmailChangedAt, PhoneChangeGuard.Cooldown, now),
             user.PendingPhoneNumber is null ? null : ContactMask.Phone(user.PendingPhoneNumber),
-            user.PendingPhoneEffectiveAt);
+            user.PendingPhoneEffectiveAt,
+            pendingChange?.ActorName,
+            pendingChange is null ? null : DisplayNames.ForRole(pendingChange.ActorRole));
+
+
+
     }
 
     private static DateTime? AvailableAfter(DateTime? changedAt, TimeSpan cooldown, DateTime now)

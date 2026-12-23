@@ -17,10 +17,11 @@ using Microsoft.AspNetCore.Identity;
 
 namespace ATRIA.Application.Features.Companies.Handlers;
 
-// Şirket Kurulumda iken müdüre yeni geçici şifre ("Atria hesabınız hazır" e-postası yeniden). E-posta yanlış yazıldıysa
-// burada düzeltilir. Şirket Aktif olunca bu iş şirketin müdürünün ve İK'nın (Kişiler > Geçici şifre gönder).
-// Cep telefonu da düzeltilebilir: ilk girişin kodu SMS'le gelir, numara yanlışsa müdür hiç giremez.
-// Şifre, e-posta ve telefon düzeltmesi, işlem kaydı tek işlemde; e-posta gidemezse hiçbiri kaydedilmez, eski şifre geçerli kalır.
+// Uygulama sahibi müdüre yeni geçici şifre gönderir; yanlış yazılan ya da başkasının değiştirdiği e-posta ve telefon burada
+// düzeltilir. Hesabını güvenliğe alan müdürün hesabını da bu açar: İK açabilseydi, müdürün e-postasını değiştiren İK geçici
+// şifreyi kendine gönderebilirdi. Kural: ManagerCredentialRules.
+// Şifre, düzeltmeler, hesabın açılması ve işlem kaydı tek işlemde; e-posta gidemezse hiçbiri kaydedilmez.
+// Kararlar: proje notları, "İki adımlı giriş kararları (23 Aralık 2026)".
 public class ResendManagerCredentialsCommandHandler(
     UserManager<AppUser> userManager,
     IRepository<Company> companyRepository,
@@ -38,19 +39,25 @@ public class ResendManagerCredentialsCommandHandler(
             return BaseResult<string>.NotFound(CompanyMessages.NotFound);
         }
 
-        if (company.Status != CompanyStatus.Setup)
-        {
-            return BaseResult<string>.Conflict(CompanyMessages.NotInSetup);
-        }
-
         CompanyManagerRow? managerRow = await companyAdminStore.GetFirstManagerAsync(company.Id, cancellationToken);
-        AppUser? manager = managerRow is null || managerRow.Status != AccountStatus.PendingFirstLogin
-            ? null
-            : await userManager.FindByIdAsync(managerRow.Id.ToString());
-
+        AppUser? manager = managerRow is null ? null : await userManager.FindByIdAsync(managerRow.Id.ToString());
         if (manager is null)
         {
-            return BaseResult<string>.NotFound(CompanyMessages.NoPendingManager);
+            return BaseResult<string>.NotFound(CompanyMessages.ManagerNotFound);
+        }
+
+        bool reopensSecured = manager.SecuredAt is not null;
+        if (!ManagerCredentialRules.CanSend(company.Status, manager.Status, reopensSecured))
+        {
+            return BaseResult<string>.Conflict(company.Status == CompanyStatus.Suspended
+                ? CompanyMessages.CompanySuspended
+                : CompanyMessages.ManagerActive);
+        }
+
+        bool identityCheckRequired = ManagerCredentialRules.RequiresIdentityCheck(company.Status, reopensSecured);
+        if (identityCheckRequired && !request.IdentityVerified)
+        {
+            return BaseResult<string>.Fail(nameof(request.IdentityVerified), CompanyMessages.IdentityNotVerified);
         }
 
         // Yeni adres verildiyse ve farklıysa: bütün Atria'da tek olmalı
@@ -77,6 +84,22 @@ public class ResendManagerCredentialsCommandHandler(
 
         string temporaryPassword = TemporaryPasswordGenerator.Create();
 
+        var details = new List<AuditLogDetail>
+        {
+            new() { Label = "E-posta adresi düzeltildi", Value = AuditValueFormat.YesNo(emailChanged) },
+            new() { Label = "Telefon düzeltildi", Value = AuditValueFormat.YesNo(phoneChanged) }
+        };
+
+        if (reopensSecured)
+        {
+            details.Add(new AuditLogDetail { Label = "Hesap", Value = "Güvenliğe alınmış hesap açıldı" });
+        }
+
+        if (identityCheckRequired)
+        {
+            details.Add(new AuditLogDetail { Label = "Kimlik doğrulandı", Value = AuditValueFormat.YesNo(true) });
+        }
+
         // Adres ve numara kayda yazılmaz (müdür bu kaydı sonra kendi şirketinin işlem kaydında görür)
         var auditEntry = new AuditEntry
         {
@@ -85,11 +108,7 @@ public class ResendManagerCredentialsCommandHandler(
             TargetId = manager.Id,
             TargetName = manager.FullName,
             TargetDetail = company.Name,
-            Details =
-            [
-                new AuditLogDetail { Label = "E-posta adresi düzeltildi", Value = AuditValueFormat.YesNo(emailChanged) },
-                new AuditLogDetail { Label = "Telefon düzeltildi", Value = AuditValueFormat.YesNo(phoneChanged) }
-            ],
+            Details = details,
             CompanyId = company.Id,
             ActorKind = AuditActorKind.System,
             PlatformActor = true
@@ -99,7 +118,14 @@ public class ResendManagerCredentialsCommandHandler(
         {
             await auditLog.AddAsync(auditEntry, cancellationToken);
 
-            // Aşağıdaki şifre kaydıyla birlikte yazılır
+            // Bu alanlar aşağıdaki şifre kaydıyla birlikte yazılır
+            manager.ClearPendingPhone();   // Şirketten yazılmış bekleyen bir numara varsa geçersiz
+            if (reopensSecured)
+            {
+                manager.SecuredAt = null;
+                manager.Status = AccountStatus.PendingFirstLogin;
+            }
+
             if (phoneChanged)
             {
                 manager.PhoneNumber = newPhone;
@@ -127,7 +153,14 @@ public class ResendManagerCredentialsCommandHandler(
                 LoginName: manager.LoginName!,
                 TemporaryPassword: temporaryPassword);
 
-            await emailService.SendAccountCreatedAsync(email, cancellationToken);
+            if (identityCheckRequired)
+            {
+                await emailService.SendTemporaryPasswordResetAsync(email, cancellationToken);   // "Geçici şifreniz yenilendi"
+            }
+            else
+            {
+                await emailService.SendAccountCreatedAsync(email, cancellationToken);           // "Atria hesabınız hazır"
+            }
         }, cancellationToken);
 
         return BaseResult<string>.Success(manager.Email!);

@@ -95,10 +95,11 @@ public class GetCompaniesQueryHandler(ICompanyAdminStore companyAdminStore)
             Plan = row.Plan,
             PlanText = DisplayNames.ForSubscriptionPlan(row.Plan),
             DisplayStatus = state.Status,
-            StatusText = state.Label,
+            StatusText = CompanyStateCalculator.StatusText(state, row.ManagerSecured),
+            ManagerSecured = row.ManagerSecured,
             SubscriptionEndDate = row.SubscriptionEndDate,
             DaysLeft = state.DaysLeft,
-            NeedsAttention = CompanyStateCalculator.NeedsAttention(state, row.CreatedAt, row.SeatCount, row.UserLimit, nowUtc)
+            NeedsAttention = row.ManagerSecured || CompanyStateCalculator.NeedsAttention(state, row.CreatedAt, row.SeatCount, row.UserLimit, nowUtc)
         };
     }
 }

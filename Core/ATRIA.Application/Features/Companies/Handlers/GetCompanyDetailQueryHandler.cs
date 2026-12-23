@@ -2,9 +2,12 @@
 using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Features.Auth.Helpers;
 using ATRIA.Application.Features.Companies.Helpers;
 using ATRIA.Application.Features.Companies.Queries;
 using ATRIA.Application.Features.Companies.Results;
+using ATRIA.Application.Helpers;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using MediatR;
@@ -26,6 +29,15 @@ public class GetCompanyDetailQueryHandler(
 
         int seatCount = await userReadService.CountSeatHoldersAsync(company.Id, cancellationToken);
         CompanyManagerRow? manager = await companyAdminStore.GetFirstManagerAsync(company.Id, cancellationToken);
+        bool managerSecured = manager?.SecuredAt is not null;
+        bool canResend = manager is not null && ManagerCredentialRules.CanSend(company.Status, manager.Status, managerSecured);
+        bool identityCheckRequired = canResend && ManagerCredentialRules.RequiresIdentityCheck(company.Status, managerSecured);
+
+        // Güvenlik bilgisi sadece pencerede gerekiyorsa okunur
+        ManagerSecurityRow? security = identityCheckRequired
+            ? await companyAdminStore.GetManagerSecurityAsync(company.Id, manager!.Id, cancellationToken)
+            : null;
+
         CompanyState state = CompanyStateCalculator.Describe(company.Status, company.Plan, company.SubscriptionEndDate, AppTimeZone.TodayInTurkey());
 
         var result = new CompanyDetailResult
@@ -47,14 +59,13 @@ public class GetCompanyDetailQueryHandler(
             SeatCount = seatCount,
             Status = company.Status,
             DisplayStatus = state.Status,
-            StatusText = state.Label,
+            StatusText = CompanyStateCalculator.StatusText(state, managerSecured),
             DaysLeft = state.DaysLeft,
             SuspendsOn = state.SuspendsOn,
             Suspension = BuildSuspension(company),
-            Manager = BuildManager(manager),
-            CanResendManagerCredentials = company.Status == CompanyStatus.Setup
-                && manager is not null
-                && manager.Status == AccountStatus.PendingFirstLogin
+            Manager = BuildManager(manager, security),
+            CanResendManagerCredentials = canResend,
+            ManagerIdentityCheckRequired = identityCheckRequired
         };
 
         return BaseResult<CompanyDetailResult>.Success(result);
@@ -76,7 +87,7 @@ public class GetCompanyDetailQueryHandler(
         };
     }
 
-    private static CompanyManagerResult? BuildManager(CompanyManagerRow? manager)
+    private static CompanyManagerResult? BuildManager(CompanyManagerRow? manager, ManagerSecurityRow? security)
     {
         if (manager is null)
         {
@@ -91,7 +102,25 @@ public class GetCompanyDetailQueryHandler(
             Email = manager.Email,
             Status = manager.Status,
             StatusText = DisplayNames.ForAccountStatus(manager.Status),
-            LastLoginAt = manager.LastLoginAt
+            LastLoginAt = manager.LastLoginAt,
+            MaskedPhone = ContactMask.Phone(manager.PhoneNumber),
+            EmailChangedByOthersAt = security?.EmailChangedByOthersAt,
+            Secured = BuildSecured(manager.SecuredAt, security?.Report)
+        };
+    }
+
+    private static CompanyManagerSecuredResult? BuildSecured(DateTime? securedAt, AuditLog? report)
+    {
+        if (securedAt is not DateTime at)
+        {
+            return null;
+        }
+
+        return new CompanyManagerSecuredResult
+        {
+            At = at,
+            ReportNumber = report is null ? null : AuditLogItemMapper.FormatNumber(report.Number, report.OccurredAt),
+            SourceTitle = report?.Details.FirstOrDefault(d => d.Label == SecureAccountMessages.SourceDetailLabel)?.Value
         };
     }
 }

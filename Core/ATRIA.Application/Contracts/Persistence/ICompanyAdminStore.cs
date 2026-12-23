@@ -13,6 +13,10 @@ public interface ICompanyAdminStore
     // Şirketin ilk müdürü (en eski açılan; aktif ya da ilk girişi bekleyen). Yoksa null.
     Task<CompanyManagerRow?> GetFirstManagerAsync(Guid companyId, CancellationToken cancellationToken = default);
 
+    // Müdürün son güvenlik bildirimi ve e-postasını başkasının değiştirdiği an. Giriş bilgileri uygulama sahibince yeniden
+    // gönderildiyse ondan önceki e-posta değişikliği sayılmaz (adres o sırada müdürle doğrulandı).
+    Task<ManagerSecurityRow> GetManagerSecurityAsync(Guid companyId, Guid managerId, CancellationToken cancellationToken = default);
+
     // E-posta gidecek müdürler (aktif ve ilk girişi bekleyen)
     Task<IReadOnlyList<UserContactRow>> GetManagerContactsAsync(Guid companyId, CancellationToken cancellationToken = default);
 

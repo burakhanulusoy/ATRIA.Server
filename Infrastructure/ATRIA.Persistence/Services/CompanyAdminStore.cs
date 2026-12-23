@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Domain.Constants;
+using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using ATRIA.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +36,11 @@ public class CompanyAdminStore(AppDbContext context) : ICompanyAdminStore
                         && context.UserRoles.Any(ur => ur.UserId == u.Id && ur.RoleId == managerRoleId))
                     .OrderBy(u => u.CreatedAt)
                     .Select(u => u.FirstName + " " + u.LastName)
-                    .FirstOrDefault()))
+                                       .FirstOrDefault(),
+                context.Users.Any(u => u.CompanyId == c.Id
+                    && u.SecuredAt != null
+                    && (u.Status == AccountStatus.Active || u.Status == AccountStatus.PendingFirstLogin)
+                    && context.UserRoles.Any(ur => ur.UserId == u.Id && ur.RoleId == managerRoleId))))
             .ToListAsync(cancellationToken);
     }
 
@@ -54,8 +59,41 @@ public class CompanyAdminStore(AppDbContext context) : ICompanyAdminStore
                 u.LoginName,
                 u.Email ?? string.Empty,
                 u.Status,
-                u.LastLoginAt))
+                u.LastLoginAt,
+                u.PhoneNumber,
+                u.SecuredAt))
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<ManagerSecurityRow> GetManagerSecurityAsync(Guid companyId, Guid managerId, CancellationToken cancellationToken = default)
+    {
+        string reportCode = AuditEvents.SuspiciousActivityReported.Code;
+        string emailCode = AuditEvents.EmailChanged.Code;
+        string resentCode = AuditEvents.ManagerCredentialsResent.Code;
+
+        // Uygulama sahibinin şirketi yok: işlem kaydının şirket filtresi kapatılır, şirket ELLE yazılır
+        IQueryable<AuditLog> logs = context.AuditLogs
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(a => a.CompanyId == companyId && a.TargetId == managerId);
+
+        AuditLog? report = await logs
+            .Where(a => a.EventCode == reportCode)
+            .OrderByDescending(a => a.OccurredAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        DateTime? resentAt = await logs
+            .Where(a => a.EventCode == resentCode)
+            .MaxAsync(a => (DateTime?)a.OccurredAt, cancellationToken);
+
+        DateTime? emailChangedAt = await logs
+            .Where(a => a.EventCode == emailCode
+                && a.ActorUserId != null
+                && a.ActorUserId != managerId
+                && (resentAt == null || a.OccurredAt > resentAt))
+            .MaxAsync(a => (DateTime?)a.OccurredAt, cancellationToken);
+
+        return new ManagerSecurityRow(report, emailChangedAt);
     }
 
     public async Task<IReadOnlyList<UserContactRow>> GetManagerContactsAsync(Guid companyId, CancellationToken cancellationToken = default)

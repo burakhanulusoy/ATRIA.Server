@@ -11,4 +11,5 @@ public record SecureAccountPreviewResult(
     DateTime ExpiresAt);      // "Bu bağlantı 25 Aralık 2026'ya kadar geçerlidir"
 
 // "Hesabınız güvenliğe alındı" sayfası (SecureAccount2): İK ile görüşürken söylenecek bildirim numarası
-public record SecureAccountResult(string ReportNumber, DateTime SecuredAt);   // "K-2026-018502"
+// IsManager: müdürde "Bundan sonra" adımları farklı (hesabı İK değil Atria açar)
+public record SecureAccountResult(string ReportNumber, DateTime SecuredAt, bool IsManager);   // "K-2026-018502"

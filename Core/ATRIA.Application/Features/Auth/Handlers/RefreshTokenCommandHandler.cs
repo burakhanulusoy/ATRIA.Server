@@ -82,7 +82,8 @@ public class RefreshTokenCommandHandler(
             storedToken.RevokedAt = now;
             refreshTokenRepository.Update(storedToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            return BaseResult<LoginResult>.Forbidden(SecureAccountMessages.LoginClosed);
+            bool isManager = await userManager.IsInRoleAsync(user, RoleNames.Manager);
+            return BaseResult<LoginResult>.Forbidden(SecureAccountMessages.LoginClosedFor(isManager));
         }
 
         // 5) ROTATION: Eski token'ı iptal et, aynı süre türüyle (30 gün / 12 saat) yenisini üret.
