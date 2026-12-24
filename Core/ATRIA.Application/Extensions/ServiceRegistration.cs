@@ -11,6 +11,8 @@ using ATRIA.Application.Features.Companies.Services;
 using ATRIA.Application.Features.CompanySettings.Services;
 using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.Leaves.Services;
+using ATRIA.Application.Features.MeetingMemories.Jobs;
+using ATRIA.Application.Features.MeetingMemories.Services;
 using ATRIA.Application.Features.MeetingNotes.Jobs;
 using ATRIA.Application.Features.MeetingNotes.Services;
 using ATRIA.Application.Features.Meetings.Jobs;
@@ -236,6 +238,7 @@ public static class ServiceRegistration
         services.AddScoped<AssistantMessenger>();          // Diğer modüllerin Asistan'dan mesaj gönderdiği yer
         services.AddScoped<TaskApprovalMessenger>();       // Onay bekleyen görevler, kişi başına tek mesajda
         services.AddScoped<AssistantAnswerBuilder>();      // Hazır düğmelerin cevapları
+        services.AddScoped<AssistantTextAnswerer>();       // Yazarak sorulan sorular
         services.AddScoped<MorningSummaryBuilder>();       // Bir şirketin sabah özetleri
         services.AddScoped<MorningSummaryJob>();           // 5 dakikada bir: mesaisi başlayan şirketlere sabah özeti
         services.AddScoped<AssistantCleanupJob>();         // Her gece 02:00: 90 günü geçen mesajları sil
@@ -250,6 +253,7 @@ public static class ServiceRegistration
         services.AddScoped<MeetingNotesAiClosedJob>();     // Yapay zekâ kapandı: süren not almaları durdur
 
         services.AddScoped<MeetingAudioGate>();            // Bu kişinin bu sesi yapay zekâya gidebilir mi? Her parçada sorulur
+        services.AddScoped<SpeechTranscriber>();           // Sesi yazıya çevirir, emin olunmayanı bir kez daha dener
         services.AddScoped<MeetingNotesCleanupJob>();      // Her gece 2 yılı geçen onaylar, her saat özeti çıkmayan konuşmalar
 
 
@@ -261,6 +265,18 @@ public static class ServiceRegistration
         services.AddScoped<MeetingSummaryMessenger>();     // Özetin Asistan mesajları: kime gider, düzeltilince nasıl değişir
         services.AddScoped<MeetingSummaryOwnerGuard>();    // Düzeltme, paylaşma, yeniden deneme: sadece toplantı yöneticisi
         services.AddScoped<MeetingSummaryJob>();           // Toplantı bitince çalışır
+
+
+
+
+        // Toplantı hafızası
+        services.AddScoped<MeetingMemoryWriter>();         // Özeti aranabilir hâle getirir
+        services.AddScoped<MeetingMemorySearch>();         // Soruya en yakın, kişinin görebildiği toplantılar
+        services.AddScoped<MeetingQuestionAnswerer>();     // Kaynaklı cevap: dayanağı olmayan cümle atılır
+        services.AddScoped<MeetingMemoryJob>();            // Özet hazır olunca ve saatte bir
+
+
+
 
 
         return services;

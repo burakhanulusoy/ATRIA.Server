@@ -1,19 +1,24 @@
 ﻿using ATRIA.Application.Constants;
+using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Application.Features.Ai.Helpers;
+using ATRIA.Application.Features.Ai.Models;
 using ATRIA.Application.Features.Assistant.Models;
+using ATRIA.Application.Features.Assistant.Results;
+using ATRIA.Application.Features.Assistant.Validators;
 using ATRIA.Application.Features.Meetings.Helpers;
 using ATRIA.Application.Features.MeetingSummaries.Models;
 using ATRIA.Domain.Entities;
 
 namespace ATRIA.Application.Features.Assistant.Helpers;
 
-// Asistan'ın mesajları (onaylı AssistantStates ve CompanyAiStates tasarımları).
+// Asistan'ın mesajları (onaylı AssistantStates2, AssistantHelp ve CompanyAiStates tasarımları).
 // Çalışana "sen", müdüre yapay zekâ hakkı mesajlarında "siz" denir.
 public static class AssistantTexts
 {
     public static string Welcome(string firstName)
     {
-        return $"Merhaba {firstName}. Toplantı özetlerini ve hatırlatmaları buradan göndereceğim. Bana soru da sorabilirsin.";
+        return $"Merhaba {firstName}. Toplantı özetlerini ve hatırlatmaları buradan göndereceğim. Toplantıların hakkında bana soru da sorabilirsin.";
     }
 
     public static string ForQuestion(AssistantQuestion question)
@@ -24,6 +29,74 @@ public static class AssistantTexts
             case AssistantQuestion.WeekTasks: return "Bu hafta görevlerim ne?";
             case AssistantQuestion.OnLeaveToday: return "Bugün kim izinli?";
             default: return question.ToString();
+        }
+    }
+
+    // ---------- YAZARAK SORULANLAR ----------
+
+    // Uydurma cevap yerine
+    public static AssistantContent NothingFound()
+    {
+        return new AssistantContent("Görebildiğin toplantılarda bu konuda bilgi bulamadım.");
+    }
+
+    // "Sprint Planlama, 3 Aralık 2026". Tutanağı göremeyen kişide sadece özet açılır.
+    public static AssistantAction MeetingSource(Meeting meeting, bool canOpenMinutes)
+    {
+        DateOnly date = DateOnly.FromDateTime(AppTimeZone.ToTurkeyTime(meeting.StartedAt));
+
+        return new AssistantAction(
+            canOpenMinutes ? AssistantActionKind.OpenMeetingMinutes : AssistantActionKind.OpenMeetingSummary,
+            $"{meeting.Title}, {AssistantDates.WithYear(date)}",
+            meeting.Id);
+    }
+
+    // Toplantı, izin ve görev dışındaki mesajların hazır cevapları
+    public static AssistantContent ForIntent(AssistantIntent intent, string firstName)
+    {
+        switch (intent)
+        {
+            case AssistantIntent.OthersRecords:
+                return new AssistantContent(
+                    "Başkasının izin, rapor ve dosya bilgisini paylaşamam. İstersen bugün kimin izinli olduğunu söyleyebilirim.",
+                    Suggestion: new AssistantSuggestion(AssistantQuestion.OnLeaveToday, ForQuestion(AssistantQuestion.OnLeaveToday)));
+            case AssistantIntent.PersonOpinion:
+                return new AssistantContent("Kişiler hakkında değerlendirme yapamam. Toplantılarda alınan kararları ve verilen görevleri sorabilirsin.");
+            case AssistantIntent.Greeting:
+                return new AssistantContent($"Merhaba {firstName}. Toplantıların, iznin ve görevlerin hakkında sorabilirsin.");
+            case AssistantIntent.Thanks:
+                return new AssistantContent("Rica ederim.");
+            case AssistantIntent.Unclear:
+                return new AssistantContent("Hangi toplantı ya da konu için? Örneğin “giriş ekranı” yazabilirsin.");
+            default:
+                return new AssistantContent("Bunda yardımcı olamam. Toplantıların, iznin ve görevlerin için buradayım.");
+        }
+    }
+
+    // Soru cevaplanamadı: sohbete yazılmaz, yazı kutusunun üstünde görünür
+    public static string ForFailure(AiFailureKind failure)
+    {
+        switch (failure)
+        {
+            case AiFailureKind.CompanyClosed: return "Şirketinde yapay zekâ özellikleri kapalı.";
+            case AiFailureKind.LimitReached: return $"Sorular bu ay kapalı, {AssistantDates.On(AiMonth.Current().AddMonths(1))} yeniden açılır.";
+            default: return "Şu an cevap veremiyorum. Biraz sonra yeniden dene.";
+        }
+    }
+
+    public static AssistantAskState AskState(CompanyAiState? ai)
+    {
+        const int maxLength = AskAssistantCommandValidator.MaxTextLength;
+
+        switch (ai?.Status)
+        {
+            case CompanyAiStatus.Active:
+                return new AssistantAskState(true, maxLength, null, null);
+            case CompanyAiStatus.LimitReached:
+                return new AssistantAskState(false, maxLength, "Sorular bu ay kapalı", $"{AssistantDates.On(ai.RenewsOn)} yeniden açılır.");
+            default:
+                return new AssistantAskState(false, maxLength, "Şirketinde yapay zekâ özellikleri kapalı",
+                    "Soru sorulamaz. Hatırlatmalar gelmeye devam eder, aşağıdaki bilgilere bakabilirsin.");
         }
     }
 

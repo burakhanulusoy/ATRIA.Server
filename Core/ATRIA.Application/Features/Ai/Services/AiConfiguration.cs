@@ -37,6 +37,14 @@ public class AiConfiguration(
         return BuildJob(job, await ReadSettingsAsync());
     }
 
+    // Toplantı hafızasının hangi modelle hazırlandığını gösteren ad. Test modunun sayıları gerçek modelle karışmaz:
+    // moda geçince saatlik iş bütün özetleri yeniden hazırlar.
+    public async Task<string> GetSearchIndexNameAsync()
+    {
+        string model = (await GetModelsAsync(AiJob.Search)).Main.Name;
+        return provider.IsTestMode ? $"test:{model}" : model;
+    }
+
     // Yedek olarak seçilebilecek modeller: bu işe uygun ve fiyatı bilinen
     public async Task<IReadOnlyList<AiPricedModel>> GetKnownModelsAsync(AiJob job)
     {

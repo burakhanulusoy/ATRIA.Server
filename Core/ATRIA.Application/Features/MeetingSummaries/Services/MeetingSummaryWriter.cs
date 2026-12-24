@@ -56,6 +56,7 @@ public class MeetingSummaryWriter(
             summary.ReadyAt = DateTime.UtcNow;
             await SaveAsync(meeting, cancellationToken);
             await messenger.SendReadyAsync(meeting, content, cancellationToken);
+            scheduler.ScheduleMemory(meeting.CompanyId, meeting.Id);
         }
 
         await partStore.DeleteForMeetingAsync(meeting.Id, cancellationToken);

@@ -1,6 +1,8 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.Ai.Models;
+using ATRIA.Application.Features.Ai.Services;
 using ATRIA.Application.Features.Assistant.Commands;
 using ATRIA.Application.Features.Assistant.Helpers;
 using ATRIA.Application.Features.Assistant.Models;
@@ -40,6 +42,7 @@ public class GetAssistantSummaryHandler(
 public class GetAssistantMessagesHandler(
     IAssistantMessageStore store,
     AssistantMessageCodec codec,
+    CompanyAiAccess aiAccess,
     UserManager<AppUser> userManager,
     ICurrentUserService currentUser) : IRequestHandler<GetAssistantMessagesQuery, BaseResult<AssistantMessagesResult>>
 {
@@ -62,7 +65,8 @@ public class GetAssistantMessagesHandler(
         return BaseResult<AssistantMessagesResult>.Success(new AssistantMessagesResult(
             messages.Select(codec.ToResult).ToList(),
             hasMore,
-            hasMore ? null : AssistantTexts.Welcome(user.FirstName)));
+            hasMore ? null : AssistantTexts.Welcome(user.FirstName),
+            AssistantTexts.AskState(await aiAccess.GetAsync(user.CompanyId!.Value, cancellationToken))));
     }
 }
 
@@ -70,6 +74,7 @@ public class AskAssistantHandler(
     IAssistantMessageStore store,
     AssistantMessageCodec codec,
     AssistantAnswerBuilder answerBuilder,
+    AssistantTextAnswerer textAnswerer,
     AssistantMessenger messenger,
     UserManager<AppUser> userManager,
     ICurrentUserService currentUser) : IRequestHandler<AskAssistantCommand, BaseResult<AssistantAnswerResult>>
@@ -77,13 +82,30 @@ public class AskAssistantHandler(
     public async Task<BaseResult<AssistantAnswerResult>> Handle(AskAssistantCommand request, CancellationToken cancellationToken)
     {
         AppUser user = (await userManager.FindByIdAsync(currentUser.UserId!.Value.ToString()))!;
-        AssistantQuestion question = request.Question!.Value;
 
         // Önce cevap: hazırlanamazsa sohbette cevapsız bir soru kalmasın
-        AssistantContent answerContent = await answerBuilder.BuildAsync(question, user, cancellationToken);
+        string questionText;
+        AssistantContent answerContent;
+
+        if (request.Question is AssistantQuestion question)
+        {
+            questionText = AssistantTexts.ForQuestion(question);
+            answerContent = await answerBuilder.BuildAsync(question, user, cancellationToken);
+        }
+        else
+        {
+            questionText = request.Text!.Trim();
+            AiAnswer<AssistantContent> answer = await textAnswerer.AnswerAsync(questionText, user, cancellationToken);
+            if (!answer.Succeeded)
+            {
+                return BaseResult<AssistantAnswerResult>.Conflict(AssistantTexts.ForFailure(answer.Failure!.Value));
+            }
+
+            answerContent = answer.Value!;
+        }
 
         AssistantMessage questionMessage = await SaveAsync(
-            user, AssistantMessageKind.Question, new AssistantContent(AssistantTexts.ForQuestion(question)), cancellationToken);
+            user, AssistantMessageKind.Question, new AssistantContent(questionText), cancellationToken);
         AssistantMessage answerMessage = await SaveAsync(user, AssistantMessageKind.Answer, answerContent, cancellationToken);
 
         // Kişinin diğer sekmeleri de görsün

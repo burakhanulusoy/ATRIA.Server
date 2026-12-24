@@ -25,15 +25,20 @@ public class GetCompanyAiHandler(CompanyAiConsentService consentService) : IRequ
     }
 }
 
-public class GetAiConsentTextHandler(ICurrentUserService currentUser) : IRequestHandler<GetAiConsentTextQuery, BaseResult<AiConsentTextResult>>
+public class GetAiConsentTextHandler(ICurrentUserService currentUser, CompanyAiAccess access)
+    : IRequestHandler<GetAiConsentTextQuery, BaseResult<AiConsentTextResult>>
 {
-    public Task<BaseResult<AiConsentTextResult>> Handle(GetAiConsentTextQuery request, CancellationToken cancellationToken)
+    public async Task<BaseResult<AiConsentTextResult>> Handle(GetAiConsentTextQuery request, CancellationToken cancellationToken)
     {
-        BaseResult<AiConsentTextResult> result = currentUser.IsInRole(RoleNames.Manager)
-            ? BaseResult<AiConsentTextResult>.Success(AiConsentText.Current())
-            : BaseResult<AiConsentTextResult>.Forbidden(CompanyAiTexts.ManagerOnly);
+        if (currentUser.CompanyId is not Guid companyId || !currentUser.IsInRole(RoleNames.Manager))
+        {
+            return BaseResult<AiConsentTextResult>.Forbidden(CompanyAiTexts.ManagerOnly);
+        }
 
-        return Task.FromResult(result);
+        AiConsent? consent = (await access.GetAsync(companyId, cancellationToken))?.Consent;
+        int? acceptedVersion = consent?.Decision == AiConsentDecision.Accepted ? consent.NoticeVersion : null;
+
+        return BaseResult<AiConsentTextResult>.Success(AiConsentText.For(acceptedVersion));
     }
 }
 

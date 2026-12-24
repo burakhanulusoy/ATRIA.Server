@@ -6,7 +6,7 @@ using MediatR;
 
 namespace ATRIA.API.Endpoints.CompanySettings;
 
-// Şirket yönetimi > Yapay zekâ (onaylı AiConsent, CompanySettings2 ve CompanyAiStates tasarımları).
+// Şirket yönetimi > Yapay zekâ (onaylı AiConsent2, AiConsentUpdate, CompanySettings2 ve CompanyAiStates tasarımları).
 // KİM: Sadece müdür (handler kontrol eder, İK 403 alır). Müdür tutar görmez, sadece yüzde.
 public static class CompanyAiEndpoints
 {
@@ -29,6 +29,8 @@ public static class CompanyAiEndpoints
 
         // GET /api/company/ai/consent-text
         // NE YAPAR: Müdürün kabul edeceği yazı ve sürümü ("Kabul ettiğim yazı" da bunu gösterir).
+        //           Müdür eski sürümü kabul etmişse başlık "Yapay zekâ yazısı değişti" olur, yeni maddelerde isNew true gelir.
+        // ANGULAR: isNew olan maddenin yanında "Yeni" etiketi (AiConsentUpdate tasarımı).
         ai.MapGet("/consent-text", async (IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(new GetAiConsentTextQuery(), cancellationToken);

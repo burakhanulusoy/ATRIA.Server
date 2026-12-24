@@ -52,6 +52,8 @@ public class AssistantMessageCodec(IMessageEncryptor encryptor)
             content.Text,
             content.Lines ?? [],
             content.Action,
+            content.Sources ?? [],
+            content.Suggestion,
             message.CreatedAt,
             message.ReadAt is not null);
     }

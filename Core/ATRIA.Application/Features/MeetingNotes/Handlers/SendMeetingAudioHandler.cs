@@ -3,9 +3,7 @@ using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Ai.Helpers;
 using ATRIA.Application.Features.Ai.Models;
-using ATRIA.Application.Features.Ai.Services;
 using ATRIA.Application.Features.MeetingNotes.Commands;
-using ATRIA.Application.Features.MeetingNotes.Helpers;
 using ATRIA.Application.Features.MeetingNotes.Results;
 using ATRIA.Application.Features.MeetingNotes.Services;
 using ATRIA.Domain.Constants;
@@ -21,7 +19,7 @@ public class SendMeetingAudioHandler(
     ICurrentUserService currentUser,
     MeetingAudioGate gate,
     IMeetingNotePartStore partStore,
-    AiClient aiClient,
+    SpeechTranscriber transcriber,
     IMessageEncryptor encryptor) : IRequestHandler<SendMeetingAudioCommand, BaseResult<MeetingAudioResult>>
 {
     // Son 4 parçanın en az 3'ü bozuksa ses sürekli bozuk sayılır: tek bir öksürükte uyarı çıkmasın
@@ -71,8 +69,7 @@ public class SendMeetingAudioHandler(
     private async Task<BaseResult<MeetingAudioResult>> TranscribeAsync(MeetingNotePart part, string topic, byte[] wav)
     {
         IReadOnlyList<string> names = await partStore.GetParticipantNamesAsync(part.MeetingId);
-        AiAnswer<AiTranscript> answer = await aiClient.TranscribeAsync(
-            part.CompanyId, new AiTranscriptionRequest(wav, topic, names), finishStartedWork: true);
+        AiAnswer<SpeechText> answer = await transcriber.TranscribeAsync(part.CompanyId, wav, topic, names);
 
         if (!answer.Succeeded)
         {
@@ -83,12 +80,12 @@ public class SendMeetingAudioHandler(
             return Result(isPointless ? MeetingAudioOutcome.Discarded : MeetingAudioOutcome.TryAgain);
         }
 
-        string text = answer.Value!.Text;
+        (string text, bool isUnclear) = answer.Value!;
         string? encryptedText = text.Length == 0 ? null : encryptor.Encrypt(text, part.MeetingId);
-        await partStore.FinishAsync(part.Id, encryptedText, SoundQualityMeter.Measure(wav).IsPoor);
+        await partStore.FinishAsync(part.Id, encryptedText, isUnclear);
 
         IReadOnlyList<bool> unclearFlags = await partStore.GetLastUnclearFlagsAsync(part.MeetingId, part.UserId, WatchedParts);
-        return Result(MeetingAudioOutcome.Saved, unclearFlags.Count(isUnclear => isUnclear) >= PoorPartsForWarning);
+        return Result(MeetingAudioOutcome.Saved, unclearFlags.Count(flag => flag) >= PoorPartsForWarning);
     }
 
     private static BaseResult<MeetingAudioResult> Result(MeetingAudioOutcome outcome, bool isSoundPoor = false)

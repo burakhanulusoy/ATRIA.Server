@@ -14,10 +14,12 @@ namespace ATRIA.Domain.Constants;
 //   5: yapay zekâ maddeleri eklendi (24 Aralık 2026): kabul eden kişinin toplantıdaki konuşması yurt dışındaki bir
 //      yapay zekâ servisinde (OpenAI) yazıya çevrilir, ses saklanmaz, yazı özet çıkınca silinir, kabul kaydı 2 yıl
 //      saklanır; Atria Asistan sohbeti şifreli saklanır, 90 gün sonra silinir.
+//   6: Asistan maddesi eklendi (24 Aralık 2026): Asistan'a yazılanlar ve cevap için gereken toplantı özetleri yurt
+//      dışındaki yapay zekâ servisine (OpenAI) gönderilir; T.C. kimlik, kart ve IBAN numaraları önce gizlenir.
 // Metnin kendisi Angular'da; Angular aynı sürüm numarasıyla eşleşen metni gösterir.
 public static class KvkkNotice
 {
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
     // Kişi güncel metni onaylamış mı?
     public static bool IsAcceptedBy(AppUser user)
     {

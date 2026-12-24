@@ -61,4 +61,16 @@ public interface IMeetingReadService
     // Tutanak: görevlerin geçmişi, eskiden yeniye
     Task<IReadOnlyList<WorkTaskHistoryRow>> GetTaskHistoriesAsync(IReadOnlyCollection<Guid> taskIds, CancellationToken cancellationToken = default);
 
+    // ---------- TOPLANTI HAFIZASI ----------
+
+    // Kişinin özetini GÖREBİLDİĞİ toplantılar (MeetingHistoryPolicy.CanSeeSummary ile aynı kural), bu modelle hazırlanmış olanlar.
+    // Gizli toplantı müdüre de gelmez.
+    Task<IReadOnlyList<MeetingMemoryRow>> GetVisibleMemoriesAsync(
+        MeetingHistoryScope scope, string model, CancellationToken cancellationToken = default);
+
+    // Aranabilir olmayan, bu modelle hazırlanmamış ya da sonradan düzeltilmiş özetler, en yeni önce.
+    // BÜTÜN şirketler (şirket filtresi KAPALI): sadece saatlik iş kullanır, her birini kendi şirketinin kapsamında açar.
+    Task<IReadOnlyList<MeetingToRemember>> GetMeetingsToRememberAsync(string model, CancellationToken cancellationToken = default);
+
+
 }

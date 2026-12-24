@@ -13,6 +13,12 @@ public static class AssistantDates
         return date.ToString("d MMMM dddd", Turkish);
     }
 
+    // "3 Aralık 2026"
+    public static string WithYear(DateOnly date)
+    {
+        return date.ToString("d MMMM yyyy", Turkish);
+    }
+
     // "1 Ocak'a"
     public static string Until(DateOnly date)
     {

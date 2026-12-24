@@ -6,13 +6,25 @@ namespace ATRIA.Application.Features.Assistant.Validators;
 
 public class AskAssistantCommandValidator : AbstractValidator<AskAssistantCommand>
 {
+    public const int MaxTextLength = 500;
+
     public AskAssistantCommandValidator()
     {
-        RuleFor(x => x.Question)
-            .NotNull().WithMessage("Bir soru seç.")
-            .IsInEnum().WithMessage("Bu soru tanınmadı.");
+        RuleFor(x => x.Question).IsInEnum().WithMessage("Bu soru tanınmadı.");
+
+        RuleFor(x => x.Text)
+            .NotEmpty().WithMessage("Bir soru yaz ya da seç.")
+            .MaximumLength(MaxTextLength).WithMessage($"Soru en fazla {MaxTextLength} karakter olabilir.")
+            .When(x => x.Question is null);
+
+        RuleFor(x => x.Text)
+            .Null().WithMessage("Hazır soru ile yazılan soru birlikte gönderilemez.")
+            .When(x => x.Question is not null);
     }
 }
+
+
+
 
 public class MarkAssistantReadCommandValidator : AbstractValidator<MarkAssistantReadCommand>
 {

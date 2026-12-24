@@ -15,6 +15,7 @@ public static class MeetingSummaryPrompts
         Kurallar:
         - Sadece konuşmada açıkça geçenleri yaz. Tahmin etme, tamamlama, yorum katma.
         - Karar: katılımcıların üzerinde anlaştığı sonuç. Öneri, soru ve temenni karar değildir.
+        - Karar vermemek, ertelemek ya da "sonra bakarız" demek de karar değildir: o konuyu açık konu olarak yaz.
         - Bir karar toplantı içinde değiştiyse sadece SON hâlini yaz.
         - Konu: üzerinde konuşulan şey. Tek kısa satır yaz, varılan nokta varsa ekle.
         - Açık konu: konuşulmuş ama sonuca bağlanmamış ya da sonraya bırakılmış konu.

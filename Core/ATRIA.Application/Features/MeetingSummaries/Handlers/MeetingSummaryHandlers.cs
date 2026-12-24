@@ -58,6 +58,7 @@ public class EditMeetingSummaryHandler(
     MeetingSummaryMessenger messenger,
     MeetingSummaryReader reader,
     MeetingNotificationService notifications,
+    IMeetingNotesScheduler scheduler,
     IAuditLog auditLog,
     IUnitOfWork unitOfWork) : IRequestHandler<EditMeetingSummaryCommand, BaseResult<MeetingSummaryResult>>
 {
@@ -102,6 +103,7 @@ public class EditMeetingSummaryHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         await messenger.ReplaceAsync(meeting, content, summary.ReadyAt!.Value, cancellationToken);
+        scheduler.ScheduleMemory(meeting.CompanyId, meeting.Id);
         await notifications.NotesChangedAsync(meeting);
 
         return BaseResult<MeetingSummaryResult>.Success((await reader.FindAsync(meeting, access.Viewer.UserId, cancellationToken))!);

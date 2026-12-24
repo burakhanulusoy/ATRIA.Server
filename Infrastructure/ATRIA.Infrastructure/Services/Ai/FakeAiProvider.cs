@@ -2,6 +2,7 @@
 using ATRIA.Application.Features.Ai.Helpers;
 using ATRIA.Domain.Enums;
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace ATRIA.Infrastructure.Services.Ai;
@@ -14,7 +15,8 @@ namespace ATRIA.Infrastructure.Services.Ai;
 // Singleton: bozulan modelleri hatırlar.
 public class FakeAiProvider : IAiProvider, IAiTestSwitch
 {
-    private const int EmbeddingSize = 8;
+    private const int EmbeddingSize = 64;
+    private const int StemLength = 5;
     private static readonly TimeSpan AnswerDelay = TimeSpan.FromMilliseconds(200);
 
     private readonly ConcurrentDictionary<string, AiFailureKind> brokenModels = new();
@@ -66,7 +68,7 @@ public class FakeAiProvider : IAiProvider, IAiTestSwitch
         string apiKey, string model, IReadOnlyList<string> texts, CancellationToken cancellationToken = default)
     {
         await AnswerAsync(apiKey, model, cancellationToken);
-        IReadOnlyList<float[]> vectors = texts.Select(_ => Enumerable.Repeat(0.1f, EmbeddingSize).ToArray()).ToList();
+        IReadOnlyList<float[]> vectors = texts.Select(CountWords).ToList();
         return new AiReply<IReadOnlyList<float[]>>(vectors, new AiUsage(texts.Sum(t => t.Length) / 4, 0, 0));
     }
 
@@ -93,6 +95,21 @@ public class FakeAiProvider : IAiProvider, IAiTestSwitch
         {
             throw new AiProviderException(kind);
         }
+    }
+
+    // Aynı kelimeleri içeren metinler birbirine yakın çıkar: arama test modunda da denenebilsin.
+    // Türkçe ekler yanıltmasın diye kelimelerin sadece başına bakılır.
+    private static float[] CountWords(string text)
+    {
+        var vector = new float[EmbeddingSize];
+
+        foreach (string word in text.ToLower(CultureInfo.GetCultureInfo("tr-TR")).Split([' ', '.', ',', ':', '?', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            int slot = word.Take(StemLength).Aggregate(17, (hash, letter) => (hash * 31 + letter) % 10_007) % EmbeddingSize;
+            vector[slot]++;
+        }
+
+        return vector;
     }
 
     // Şemaya uyan en basit cevap: metinler hazır yazı, sayılar 1, listeler tek öğeli

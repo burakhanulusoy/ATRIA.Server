@@ -5,7 +5,12 @@ public record AssistantContent(
     string Title,
     string? Text = null,
     IReadOnlyList<AssistantLine>? Lines = null,
-    AssistantAction? Action = null);
+    AssistantAction? Action = null,
+    IReadOnlyList<AssistantAction>? Sources = null,      // Cevabın dayandığı toplantılar
+    AssistantSuggestion? Suggestion = null);
+
+// Cevabın altında önerilen hazır soru
+public record AssistantSuggestion(AssistantQuestion Question, string Label);
 
 // Label: soldaki küçük başlık ("Gecikti", "Yıllık hak"). TaskId doluysa satıra tıklayınca görev açılır.
 public record AssistantLine(string Text, string? Label = null, Guid? TaskId = null);

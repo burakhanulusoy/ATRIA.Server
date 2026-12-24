@@ -15,6 +15,18 @@ public static class AiSchema
         return new JsonObject { ["type"] = "integer" };
     }
 
+    // Enum'un adlarından biri
+    public static JsonObject OneOf<TEnum>() where TEnum : struct, Enum
+    {
+        var names = new JsonArray();
+        foreach (string name in Enum.GetNames<TEnum>())
+        {
+            names.Add((JsonNode)name);
+        }
+
+        return new JsonObject { ["type"] = "string", ["enum"] = names };
+    }
+
     public static JsonObject ListOf(JsonObject items)
     {
         return new JsonObject { ["type"] = "array", ["items"] = items };

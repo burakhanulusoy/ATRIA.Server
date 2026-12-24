@@ -22,6 +22,7 @@ public class AiModelSwitcher(
     AiModelTester tester,
     IRepository<AiModelSetting> modelRepository,
     AiStatusMonitor status,
+    IMeetingNotesScheduler scheduler,
     IAuditLog auditLog,
     IUnitOfWork unitOfWork)
 {
@@ -65,6 +66,13 @@ public class AiModelSwitcher(
         {
             await SaveAsync(job, main, fallback, changes, cancellationToken);
             status.ResetJob(job);
+
+
+            if (job == AiJob.Search)
+            {
+                scheduler.RefreshMemories();   // Eski modelin sayıları yeni modelle karşılaştırılamaz
+            }
+
         }
 
         AiJobModels after = await configuration.GetModelsAsync(job);

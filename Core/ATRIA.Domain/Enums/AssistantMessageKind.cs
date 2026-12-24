@@ -3,7 +3,7 @@
 // Atria Asistan sohbetindeki mesajın türü. Angular karta göre çizer; Question kişinin kendi balonudur.
 public enum AssistantMessageKind
 {
-    Question = 1,               // Kişinin sorusu (şimdilik hazır düğmeler)
+    Question = 1,               // Kişinin sorusu: hazır düğme ya da yazdığı metin
     Answer = 2,
     TaskAwaitingApproval = 3,   // Onaylayıcıya: "Ahmet Yılmaz 2 görevi bitirdi"
     TaskReturned = 4,           // Kişiye: görevi geri gönderildi

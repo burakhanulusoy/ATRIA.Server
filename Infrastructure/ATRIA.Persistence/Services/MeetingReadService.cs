@@ -241,6 +241,45 @@ public class MeetingReadService(AppDbContext context) : IMeetingReadService
             .ToListAsync(cancellationToken);
     }
 
+    // =====================================================================
+    // TOPLANTI HAFIZASI
+    // =====================================================================
+
+    public async Task<IReadOnlyList<MeetingMemoryRow>> GetVisibleMemoriesAsync(
+        MeetingHistoryScope scope, string model, CancellationToken cancellationToken = default)
+    {
+        Guid userId = scope.UserId;
+        var allTime = new MeetingHistoryFilter(DateTime.UnixEpoch, DateTime.UtcNow, Type: null, DepartmentId: null, Search: null);
+        IQueryable<Guid> visibleIds = VisibleEndedMeetings(scope with { IncludesSecret = false }, allTime).Select(m => m.Id);
+
+        return await context.Meetings
+            .Where(m => visibleIds.Contains(m.Id)
+                || (m.Status == MeetingStatus.Ended && m.Type != MeetingType.Secret
+                    && m.Participants.Any(p => p.UserId == userId && p.SummarySharedAt != null)))
+            .Join(
+                context.MeetingMemories.Where(memory => memory.Model == model),
+                m => m.Id,
+                memory => memory.MeetingId,
+                (m, memory) => new MeetingMemoryRow(m.Id, m.StartedAt, memory.Vectors))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MeetingToRemember>> GetMeetingsToRememberAsync(string model, CancellationToken cancellationToken = default)
+    {
+        // Şirket filtresi sorgunun tamamında kapanır (iç sorgu dahil); soft delete filtresi çalışır
+        return await context.MeetingSummaries
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(s => s.Status == MeetingSummaryStatus.Ready
+                && !context.MeetingMemories.Any(memory =>
+                    memory.MeetingId == s.MeetingId
+                    && memory.Model == model
+                    && (s.EditedAt == null || memory.BuiltAt >= s.EditedAt)))
+            .OrderByDescending(s => s.ReadyAt)
+            .Select(s => new MeetingToRemember(s.CompanyId, s.MeetingId))
+            .ToListAsync(cancellationToken);
+    }
+
+
     // Biten toplantılardan kişinin görebildikleri + filtre. Kural MeetingHistoryPolicy.CanSee ile AYNI (14 Aralık 2026):
     //   Gizli: sadece müdür (katılımcılar da bittikten sonra göremez)
     //   Müdür ve İK: bütün toplantılar

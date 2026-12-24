@@ -15,6 +15,7 @@ public class OpenAiProvider(HttpClient httpClient, ILogger<OpenAiProvider> logge
     private const int MaxAttempts = 3;
     private const int MaxLoggedMessageLength = 300;
     private const int MaxHintLength = 100;
+    private const int SearchVectorSize = 512;   // text-embedding-3 modelleri kısaltılmış vektör verebilir: arama hızlı, kayıt küçük
 
     public bool IsTestMode
     {
@@ -36,7 +37,21 @@ public class OpenAiProvider(HttpClient httpClient, ILogger<OpenAiProvider> logge
     }
 
     public async Task<AiReply<AiTranscript>> TranscribeAsync(
-    string apiKey, string model, AiTranscriptionRequest request, CancellationToken cancellationToken = default)
+      string apiKey, string model, AiTranscriptionRequest request, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await SendAudioAsync(apiKey, model, request, cancellationToken);
+        }
+        catch (AiProviderException exception) when (request.WithConfidence && exception.Kind == AiFailureKind.Rejected)
+        {
+            // Panelden seçilen model güven bilgisini desteklemiyor olabilir: konuşma kaybolmasın, onsuz istenir
+            return await SendAudioAsync(apiKey, model, request with { WithConfidence = false }, cancellationToken);
+        }
+    }
+
+    private async Task<AiReply<AiTranscript>> SendAudioAsync(
+        string apiKey, string model, AiTranscriptionRequest request, CancellationToken cancellationToken)
     {
         decimal seconds = WavAudio.ReadSeconds(request.Wav)
             ?? throw new ArgumentException("Ses 16 kHz, tek kanal, 16 bit WAV olmalı.", nameof(request));
@@ -107,8 +122,8 @@ public class OpenAiProvider(HttpClient httpClient, ILogger<OpenAiProvider> logge
             input.Add((JsonNode)text);
         }
 
-        using JsonDocument response = await SendJsonAsync(
-            apiKey, model, "v1/embeddings", new JsonObject { ["model"] = model, ["input"] = input }, cancellationToken);
+        var payload = new JsonObject { ["model"] = model, ["input"] = input, ["dimensions"] = SearchVectorSize };
+        using JsonDocument response = await SendJsonAsync(apiKey, model, "v1/embeddings", payload, cancellationToken);
 
         IReadOnlyList<float[]> vectors = Read(() => response.RootElement.GetProperty("data").EnumerateArray()
             .OrderBy(item => item.GetProperty("index").GetInt32())

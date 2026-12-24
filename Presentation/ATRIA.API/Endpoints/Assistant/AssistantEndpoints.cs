@@ -9,6 +9,7 @@ namespace ATRIA.API.Endpoints.Assistant;
 // Mesajlar > Atria Asistan (onaylı AssistantChat ve AssistantStates tasarımları).
 // KİM: Şirketteki herkes, sadece KENDİ sohbeti. Hiçbir uçta kişi Id'si alınmaz: müdür de başkasının sohbetini okuyamaz.
 // Canlı: SignalR AssistantChanged { unreadCount, newMessageTitle, newMessageText }.
+// Mesajlar > Atria Asistan (onaylı AssistantChat2, AssistantHelp ve AssistantStates2 tasarımları).
 public static class AssistantEndpoints
 {
     public static void MapAssistantEndpoints(this IEndpointRouteBuilder app)
@@ -32,6 +33,9 @@ public static class AssistantEndpoints
         // NE YAPAR: Mesajlar, eskiden yeniye (varsayılan 50). welcome doluysa sohbetin başıdır, en üste yazılır.
         // ANGULAR: Sohbet açılınca parametresiz; yukarı kaydırınca beforeSequence = ekrandaki en eski mesajın sequence'ı.
         //          Kartın düğmesi action.kind'a göre: OpenTask ve OpenMeetingMinutes'ta targetId açılır.
+        //          sources: cevabın altındaki kaynak bağlantıları, aynı kurala göre açılır. sources doluysa title kalın yazılmaz.
+        //          suggestion doluysa altında o hazır sorunun düğmesi görünür.
+        //          asking.canAsk false ise yazı kutusunun yerinde closedTitle ve closedText yazar.
         assistant.MapGet("/messages", async (long? beforeSequence, int? take, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(new GetAssistantMessagesQuery(beforeSequence, take), cancellationToken);
@@ -40,8 +44,11 @@ public static class AssistantEndpoints
 
 
         // POST /api/assistant/questions   gövde: { "question": "LeaveBalance" }   (LeaveBalance, WeekTasks, OnLeaveToday)
-        // NE YAPAR: Hazır düğmenin sorusunu ve cevabını sohbete yazar. Yapay zekâ kapalıyken de çalışır.
-        // ANGULAR: "Kaç gün iznim kaldı?", "Bu hafta görevlerim ne?", "Bugün kim izinli?" düğmeleri.
+        //                             ya da gövde: { "text": "Giriş ekranı için ne karar almıştık?" }
+        // NE YAPAR: Soruyu ve cevabını sohbete yazar. Hazır soru yapay zekâ kapalıyken de çalışır.
+        //           Yazılan soruda cevap sadece kişinin GÖREBİLDİĞİ toplantı özetlerinden çıkar, kaynağı yazar; izin ve
+        //           görev sorusunun cevabını kod yazar. Cevap verilemezse 409 ve sohbete hiçbir şey yazılmaz.
+        // ANGULAR: Hazır düğmeler ve yazı kutusu. Yazılan soruda cevap gelene kadar "Toplantılarına bakıyorum" görünür.
         // CEVAP: { question: mesaj, answer: mesaj }
         assistant.MapPost("/questions", async (AskAssistantCommand command, IMediator mediator, CancellationToken cancellationToken) =>
         {

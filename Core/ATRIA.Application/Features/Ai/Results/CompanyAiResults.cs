@@ -55,11 +55,14 @@ public record AiConsentTextResult(
     string Title,
     string Intro,
     IReadOnlyList<AiConsentBenefit> Benefits,
-    IReadOnlyList<string> Sent,          // "Gönderilir"
+    IReadOnlyList<AiConsentItem> Sent,   // "Gönderilir"
     IReadOnlyList<string> NeverSent,     // "Hiçbir zaman gönderilmez"
     string Note,
     string RecordNote);
 
-public record AiConsentBenefit(string Title, string Description);
+// IsNew: müdür eski yazıyı kabul etmişti, bu madde sonradan eklendi ("Yeni" etiketi)
+public record AiConsentBenefit(string Title, string Description, bool IsNew = false);
+
+public record AiConsentItem(string Text, bool IsNew = false);
 
 public record AiExtraRequestedResult(Guid TicketId, string TicketNumber);

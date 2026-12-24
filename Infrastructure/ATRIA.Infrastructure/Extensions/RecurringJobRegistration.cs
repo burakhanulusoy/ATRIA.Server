@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Features.Assistant.Jobs;
 using ATRIA.Application.Features.Companies.Jobs;
 using ATRIA.Application.Features.Leaves.Jobs;
+using ATRIA.Application.Features.MeetingMemories.Jobs;
 using ATRIA.Application.Features.MeetingNotes.Jobs;
 using ATRIA.Application.Features.Meetings.Jobs;
 using ATRIA.Application.Features.Office.Jobs;
@@ -82,6 +83,13 @@ public static class RecurringJobRegistration
             "meeting-speech-hourly",
             job => job.DeleteSpeechAsync(CancellationToken.None),
             "15 * * * *",
+            options);
+
+        // Saatte bir: Asistan'ın henüz arayamadığı ya da eskiyen toplantı özetlerini hazırla
+        jobs.AddOrUpdate<MeetingMemoryJob>(
+            "meeting-memory-hourly",
+            job => job.RefreshAsync(CancellationToken.None),
+            "45 * * * *",
             options);
 
         // 5 dakikada bir: mesaisi başlayan şirketlerin sabah özetini gönder (şirket başına günde bir kez)
