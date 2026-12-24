@@ -20,6 +20,8 @@ public record AssistantMessageResult(
     AssistantAction? Action,
     IReadOnlyList<AssistantAction> Sources,   // Dolu ve Lines boşsa Title cevabın kendisidir, kalın yazılmaz
     AssistantSuggestion? Suggestion,
+    string? Draft,                // Hazırlanan yazı, satırları korunur; altında "Kopyala" düğmesi durur
+    string? Note,                 // Yazının altındaki küçük açıklama
     bool CanRate,                 // Altında 👍 ve 👎 görünür
     AssistantRating? Rating,      // Kişinin oyu; vermediyse boş
     DateTime SentAt,              // UTC
@@ -40,3 +42,17 @@ public record AssistantDailyQuota(int DailyLimit, int Left);
 
 // Asking: soru sorulduktan sonraki durum (kalan hak)
 public record AssistantAnswerResult(AssistantMessageResult Question, AssistantMessageResult Answer, AssistantAskState Asking);
+
+
+// "Neler yapabilirim?" penceresindeki bir başlık
+public record AssistantHelpTopic(string Title, IReadOnlyList<AssistantHelpExample> Examples);
+
+// Question doluysa hazır düğmedir, haktan düşmez.
+public record AssistantHelpExample(string Text, AssistantQuestion? Question = null)
+{
+    // "Bu yazıyı düzelt: …": hemen sorulmaz, yazı kutusuna gelir, kişi "…" yerini doldurur
+    public bool NeedsInput
+    {
+        get { return Text.Contains('…'); }
+    }
+}

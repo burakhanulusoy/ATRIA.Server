@@ -20,7 +20,7 @@ public static class AssistantTexts
 
     public static string Welcome(string firstName)
     {
-        return $"Merhaba {firstName}. Toplantı özetlerini ve hatırlatmaları buradan göndereceğim. Toplantıların hakkında bana soru da sorabilirsin.";
+        return $"Merhaba {firstName}. Toplantı özetlerini ve hatırlatmaları buradan göndereceğim. Toplantıların hakkında soru sorabilir, yazılarını bana düzelttirebilirsin.";
     }
 
     public static string ForQuestion(AssistantQuestion question)
@@ -43,6 +43,24 @@ public static class AssistantTexts
         return new AssistantContent("Görebildiğin toplantılarda bu konuda bilgi bulamadım.", CanRate: true, UseInFollowUp: true);
     }
 
+    // Gündem taslağı istendi ama açık konu yok
+    public static AssistantContent NothingLeftOpen()
+    {
+        return new AssistantContent("Görebildiğin toplantılarda bu konuda açık kalan bir şey bulamadım.", CanRate: true, UseInFollowUp: true);
+    }
+
+    // Kişi yazısını sonraki mesajda yapıştırırsa ilk isteğiyle birleşir
+    public static AssistantContent WritingIsMissing()
+    {
+        return new AssistantContent("Hangi yazı? Yazını buraya yapıştır, istediğini yapayım.", UseInFollowUp: true);
+    }
+
+    // Yapamadığında ne yapabildiğini söyler
+    public static AssistantContent OutOfScope()
+    {
+        return new AssistantContent("Bunda yardımcı olamam. Toplantıların, iznin, görevlerin ve yazıların için buradayım.", Action: OpenHelp());
+    }
+
     // "Sprint Planlama, 3 Aralık 2026". Tutanağı göremeyen kişide sadece özet açılır.
     public static AssistantAction MeetingSource(Meeting meeting, bool canOpenMinutes)
     {
@@ -54,7 +72,7 @@ public static class AssistantTexts
             meeting.Id);
     }
 
-    // Toplantı, izin ve görev dışındaki mesajların hazır cevapları
+    // Hazır cevaplar
     public static AssistantContent ForIntent(AssistantIntent intent, string firstName)
     {
         switch (intent)
@@ -65,16 +83,28 @@ public static class AssistantTexts
                     Suggestion: new AssistantSuggestion(AssistantQuestion.OnLeaveToday, ForQuestion(AssistantQuestion.OnLeaveToday)));
             case AssistantIntent.PersonOpinion:
                 return new AssistantContent("Kişiler hakkında değerlendirme yapamam. Toplantılarda alınan kararları ve verilen görevleri sorabilirsin.");
+            case AssistantIntent.Help:
+                return new AssistantContent(
+                    "Toplantılarındaki kararları ve açık konuları bulurum, seni toplantıya hazırlarım. Yazını düzeltir, kısaltır, çevirir, "
+                        + "taslak hazırlarım. İznini, görevlerini ve bugün kimin izinli olduğunu da söylerim.",
+                    Action: OpenHelp());
             case AssistantIntent.Greeting:
-                return new AssistantContent($"Merhaba {firstName}. Toplantıların, iznin ve görevlerin hakkında sorabilirsin.");
+                return new AssistantContent(
+                    $"Merhaba {firstName}. Toplantıların, iznin ve görevlerin hakkında sorabilir, yazılarını bana düzelttirebilirsin.",
+                    Action: OpenHelp());
             case AssistantIntent.Thanks:
                 return new AssistantContent("Rica ederim.");
             case AssistantIntent.Unclear:
                 // Kişi sadece konuyu yazarsa ("giriş ekranı") ilk sorusuyla birleşsin
                 return new AssistantContent("Hangi toplantı ya da konu için? Örneğin “giriş ekranı” yazabilirsin.", UseInFollowUp: true);
             default:
-                return new AssistantContent("Bunda yardımcı olamam. Toplantıların, iznin ve görevlerin için buradayım.");
+                return OutOfScope();
         }
+    }
+
+    private static AssistantAction OpenHelp()
+    {
+        return new AssistantAction(AssistantActionKind.OpenAssistantHelp, "Neler yapabilirim?");
     }
 
     // Soru cevaplanamadı: sohbete yazılmaz, yazı kutusunun üstünde görünür
@@ -83,7 +113,7 @@ public static class AssistantTexts
         switch (failure)
         {
             case AiFailureKind.CompanyClosed: return "Şirketinde yapay zekâ özellikleri kapalı.";
-            case AiFailureKind.LimitReached: return $"Sorular bu ay kapalı, {AssistantDates.On(AiMonth.Current().AddMonths(1))} yeniden açılır.";
+            case AiFailureKind.LimitReached: return $"Sorular ve yazı yardımı bu ay kapalı, {AssistantDates.On(AiMonth.Current().AddMonths(1))} yeniden açılır.";
             default: return "Şu an cevap veremiyorum. Biraz sonra yeniden dene.";
         }
     }
@@ -103,10 +133,10 @@ public static class AssistantTexts
                     : new AssistantAskState(false, maxLength, "Bugünkü soru hakkın bitti",
                         "Yarın yeniden sorabilirsin. İznini ve görevlerini düğmelerden görebilirsin.", quota);
             case CompanyAiStatus.LimitReached:
-                return new AssistantAskState(false, maxLength, "Sorular bu ay kapalı", $"{AssistantDates.On(ai.RenewsOn)} yeniden açılır.", null);
+                return new AssistantAskState(false, maxLength, "Sorular ve yazı yardımı bu ay kapalı", $"{AssistantDates.On(ai.RenewsOn)} yeniden açılır.", null);
             default:
                 return new AssistantAskState(false, maxLength, "Şirketinde yapay zekâ özellikleri kapalı",
-                    "Soru sorulamaz. Hatırlatmalar gelmeye devam eder, aşağıdaki bilgilere bakabilirsin.", null);
+                    "Soru sorulamaz, yazı yardımı kullanılamaz. Hatırlatmalar gelmeye devam eder, aşağıdaki bilgilere bakabilirsin.", null);
         }
     }
 

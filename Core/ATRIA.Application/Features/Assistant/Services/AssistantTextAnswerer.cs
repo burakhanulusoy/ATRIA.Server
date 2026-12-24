@@ -14,20 +14,25 @@ namespace ATRIA.Application.Features.Assistant.Services;
 
 // Yazarak sorulan sorunun cevabı. Yapay zekâ önce sadece sorunun TÜRÜNÜ bulur, sonra:
 //   - İzin, görev, bugün kim izinli: cevabı kod yazar, bu bilgiler yapay zekâya gitmez.
-//   - Belli bir konu: MeetingQuestionAnswerer, sadece soranın görebildiği özetlerden.
+//   - Belli bir konu, toplantıdan yazı, hazırlık ve gündem: sadece soranın görebildiği özetlerden.
 //   - Bir dönemin kararları, açık konular, son toplantı: MeetingListAnswerer, özetlerden kodla.
+//   - Yazı yardımı: AssistantWriter.
 //   - Kapsam dışı: hazır cümle.
 public class AssistantTextAnswerer(
     AiClient aiClient,
     AssistantRecentTalk recentTalk,
     AssistantAnswerBuilder recordAnswers,
+    AssistantWriter writer,
     MeetingQuestionAnswerer meetingAnswers,
-    MeetingListAnswerer meetingLists)
+    MeetingListAnswerer meetingLists,
+    MeetingTextWriter meetingWriter,
+    MeetingPreparer meetingPreparer)
 {
     public async Task<AiAnswer<AssistantContent>> AnswerAsync(string text, AppUser user, CancellationToken cancellationToken)
     {
-        string safeText = SensitiveNumbers.Hide(text).Text;
-        IReadOnlyList<AssistantExchange> previous = await recentTalk.GetAsync(user.Id, cancellationToken);
+        var numbers = new SensitiveNumbers();
+        string safeText = numbers.Hide(text);
+        IReadOnlyList<AssistantExchange> previous = await recentTalk.GetAsync(user.Id, numbers, cancellationToken);
 
         AiAnswer<AssistantReading> answer = await aiClient.GenerateAsync<AssistantReading>(AiJob.Assistant, user.CompanyId,
             new AiGenerationRequest(AssistantPrompts.Reading,
@@ -39,35 +44,49 @@ public class AssistantTextAnswerer(
         }
 
         AssistantReading reading = answer.Value!;
-        MeetingPeriod period = MeetingPeriod.Parse(reading.From, reading.To);
 
         switch (reading.Intent)
         {
             case AssistantIntent.Meetings:
-                // Önceki konuşma yoksa kişinin kendi cümlesi kullanılır: yapay zekânın yeniden yazması gerekmez
-                string question = previous.Count == 0 || string.IsNullOrWhiteSpace(reading.Question) ? safeText : reading.Question;
-                string search = string.IsNullOrWhiteSpace(reading.Search) ? question : reading.Search;
-                return await meetingAnswers.AnswerAsync(question, search, user, cancellationToken);
-            case AssistantIntent.MeetingDecisions:
-                return Answered(await meetingLists.ListDecisionsAsync(period, cancellationToken));
-            case AssistantIntent.OpenIssues:
-                return Answered(await meetingLists.ListOpenIssuesAsync(period, cancellationToken));
-            case AssistantIntent.LastMeeting:
-                return Answered(await recordAnswers.BuildAsync(AssistantQuestion.LastMeeting, user, cancellationToken));
-            case AssistantIntent.MyLeaveBalance:
-                return Answered(await recordAnswers.BuildAsync(AssistantQuestion.LeaveBalance, user, cancellationToken));
-            case AssistantIntent.MyTasks:
-                return Answered(await recordAnswers.BuildAsync(AssistantQuestion.WeekTasks, user, cancellationToken));
-            case AssistantIntent.OnLeaveToday:
-                return Answered(await recordAnswers.BuildAsync(AssistantQuestion.OnLeaveToday, user, cancellationToken));
+                return await meetingAnswers.AnswerAsync(ToMeetingRequest(reading, safeText, previous, user), cancellationToken);
+            case AssistantIntent.MeetingWriting:
+                return await meetingWriter.WriteAsync(ToMeetingRequest(reading, safeText, previous, user), numbers, cancellationToken);
+            case AssistantIntent.MeetingPreparation:
+                return await meetingPreparer.PrepareAsync(ToMeetingRequest(reading, safeText, previous, user), cancellationToken);
+            case AssistantIntent.MeetingAgenda:
+                return await meetingPreparer.WriteAgendaAsync(ToMeetingRequest(reading, safeText, previous, user), cancellationToken);
+            case AssistantIntent.WritingHelp:
+                return await writer.WriteAsync(safeText, previous, numbers, user, cancellationToken);
             default:
-                return Answered(AssistantTexts.ForIntent(reading.Intent, user.FirstName));
+                return new AiAnswer<AssistantContent>(await AnswerByCodeAsync(reading, user, cancellationToken), null);
         }
     }
 
-    private static AiAnswer<AssistantContent> Answered(AssistantContent content)
+    // Cevabı yapay zekâ yazmaz
+    private async Task<AssistantContent> AnswerByCodeAsync(AssistantReading reading, AppUser user, CancellationToken cancellationToken)
     {
-        return new AiAnswer<AssistantContent>(content, null);
+        MeetingPeriod period = MeetingPeriod.Parse(reading.From, reading.To);
+
+        switch (reading.Intent)
+        {
+            case AssistantIntent.MeetingDecisions: return await meetingLists.ListDecisionsAsync(period, cancellationToken);
+            case AssistantIntent.OpenIssues: return await meetingLists.ListOpenIssuesAsync(period, cancellationToken);
+            case AssistantIntent.LastMeeting: return await recordAnswers.BuildAsync(AssistantQuestion.LastMeeting, user, cancellationToken);
+            case AssistantIntent.MyLeaveBalance: return await recordAnswers.BuildAsync(AssistantQuestion.LeaveBalance, user, cancellationToken);
+            case AssistantIntent.MyTasks: return await recordAnswers.BuildAsync(AssistantQuestion.WeekTasks, user, cancellationToken);
+            case AssistantIntent.OnLeaveToday: return await recordAnswers.BuildAsync(AssistantQuestion.OnLeaveToday, user, cancellationToken);
+            default: return AssistantTexts.ForIntent(reading.Intent, user.FirstName);
+        }
+    }
+
+    // Önceki konuşma yoksa kişinin kendi cümlesi kullanılır: yapay zekânın yeniden yazması gerekmez
+    private static MeetingRequest ToMeetingRequest(
+        AssistantReading reading, string safeText, IReadOnlyList<AssistantExchange> previous, AppUser user)
+    {
+        string message = previous.Count == 0 || string.IsNullOrWhiteSpace(reading.Question) ? safeText : reading.Question;
+        string search = string.IsNullOrWhiteSpace(reading.Search) ? message : reading.Search;
+
+        return new MeetingRequest(message, search, user);
     }
 
     private static JsonObject ReadingSchema()

@@ -8,3 +8,7 @@ public record GetAssistantSummaryQuery : IRequest<BaseResult<AssistantSummaryRes
 
 // İlk açılış: BeforeSequence boş. Yukarı kaydırınca: ekrandaki en eski mesajın numarası.
 public record GetAssistantMessagesQuery(long? BeforeSequence, int? Take) : IRequest<BaseResult<AssistantMessagesResult>>;
+
+
+
+public record GetAssistantHelpQuery : IRequest<BaseResult<IReadOnlyList<AssistantHelpTopic>>>;

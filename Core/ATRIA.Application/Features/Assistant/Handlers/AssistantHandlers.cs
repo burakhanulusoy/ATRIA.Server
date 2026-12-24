@@ -38,6 +38,14 @@ public class GetAssistantSummaryHandler(
     }
 }
 
+public class GetAssistantHelpHandler : IRequestHandler<GetAssistantHelpQuery, BaseResult<IReadOnlyList<AssistantHelpTopic>>>
+{
+    public Task<BaseResult<IReadOnlyList<AssistantHelpTopic>>> Handle(GetAssistantHelpQuery request, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(BaseResult<IReadOnlyList<AssistantHelpTopic>>.Success(AssistantHelpTopics.All));
+    }
+}
+
 public class GetAssistantMessagesHandler(
     IAssistantMessageStore store,
     AssistantMessageCodec codec,

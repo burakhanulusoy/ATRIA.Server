@@ -6,15 +6,15 @@ namespace ATRIA.Application.Features.Assistant.Validators;
 
 public class AskAssistantCommandValidator : AbstractValidator<AskAssistantCommand>
 {
-    public const int MaxTextLength = 500;
+    public const int MaxTextLength = 4000;
 
     public AskAssistantCommandValidator()
     {
         RuleFor(x => x.Question).IsInEnum().WithMessage("Bu soru tanınmadı.");
 
         RuleFor(x => x.Text)
-            .NotEmpty().WithMessage("Bir soru yaz ya da seç.")
-            .MaximumLength(MaxTextLength).WithMessage($"Soru en fazla {MaxTextLength} karakter olabilir.")
+                        .NotEmpty().WithMessage("Bir şey yaz ya da hazır bir soru seç.")
+            .MaximumLength(MaxTextLength).WithMessage("Yazı en fazla 4.000 karakter olabilir.")
             .When(x => x.Question is null);
 
         RuleFor(x => x.Text)

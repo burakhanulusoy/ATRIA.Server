@@ -239,6 +239,7 @@ public static class ServiceRegistration
         services.AddScoped<TaskApprovalMessenger>();       // Onay bekleyen görevler, kişi başına tek mesajda
         services.AddScoped<AssistantAnswerBuilder>();      // Hazır düğmelerin cevapları
         services.AddScoped<AssistantTextAnswerer>();       // Yazarak sorulan sorular
+        services.AddScoped<AssistantWriter>();             // Yazı yardımı: düzeltme, çeviri, özetleme, taslak
         services.AddScoped<AssistantQuota>();              // Kişinin günlük soru hakkı
         services.AddScoped<AssistantRecentTalk>();         // Peş peşe soru: son yarım saatin soru ve cevapları
         services.AddScoped<MorningSummaryBuilder>();       // Bir şirketin sabah özetleri
@@ -275,8 +276,11 @@ public static class ServiceRegistration
         services.AddScoped<MeetingMemoryWriter>();         // Özeti aranabilir hâle getirir
         services.AddScoped<RememberedMeetingLoader>();     // Özetleri yetkiyi kontrol ederek açar
         services.AddScoped<MeetingMemorySearch>();         // Soruya en yakın, kişinin görebildiği toplantılar
+        services.AddScoped<MeetingAsker>();                // Bulunan toplantılarla yapay zekâya sorar
         services.AddScoped<MeetingQuestionAnswerer>();     // Kaynaklı cevap: dayanağı olmayan cümle atılır
         services.AddScoped<MeetingListAnswerer>();         // Dönemin kararları, açık konular, son toplantı: kodla hazırlanır
+        services.AddScoped<MeetingTextWriter>();           // Toplantıdan e-posta, mesaj, duyuru
+        services.AddScoped<MeetingPreparer>();             // Toplantıya hazırlık ve gündem taslağı
         services.AddScoped<MeetingMemoryJob>();            // Özet hazır olunca ve saatte bir
 
 

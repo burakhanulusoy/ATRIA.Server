@@ -6,16 +6,16 @@ using ATRIA.Domain.Enums;
 
 namespace ATRIA.Application.Features.Assistant.Services;
 
-// "Peki bunu kim yapacak?" anlaşılsın diye son birkaç soru ve cevap. Yapay zekâya SADECE toplantı cevapları gider:
-// izin ve görev cevapları UseInFollowUp işaretli değildir, burada atlanır.
+// "Peki bunu kim yapacak?", "Daha kısa yap" anlaşılsın diye son birkaç soru ve cevap. Yapay zekâya SADECE toplantı ve
+// yazı yardımı cevapları gider: izin ve görev cevapları UseInFollowUp işaretli değildir, burada atlanır.
 public class AssistantRecentTalk(IAssistantMessageStore store, AssistantMessageCodec codec)
 {
     private const int MaxExchanges = 3;
     private const int LookBack = 20;   // Araya giren hatırlatmalarla birlikte bakılacak mesaj
     private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(30);
 
-    // Eskiden yeniye
-    public async Task<IReadOnlyList<AssistantExchange>> GetAsync(Guid userId, CancellationToken cancellationToken)
+    // Eskiden yeniye. numbers: kimlik, kart ve IBAN numaraları iki tarafta da gizlenir (hazırlanan yazıda geri konmuş olabilir)
+    public async Task<IReadOnlyList<AssistantExchange>> GetAsync(Guid userId, SensitiveNumbers numbers, CancellationToken cancellationToken)
     {
         DateTime since = DateTime.UtcNow - MaxAge;
         List<AssistantMessage> messages = await store.GetPageAsync(userId, beforeSequence: null, LookBack, cancellationToken);
@@ -34,14 +34,17 @@ public class AssistantRecentTalk(IAssistantMessageStore store, AssistantMessageC
                 AssistantContent answer = codec.Read(message);
                 if (answer.UseInFollowUp)
                 {
-                    exchanges.Add(new AssistantExchange(SensitiveNumbers.Hide(question).Text, WriteAnswer(answer)));
+                    exchanges.Add(new AssistantExchange(question, WriteAnswer(answer)));
                 }
 
                 question = null;
             }
         }
 
-        return exchanges.TakeLast(MaxExchanges).ToList();
+        return exchanges
+            .TakeLast(MaxExchanges)
+            .Select(e => new AssistantExchange(numbers.Hide(e.Question), numbers.Hide(e.Answer)))
+            .ToList();
     }
 
     private static string WriteAnswer(AssistantContent answer)
@@ -50,6 +53,7 @@ public class AssistantRecentTalk(IAssistantMessageStore store, AssistantMessageC
         [
             answer.Title,
             answer.Text,
+            answer.Draft,
             .. (answer.Lines ?? []).Select(l => l.Label is null ? l.Text : $"{l.Label}: {l.Text}")
         ];
 

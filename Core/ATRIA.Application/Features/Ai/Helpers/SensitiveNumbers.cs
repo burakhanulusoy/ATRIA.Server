@@ -2,26 +2,64 @@
 
 namespace ATRIA.Application.Features.Ai.Helpers;
 
-// Kişinin yazdığı metindeki T.C. kimlik, kart ve IBAN numaraları yapay zekâya gitmeden önce gizlenir.
-// Numaranın kontrol hanesine bakılır: telefon, sipariş numarası gibi başka sayılar gizlenmez.
-public static partial class SensitiveNumbers
+public enum SensitiveNumberKind
 {
-    // Hidden: gizlenen numaralar, gizlenme sırasıyla ("[gizli numara 1]" ilkidir)
-    public static (string Text, IReadOnlyList<string> Hidden) Hide(string text)
+    Iban = 1,
+    Card = 2,
+    Identity = 3   // T.C. kimlik
+}
+
+// Kişinin yazdığı metindeki T.C. kimlik, kart ve IBAN numaraları yapay zekâya gitmeden önce "[gizli numara 1]" olur,
+// hazırlanan yazıda geri konur. Numaranın kontrol hanesine bakılır: telefon, sipariş numarası gibi başka sayılar gizlenmez.
+// Her soru için BİR nesne kurulur: peş peşe soruda aynı numara her metinde aynı işareti alır. Hiçbir yere kaydedilmez.
+public partial class SensitiveNumbers
+{
+    private readonly List<(string Value, SensitiveNumberKind Kind)> hidden = [];
+
+    public string Hide(string text)
     {
-        var hidden = new List<string>();
+        string result = IbanPattern().Replace(text, match => Remember(match.Value, SensitiveNumberKind.Iban));
+        result = CardPattern().Replace(result, match =>
+            IsCardNumber(DigitsOf(match.Value)) ? Remember(match.Value, SensitiveNumberKind.Card) : match.Value);
 
-        string result = IbanPattern().Replace(text, HideMatch);
-        result = CardPattern().Replace(result, match => IsCardNumber(DigitsOf(match.Value)) ? HideMatch(match) : match.Value);
-        result = IdentityPattern().Replace(result, match => IsIdentityNumber(DigitsOf(match.Value)) ? HideMatch(match) : match.Value);
+        return IdentityPattern().Replace(result, match =>
+            IsIdentityNumber(DigitsOf(match.Value)) ? Remember(match.Value, SensitiveNumberKind.Identity) : match.Value);
+    }
 
-        return (result, hidden);
+    // Restored: metinde geçen ve geri konan numaraların türü
+    public (string Text, IReadOnlyList<SensitiveNumberKind> Restored) Restore(string text)
+    {
+        var restored = new List<SensitiveNumberKind>();
 
-        string HideMatch(Match match)
+        for (int i = 0; i < hidden.Count; i++)
         {
-            hidden.Add(match.Value);
-            return $"[gizli numara {hidden.Count}]";
+            string mark = MarkOf(i);
+            if (text.Contains(mark))
+            {
+                text = text.Replace(mark, hidden[i].Value);
+                restored.Add(hidden[i].Kind);
+            }
         }
+
+        return (text, restored);
+    }
+
+    private string Remember(string value, SensitiveNumberKind kind)
+    {
+        int index = hidden.FindIndex(h => h.Value == value);
+        if (index < 0)
+        {
+            hidden.Add((value, kind));
+            index = hidden.Count - 1;
+        }
+
+        return MarkOf(index);
+    }
+
+    // Talimatlarda (AssistantPrompts, MeetingMemoryPrompts) bu yazılışıyla geçer
+    private static string MarkOf(int index)
+    {
+        return $"[gizli numara {index + 1}]";
     }
 
     // TR + 24 rakam, arada boşluk olabilir

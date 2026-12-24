@@ -55,6 +55,8 @@ public class AssistantMessageCodec(IMessageEncryptor encryptor)
             content.Action,
             content.Sources ?? [],
             content.Suggestion,
+            content.Draft,
+            content.Note,
             content.CanRate,
             rating,
             message.CreatedAt,

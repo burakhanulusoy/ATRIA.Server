@@ -9,7 +9,9 @@ public record AssistantContent(
     IReadOnlyList<AssistantAction>? Sources = null,      // Cevabın dayandığı toplantılar
     AssistantSuggestion? Suggestion = null,
     bool CanRate = false,          // Altında 👍 ve 👎 görünür
-    bool UseInFollowUp = false);   // Peş peşe soruda yapay zekâya gidebilir. İzin ve görev cevaplarında HEP false.
+    bool UseInFollowUp = false,    // Peş peşe soruda yapay zekâya gidebilir. İzin ve görev cevaplarında HEP false.
+    string? Draft = null,          // Hazırlanan yazı: "Kopyala" düğmesi bunu kopyalar
+    string? Note = null);          // En altta küçük yazı: "IBAN yapay zekâya gönderilmedi..."
 
 
 
@@ -33,7 +35,8 @@ public enum AssistantActionKind
     RequestAiExtra = 6,
     OpenLeaveApprovals = 7,
     OpenPeople = 8,
-    OpenMeetingSummary = 9   // Sadece özet: tutanağı göremeyen kişi (GET /api/meetings/{targetId}/summary)
+    OpenMeetingSummary = 9,  // Sadece özet: tutanağı göremeyen kişi (GET /api/meetings/{targetId}/summary)
+    OpenAssistantHelp = 10   // "Neler yapabilirim?" penceresi (GET /api/assistant/help)
 }
 
 // Hazır düğmeler
