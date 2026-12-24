@@ -52,6 +52,18 @@ public static class LeaveEndpoints
             return response.ToHttpResult();
         });
 
+
+        // GET /api/leaves/advice?startDate=2027-01-12&endDate=2027-01-14
+        // NE YAPAR: Göndermeden önce bilinmesi gerekenler: o tarihlerde biten görevlerin ve departmandan izinliler.
+        //           Hiçbir şey kaydetmez, talebi engellemez. notes boşsa kutu gösterilmez.
+        // KİM: Her çalışan (kendi görevleri; iş arkadaşı için sadece ad ve tarih).
+        // ANGULAR: "Yeni talep" penceresinde tarih seçilince "Göndermeden önce bilmen gerekenler" kutusu.
+        leaves.MapGet("/advice", async (DateOnly startDate, DateOnly endDate, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new PreviewLeaveAdviceQuery(startDate, endDate), cancellationToken);
+            return response.ToHttpResult();
+        });
+
         // =====================================================================
         // LİSTELER VE TAKVİM
         // =====================================================================
@@ -116,6 +128,22 @@ public static class LeaveEndpoints
             var response = await mediator.Send(new GetLeaveDetailQuery(id), cancellationToken);
             return response.ToHttpResult();
         });
+
+
+
+
+        // GET /api/leaves/{id}/advice
+        // NE YAPAR: Karar vermeden önce bakılacaklar (tone: Good, Info, Warning). Yönetici adımında departmanın günlük
+        //           tablosu da gelir (table); İK adımında hak, tatil, başka talep ve şirket geneli kontrolleri.
+        // KİM: Talebin şu anki onaylayıcısı. Diğerleri 404.
+        // ANGULAR: İzin onayları > sağdaki detayda "Atria Asistan" kutusu.
+        leaves.MapGet("/{id:guid}/advice", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(new GetLeaveAdviceQuery(id), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
         // =====================================================================
         // ONAY VE RET
         // Kimin karar verebileceğini handler belirler (LeaveApproverResolver); buradaki policy sadece CompanyUser.

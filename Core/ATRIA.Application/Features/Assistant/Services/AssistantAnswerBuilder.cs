@@ -9,7 +9,7 @@ using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
-using System.Globalization;
+using static ATRIA.Application.Features.Leaves.Helpers.LeaveTexts;
 
 namespace ATRIA.Application.Features.Assistant.Services;
 
@@ -24,7 +24,6 @@ public class AssistantAnswerBuilder(
     private const int MaxTasks = 10;
     private const int MaxPeople = 5;
 
-    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     // user: soruyu soran kişi. Herkes sadece kendi iznini ve görevlerini öğrenir.
     public async Task<AssistantContent> BuildAsync(AssistantQuestion question, AppUser user, CancellationToken cancellationToken)
@@ -180,9 +179,5 @@ public class AssistantAnswerBuilder(
             lines.Take(MaxPeople).ToList());
     }
 
-    // "24 iş günü", "4,5 iş günü"
-    private static string FormatDays(decimal days)
-    {
-        return $"{days.ToString("0.##", Turkish)} iş günü";
-    }
+
 }

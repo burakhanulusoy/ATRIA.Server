@@ -12,11 +12,9 @@ public static class TurkishSuffix
     // "Zeynep Arslan'ın", "Gül Kara'nın", "Ayşe Koç'un"
     public static string Genitive(string name)
     {
-        char lastVowel = name.LastOrDefault(letter => Vowels.Contains(letter), 'i');
-
         // Son ünlüye göre: a/ı -> ın, e/i -> in, o/u -> un, ö/ü -> ün
         string suffix = "in";
-        switch (char.ToLower(lastVowel, Turkish))
+        switch (LastVowel(name))
         {
             case 'a':
             case 'ı':
@@ -33,7 +31,23 @@ public static class TurkishSuffix
         }
 
         // Ünlüyle bitiyorsa araya "n" girer: Kara'nın
-        bool endsWithVowel = name.Length > 0 && Vowels.Contains(name[^1]);
-        return endsWithVowel ? $"{name}'n{suffix}" : $"{name}'{suffix}";
+        return EndsWithVowel(name) ? $"{name}'n{suffix}" : $"{name}'{suffix}";
+    }
+
+    // "Zeynep Arslan'la", "Gül Kara'yla", "Ali Şen'le"
+    public static string With(string name)
+    {
+        string suffix = LastVowel(name) is 'a' or 'ı' or 'o' or 'u' ? "la" : "le";
+        return EndsWithVowel(name) ? $"{name}'y{suffix}" : $"{name}'{suffix}";
+    }
+
+    private static char LastVowel(string name)
+    {
+        return char.ToLower(name.LastOrDefault(letter => Vowels.Contains(letter), 'i'), Turkish);
+    }
+
+    private static bool EndsWithVowel(string name)
+    {
+        return name.Length > 0 && Vowels.Contains(name[^1]);
     }
 }

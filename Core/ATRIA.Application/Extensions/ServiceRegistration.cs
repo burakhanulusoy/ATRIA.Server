@@ -77,6 +77,7 @@ public static class ServiceRegistration
         // İzin onay akışının ortak parçaları. Scoped: içlerinde UserManager ve repository var (istek başına).
         services.AddScoped<LeaveApproverResolver>();      // "Talep kimin onayında?" kuralı (yetki + bildirim)
         services.AddScoped<LeaveHistoryFactory>();        // Geçmiş satırı (işlemi yapanın o anki adı ve rolüyle)
+        services.AddScoped<LeaveAdvisor>();               // İzin danışmanı: karar vermeden ve göndermeden önce bilinmesi gerekenler
         services.AddScoped<LeaveNotificationService>();   // Kime hangi e-posta, kime canlı sinyal
 
 
