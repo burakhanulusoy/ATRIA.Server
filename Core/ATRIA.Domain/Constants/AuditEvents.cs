@@ -68,6 +68,11 @@ public static class AuditEvents
     public static readonly AuditEventDefinition PeopleListExported = new("people.list_excel", AuditCategory.Viewing, AuditSeverity.Info, "Kişiler listesi indirildi");
     public static readonly AuditEventDefinition MeetingHistoryExported = new("meetings.history_excel", AuditCategory.Viewing, AuditSeverity.Info, "Toplantı kayıtları indirildi");
 
+
+    // Toplantı özeti: içeriği kayda yazılmaz
+    public static readonly AuditEventDefinition MeetingSummaryEdited = new("meetings.summary_edited", AuditCategory.Viewing, AuditSeverity.Info, "Toplantı özeti düzeltildi");
+    public static readonly AuditEventDefinition MeetingSummaryShared = new("meetings.summary_shared", AuditCategory.Viewing, AuditSeverity.Info, "Toplantı özeti paylaşıldı");
+
     public static readonly AuditEventDefinition AuditLogExported = new("audit.excel", AuditCategory.Viewing, AuditSeverity.Info, "İşlem kaydı indirildi");
 
     // ---------- GÜVENLİK ----------
@@ -150,10 +155,11 @@ public static class AuditEvents
         HolidayCreated, HolidayUpdated, HolidayDeleted, TurkeyHolidaysAdded,
         EmployeeDocumentViewed, LeaveDocumentViewed, PersonReportViewed, PersonReportDownloaded,
         CompanyReportPdfDownloaded, CompanyReportExcelDownloaded, LeaveLedgerDownloaded, PeopleListExported, MeetingHistoryExported, AuditLogExported,
+        MeetingSummaryEdited, MeetingSummaryShared,
         LoginSucceeded, LoginFailed, AccountLocked, AccountUnlocked, FailedLoginBurst, MultiAccountAttempt,
         InitialPasswordSet, InvalidToken, RefreshTokenReused, Forbidden, RateLimited, BotCheckFailed,
         PasswordChanged, EmailChanged, PhoneChanged, PhoneChangeScheduled, PhoneChangeCancelled, TrustedDeviceRemoved, BackupCodesCreated, BackupCodeUsed,
-             AiApiKeyChanged, AiModelChanged, AiLimitsChanged, AiStateChanged, AiExtraGranted, AiConsentChanged,
+        AiApiKeyChanged, AiModelChanged, AiLimitsChanged, AiStateChanged, AiExtraGranted, AiConsentChanged,
         VerificationFailed, SmsLimitReached, SmsPumpingSuspected,
         PasswordResetRequested, PasswordReset,
         SuspiciousActivityReported

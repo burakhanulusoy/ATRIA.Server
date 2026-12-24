@@ -22,7 +22,8 @@ public enum AssistantActionKind
     OpenMeetingMinutes = 5,
     RequestAiExtra = 6,
     OpenLeaveApprovals = 7,
-    OpenPeople = 8
+    OpenPeople = 8,
+    OpenMeetingSummary = 9   // Sadece özet: tutanağı göremeyen kişi (GET /api/meetings/{targetId}/summary)
 }
 
 // Hazır düğmeler

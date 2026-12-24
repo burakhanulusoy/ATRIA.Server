@@ -23,6 +23,13 @@ public interface IAssistantMessageStore
     Task<bool> UpdateContentIfUnreadAsync(Guid messageId, string content, CancellationToken cancellationToken = default);
     Task<bool> DeleteIfUnreadAsync(Guid messageId, CancellationToken cancellationToken = default);
 
+
+    // Bu tarihten sonra gönderilmiş, bu türdeki mesajlar
+    Task<List<AssistantMessage>> GetSinceAsync(Guid userId, AssistantMessageKind kind, DateTime createdSinceUtc, CancellationToken cancellationToken = default);
+
+    // Okunmuş olsa da değiştirir (özet düzeltildi)
+    Task UpdateContentAsync(Guid messageId, string content, CancellationToken cancellationToken = default);
+
     // Okunan mesaj sayısı
     Task<int> MarkReadAsync(Guid userId, long upToSequence, DateTime nowUtc, CancellationToken cancellationToken = default);
 

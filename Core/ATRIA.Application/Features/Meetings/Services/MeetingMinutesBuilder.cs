@@ -49,7 +49,7 @@ public class MeetingMinutesBuilder(
             DurationMinutes = MeetingHistoryDates.DurationMinutes(meeting.StartedAt, meeting.EndedAt),
             EndReason = meeting.EndReason,
             ShowsAllTaskEvents = showsAllEvents,
-            Summary = await summaryReader.FindAsync(meeting.Id),
+            Summary = await summaryReader.FindAsync(meeting, viewer.UserId, cancellationToken),
             Participants = BuildParticipants(participants),
             Tasks = tasks.Select(t => BuildTask(t, viewer, showsAllEvents, eventsByTask[t.Id].ToList(), today)).ToList()
         };

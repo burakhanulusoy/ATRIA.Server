@@ -73,6 +73,21 @@ public class AssistantMessageStore(AppDbContext context) : IAssistantMessageStor
     {
         return await Unread(messageId).ExecuteDeleteAsync(cancellationToken) > 0;
     }
+    public async Task<List<AssistantMessage>> GetSinceAsync(
+    Guid userId, AssistantMessageKind kind, DateTime createdSinceUtc, CancellationToken cancellationToken = default)
+    {
+        return await Messages(userId)
+            .AsNoTracking()
+            .Where(m => m.Kind == kind && m.CreatedAt >= createdSinceUtc)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task UpdateContentAsync(Guid messageId, string content, CancellationToken cancellationToken = default)
+    {
+        await AllCompanies()
+            .Where(m => m.Id == messageId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(m => m.Content, content), cancellationToken);
+    }
 
     public async Task<int> MarkReadAsync(Guid userId, long upToSequence, DateTime nowUtc, CancellationToken cancellationToken = default)
     {

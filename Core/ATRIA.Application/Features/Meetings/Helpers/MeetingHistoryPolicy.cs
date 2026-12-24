@@ -42,6 +42,22 @@ public static class MeetingHistoryPolicy
         return IsManagedDepartmentMeeting(meeting, viewer);
     }
 
+    // Sadece özeti görebilir mi? Tutanağı görebilen herkes ve özeti paylaşılan kişi (tutanağı ve görevleri göremez).
+    // meeting.Participants yüklü olmalı.
+    public static bool CanSeeSummary(Meeting meeting, MeetingHistoryViewer viewer)
+    {
+        MeetingParticipant? me = meeting.Participants.FirstOrDefault(p => p.UserId == viewer.UserId);
+
+        return meeting.Status == MeetingStatus.Ended
+            && (CanSee(meeting, viewer, me) || me?.SummarySharedAt is not null);
+    }
+
+    // Davet edildi (reddettiyse de) ama odaya hiç girmedi: tutanaktaki "davet edildi, katılmadı" ile aynı kural
+    public static bool IsAbsentInvitee(MeetingParticipant participant)
+    {
+        return participant.FirstJoinedAt is null && participant.InvitedById is not null;
+    }
+
     // Tutanakta görevlerin BÜTÜN olaylarını (red ve gerekçesi, iptal istekleri...) görebilir mi?
     // Müdür, İK, departman yöneticisi (kendi departmanının toplantısında), toplantıyı açan ve son yönetici.
     // Diğerleri sadece görevlerin son hâlini ve KENDİ görevlerinin olaylarını görür (OwnEvents).

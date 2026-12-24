@@ -106,6 +106,11 @@ public class MeetingNotePartStore(AppDbContext context) : IMeetingNotePartStore
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<bool> HasAnyAsync(Guid meetingId, CancellationToken cancellationToken = default)
+    {
+        return await context.MeetingNoteParts.AnyAsync(p => p.MeetingId == meetingId, cancellationToken);
+    }
+
     public async Task<bool> HasUnfinishedAsync(Guid meetingId, CancellationToken cancellationToken = default)
     {
         return await context.MeetingNoteParts
@@ -119,9 +124,13 @@ public class MeetingNotePartStore(AppDbContext context) : IMeetingNotePartStore
 
     public async Task<int> DeleteBeforeAsync(DateTime createdBeforeUtc, CancellationToken cancellationToken = default)
     {
+        IQueryable<Guid> expiredMeetingIds = context.MeetingNoteParts
+            .Where(p => p.CreatedAt < createdBeforeUtc)
+            .Select(p => p.MeetingId);
+
         return await context.MeetingNoteParts
             .IgnoreQueryFilters([QueryFilterNames.Company])
-            .Where(p => p.CreatedAt < createdBeforeUtc)
+            .Where(p => expiredMeetingIds.Contains(p.MeetingId))
             .ExecuteDeleteAsync(cancellationToken);
     }
 

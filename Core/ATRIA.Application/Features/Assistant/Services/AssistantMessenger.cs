@@ -53,6 +53,30 @@ public class AssistantMessenger(
         }
     }
 
+
+    // Gönderilmiş mesajı yeni içerikle değiştirir; ses ve bildirim olmaz. targetId: mesajın düğmesinin açtığı kayıt.
+    public async Task ReplaceAsync(Guid userId, AssistantMessageKind kind, Guid targetId, DateTime sentSince, AssistantContent content)
+    {
+        try
+        {
+            AssistantMessage? message = (await store.GetSinceAsync(userId, kind, sentSince))
+                .FirstOrDefault(m => codec.Read(m).Action?.TargetId == targetId);
+            if (message is null)
+            {
+                return;
+            }
+
+            await store.UpdateContentAsync(message.Id, codec.Write(content, userId));
+            await PublishAsync(userId, null);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Asistan mesajı güncellenemedi. Kişi: {UserId}, tür: {Kind}", userId, kind);
+        }
+    }
+
+
+
     // Kişinin bütün sekmelerine. newMessage boşsa yeni mesaj yok: okundu, temizlendi ya da bir mesaj değişti.
     public async Task PublishAsync(Guid userId, AssistantMessage? newMessage)
     {

@@ -12,4 +12,11 @@ public class MeetingSummary : CompanyEntity
 
     public string? Content { get; set; }       // Şifreli JSON (MeetingSummaryContent); sadece Ready iken dolu
     public DateTime? ReadyAt { get; set; }     // UTC. 24 saatlik düzeltme süresi buradan başlar.
+
+
+
+    // Toplantı yöneticisi düzelttiyse. Eski hâli saklanmaz.
+    public Guid? EditedById { get; set; }
+    public AppUser? EditedBy { get; set; }
+    public DateTime? EditedAt { get; set; }
 }

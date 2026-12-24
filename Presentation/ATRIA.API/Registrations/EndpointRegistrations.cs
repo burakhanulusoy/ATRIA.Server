@@ -37,6 +37,7 @@ public static class EndpointRegistrations
 
         app.MapMeetingEndpoints();
         app.MapMeetingNotesEndpoints();
+        app.MapMeetingSummaryEndpoints();
 
         app.MapCallEndpoints();
         app.MapReportEndpoints();

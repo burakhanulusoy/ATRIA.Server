@@ -28,10 +28,14 @@ public interface IMeetingNotePartStore
     // ---------- Özet ----------
     // Bütün parçalar, söyleniş sırasıyla
     Task<IReadOnlyList<MeetingSpeechRow>> GetSpeechAsync(Guid meetingId, CancellationToken cancellationToken = default);
+
+    Task<bool> HasAnyAsync(Guid meetingId, CancellationToken cancellationToken = default);
+
     Task<bool> HasUnfinishedAsync(Guid meetingId, CancellationToken cancellationToken = default);
     Task DeleteForMeetingAsync(Guid meetingId, CancellationToken cancellationToken = default);
 
-    // Saatlik iş, bütün şirketler
+    // Saatlik iş, bütün şirketler. Bir parçası eskiyen toplantının konuşması BÜTÜNÜYLE silinir:
+    // yarım metinden özet çıkmasın.
     Task<int> DeleteBeforeAsync(DateTime createdBeforeUtc, CancellationToken cancellationToken = default);
 }
 

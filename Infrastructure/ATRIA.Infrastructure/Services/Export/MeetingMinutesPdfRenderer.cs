@@ -193,7 +193,12 @@ public class MeetingMinutesPdfRenderer : IMeetingMinutesPdfRenderer
                 return;
             }
 
-            column.Item().Text($"Atria Asistan hazırladı, {AppTimeZone.ToTurkeyTime(summary.ReadyAt.Value):dd.MM.yyyy HH:mm}").FontSize(8).FontColor(Muted);
+            string source = summary.EditedAt is null
+     ? $"Atria Asistan hazırladı, {AppTimeZone.ToTurkeyTime(summary.ReadyAt.Value):dd.MM.yyyy HH:mm}"
+     : $"{summary.EditedByName} düzeltti, {AppTimeZone.ToTurkeyTime(summary.EditedAt.Value):dd.MM.yyyy HH:mm}";
+            column.Item().Text(source).FontSize(8).FontColor(Muted);
+
+
             column.Item().Text(summary.Overview).LineHeight(1.4f);
             ComposeSummaryList(column, "Alınan kararlar", summary.Decisions);
             ComposeSummaryList(column, "Konuşulan konular", summary.Topics);

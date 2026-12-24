@@ -13,5 +13,6 @@ public enum AuditTargetType
     IpAddress = 8,     // Bir IP adresi (aynı adresten yoğun giriş denemesi)
     ApiEndpoint = 9,   // Bir API adresi (yetkisiz işlem, geçersiz token, istek sınırı): "GET /api/audit-logs"
     SupportTicket = 10, // Destek talebi: "D-2026-000148"
-    AiSettings = 11    // Yapay zekâ anahtarı ya da bir işin modeli
+    AiSettings = 11,   // Yapay zekâ anahtarı ya da bir işin modeli
+    Meeting = 12       // Toplantının özeti
 }

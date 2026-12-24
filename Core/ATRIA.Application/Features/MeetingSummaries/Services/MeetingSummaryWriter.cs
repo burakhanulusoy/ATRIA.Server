@@ -2,8 +2,6 @@
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Features.Ai.Models;
-using ATRIA.Application.Features.Assistant.Helpers;
-using ATRIA.Application.Features.Assistant.Services;
 using ATRIA.Application.Features.MeetingNotes.Services;
 using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Application.Features.MeetingSummaries.Helpers;
@@ -21,8 +19,8 @@ public class MeetingSummaryWriter(
     MeetingNoteConsents consents,
     MeetingSummarizer summarizer,
     MeetingSummaryCodec codec,
+    MeetingSummaryMessenger messenger,
     IMessageEncryptor encryptor,
-    AssistantMessenger assistant,
     MeetingNotificationService notifications,
     IMeetingNotesScheduler scheduler,
     IUnitOfWork unitOfWork)
@@ -35,12 +33,8 @@ public class MeetingSummaryWriter(
     public async Task WriteAsync(Meeting meeting, MeetingSummary summary, int attempt, CancellationToken cancellationToken)
     {
         IReadOnlyList<MeetingSpeechRow> speech = await partStore.GetSpeechAsync(meeting.Id, cancellationToken);
-        List<MeetingMinutesTaskRow> tasks = (await meetingReadService.GetMinutesTasksAsync(meeting.Id, cancellationToken))
-            .Where(t => t.ReleasedAt is not null)
-            .ToList();
-
         AiAnswer<MeetingSummaryDraft> answer = await summarizer.SummarizeAsync(
-            meeting.CompanyId, await BuildTranscriptAsync(meeting, speech, tasks, cancellationToken), cancellationToken);
+            meeting.CompanyId, await BuildTranscriptAsync(meeting, speech, cancellationToken), cancellationToken);
 
         if (!answer.Succeeded)
         {
@@ -61,7 +55,7 @@ public class MeetingSummaryWriter(
             summary.Content = codec.Write(content, meeting.Id);
             summary.ReadyAt = DateTime.UtcNow;
             await SaveAsync(meeting, cancellationToken);
-            await SendAsync(meeting, content, tasks);
+            await messenger.SendReadyAsync(meeting, content, cancellationToken);
         }
 
         await partStore.DeleteForMeetingAsync(meeting.Id, cancellationToken);
@@ -69,15 +63,20 @@ public class MeetingSummaryWriter(
 
     // Net duyulmayan parça özete girmez
     private async Task<MeetingTranscript> BuildTranscriptAsync(
-        Meeting meeting, IReadOnlyList<MeetingSpeechRow> speech, List<MeetingMinutesTaskRow> tasks, CancellationToken cancellationToken)
+        Meeting meeting, IReadOnlyList<MeetingSpeechRow> speech, CancellationToken cancellationToken)
     {
         List<SpokenLine> lines = speech
             .Where(s => s.EncryptedText is not null && !s.IsUnclear)
             .Select(s => new SpokenLine(s.SpeakerName, s.SpokenAt, encryptor.Decrypt(s.EncryptedText!, meeting.Id)))
             .ToList();
 
+        List<string> taskTitles = (await meetingReadService.GetMinutesTasksAsync(meeting.Id, cancellationToken))
+            .Where(t => t.ReleasedAt is not null)
+            .Select(t => t.Title)
+            .ToList();
+
         IReadOnlyList<string> participants = await partStore.GetParticipantNamesAsync(meeting.Id, cancellationToken);
-        return new MeetingTranscript(meeting.Title, participants, tasks.Select(t => t.Title).ToList(), lines);
+        return new MeetingTranscript(meeting.Title, participants, taskTitles, lines);
     }
 
     private async Task<MeetingSummaryContent> AddWarningsAsync(Meeting meeting, MeetingSummaryDraft draft, IReadOnlyList<MeetingSpeechRow> speech)
@@ -87,20 +86,6 @@ public class MeetingSummaryWriter(
             meeting, session, await consents.GetCurrentAsync(meeting.Id), speech);
 
         return new MeetingSummaryContent(draft.Overview, draft.Decisions, draft.Topics, draft.OpenIssues, warnings);
-    }
-
-    // Toplantıya girmiş herkese; çıkarılana gitmez. Herkes kendi görevini görür.
-    private async Task SendAsync(Meeting meeting, MeetingSummaryContent content, List<MeetingMinutesTaskRow> tasks)
-    {
-        IEnumerable<MeetingParticipant> attendees = meeting.Participants
-            .Where(p => p.FirstJoinedAt is not null && p.Status != MeetingParticipantStatus.Removed);
-
-        foreach (MeetingParticipant attendee in attendees)
-        {
-            List<MeetingMinutesTaskRow> ownTasks = tasks.Where(t => t.AssigneeId == attendee.UserId).ToList();
-            await assistant.SendAsync(meeting.CompanyId, attendee.UserId, AssistantMessageKind.MeetingSummary,
-                AssistantTexts.MeetingSummaryReady(meeting, content, ownTasks));
-        }
     }
 
     // Son denemede de olmadıysa sadece toplantı yöneticisine haber verilir. Konuşma metni silinmez: yeniden denenebilir.
@@ -114,8 +99,7 @@ public class MeetingSummaryWriter(
 
         summary.Status = MeetingSummaryStatus.Failed;
         await SaveAsync(meeting, cancellationToken);
-        await assistant.SendAsync(meeting.CompanyId, meeting.OwnerId, AssistantMessageKind.MeetingSummaryFailed,
-            AssistantTexts.MeetingSummaryFailed(meeting));
+        await messenger.SendFailedAsync(meeting);
     }
 
     // Tutanağı açık olanların ekranı yenilensin

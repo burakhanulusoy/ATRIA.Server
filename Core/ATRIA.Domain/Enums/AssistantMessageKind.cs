@@ -13,5 +13,6 @@ public enum AssistantMessageKind
     AiExtraGranted = 8,         // Müdüre: ek hak açıldı
     MorningSummary = 9,         // Mesai başında: görevler, onaylar, (İK) biten belgeler
     MeetingSummary = 10,        // Toplantıya katılana: özet ve kendi görevleri
-    MeetingSummaryFailed = 11   // Toplantı yöneticisine: özet çıkarılamadı
+    MeetingSummaryFailed = 11,  // Toplantı yöneticisine: özet çıkarılamadı
+    MeetingSummaryShared = 12   // Davet edilip gelmeyene: yönetici özeti paylaştı
 }

@@ -17,6 +17,9 @@ public class MeetingParticipant : CompanyEntity
     public MeetingParticipantStatus Status { get; set; }
     public Guid? InvitedById { get; set; }            // Davetle geldiyse davet eden
 
+    // Davet edilip gelmedi, toplantı yöneticisi özeti onunla paylaştı (UTC)
+    public DateTime? SummarySharedAt { get; set; }
+
     // ---------- Bağlantı (LiveKit webhook'larından) ----------
     public bool IsConnected { get; set; }             // Şu an odaya bağlı mı
     public DateTime? FirstJoinedAt { get; set; }      // İlk bağlandığı an (UTC)

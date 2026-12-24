@@ -258,6 +258,8 @@ public static class ServiceRegistration
         services.AddScoped<MeetingSummaryWriter>();        // Özeti kaydeder, katılanlara gönderir, konuşmayı siler
         services.AddScoped<MeetingSummaryReader>();        // Tutanak ve PDF için
         services.AddScoped<MeetingSummaryCodec>();         // İçeriğin şifrelenmesi
+        services.AddScoped<MeetingSummaryMessenger>();     // Özetin Asistan mesajları: kime gider, düzeltilince nasıl değişir
+        services.AddScoped<MeetingSummaryOwnerGuard>();    // Düzeltme, paylaşma, yeniden deneme: sadece toplantı yöneticisi
         services.AddScoped<MeetingSummaryJob>();           // Toplantı bitince çalışır
 
 

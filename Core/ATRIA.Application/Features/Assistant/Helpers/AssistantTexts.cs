@@ -86,6 +86,16 @@ public static class AssistantTexts
             Action: new AssistantAction(AssistantActionKind.OpenMeetingMinutes, "Tutanağı aç", meeting.Id));
     }
 
+    public static AssistantContent MeetingSummaryShared(Meeting meeting, string sharedByFirstName)
+    {
+        DateOnly date = DateOnly.FromDateTime(AppTimeZone.ToTurkeyTime(meeting.StartedAt));
+
+        return new AssistantContent(
+            $"{sharedByFirstName} seninle bir özet paylaştı",
+            $"{meeting.Title}, {AssistantDates.DayName(date)}. Katılamadığın toplantıda alınan kararlar ve açık kalan konular.",
+            Action: new AssistantAction(AssistantActionKind.OpenMeetingSummary, "Özeti oku", meeting.Id));
+    }
+
     // "Sprint Planlama toplantısının"; adında zaten geçiyorsa tekrarlanmaz: "Haftalık ekip toplantısının"
     private static string MeetingName(Meeting meeting)
     {

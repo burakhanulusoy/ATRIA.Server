@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224131845_mig_meeting_summary";
+    public override string LastMigrationId => "20261224153743_mig_meeting_summary_edit";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2131,6 +2131,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
 
+                b.Property<DateTime?>("SummarySharedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -2167,6 +2170,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("DeletedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<DateTime?>("EditedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("EditedById")
+                    .HasColumnType("uuid");
+
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("boolean");
 
@@ -2184,9 +2193,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
                 b.HasKey("Id");
 
                 b.HasIndex("CompanyId");
+
+                b.HasIndex("EditedById");
 
                 b.HasIndex("MeetingId")
                     .IsUnique();
@@ -3733,6 +3750,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
+                b.HasOne("ATRIA.Domain.Entities.AppUser", "EditedBy")
+                    .WithMany()
+                    .HasForeignKey("EditedById")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("ATRIA.Domain.Entities.Meeting", null)
                     .WithMany()
                     .HasForeignKey("MeetingId")
@@ -3740,6 +3762,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Company");
+
+                b.Navigation("EditedBy");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Message", b =>
