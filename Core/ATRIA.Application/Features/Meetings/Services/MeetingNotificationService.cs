@@ -201,17 +201,6 @@ public class MeetingNotificationService(
         }
     }
 
-    public async Task TasksAutoCancelledAsync(Meeting meeting, int cancelledCount)
-    {
-        try
-        {
-            await notifier.TasksAutoCancelledAsync(meeting.OwnerId, new MeetingTasksAutoCancelledMessage(meeting.Id, meeting.Title, cancelledCount));
-        }
-        catch (Exception exception)
-        {
-            logger.LogError(exception, "Görev iptali bildirimi gönderilemedi. Toplantı: {MeetingId}", meeting.Id);
-        }
-    }
 
 
     // Kişiler odaya girdi/çıktı: ofisteki "Toplantıda" durumları güncellensin

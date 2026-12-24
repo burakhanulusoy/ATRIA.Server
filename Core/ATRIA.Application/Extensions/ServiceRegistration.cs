@@ -1,5 +1,7 @@
 ﻿using ATRIA.Application.Behaviors;
 using ATRIA.Application.Features.Ai.Services;
+using ATRIA.Application.Features.Assistant.Jobs;
+using ATRIA.Application.Features.Assistant.Services;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Features.Calls.Jobs;
@@ -224,6 +226,12 @@ public static class ServiceRegistration
         services.AddScoped<CompanyAiConsentService>();     // Müdürün kararı
 
 
+        // Atria Asistan
+        services.AddScoped<AssistantMessageCodec>();       // İçeriğin şifrelenmesi ve ekrana çevrilmesi
+        services.AddScoped<AssistantMessenger>();          // Diğer modüllerin Asistan'dan mesaj gönderdiği yer
+        services.AddScoped<TaskApprovalMessenger>();       // Onay bekleyen görevler, kişi başına tek mesajda
+        services.AddScoped<AssistantAnswerBuilder>();      // Hazır düğmelerin cevapları
+        services.AddScoped<AssistantCleanupJob>();         // Her gece 02:00: 90 günü geçen mesajları sil
 
 
         return services;

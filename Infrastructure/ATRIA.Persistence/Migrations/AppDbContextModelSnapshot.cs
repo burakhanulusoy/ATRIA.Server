@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223210705_mig_ai_company_limits";
+    public override string LastMigrationId => "20261224074308_mig_assistant";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -505,6 +505,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("AccessFailedCount")
                     .HasColumnType("integer");
 
+                b.Property<bool>("AssistantMuted")
+                    .HasColumnType("boolean");
+
                 b.Property<string>("ChosenStatus")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
@@ -676,6 +679,64 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("\"DeskGroupId\" IS NOT NULL");
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AssistantMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("AboutUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<DateTime?>("ReadAt")
+                    .HasColumnType("timestamp with time zone");
+
+                var sequence = b.Property<long>("Sequence")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(sequence);
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AboutUserId");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("CreatedAt");
+
+                b.HasIndex("UserId", "Sequence");
+
+                b.ToTable("AssistantMessages");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.AuditLog", b =>
@@ -2905,6 +2966,28 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Department");
 
                 b.Navigation("DeskGroup");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AssistantMessage", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("AboutUserId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.AuditLog", b =>

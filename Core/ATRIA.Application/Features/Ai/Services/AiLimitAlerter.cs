@@ -3,6 +3,8 @@ using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Ai.Helpers;
 using ATRIA.Application.Features.Ai.Models;
+using ATRIA.Application.Features.Assistant.Helpers;
+using ATRIA.Application.Features.Assistant.Services;
 using ATRIA.Application.Options;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -13,6 +15,7 @@ using System.Globalization;
 namespace ATRIA.Application.Features.Ai.Services;
 
 // Her masraftan sonra sınırlara bakar ve uygulama sahibine e-posta gönderir: %80, %100, birden artan harcama, toplam sınır.
+// %80 ve %100'de müdüre de Atria Asistan'dan yazılır (tutar yazılmaz, sadece yüzde).
 // Şirketi durdurmak buranın işi değil: sınır dolunca CompanyAiAccess kendiliğinden "LimitReached" der.
 public class AiLimitAlerter(
     CompanyAiAccess access,
@@ -21,6 +24,7 @@ public class AiLimitAlerter(
     IRepository<AiLimitAlert> alertRepository,
     IUnitOfWork unitOfWork,
     IEmailQueue emailQueue,
+    AssistantMessenger assistant,
     IOptions<SystemHealthOptions> healthOptions,
     ILogger<AiLimitAlerter> logger)
 {
@@ -45,17 +49,28 @@ public class AiLimitAlerter(
 
         if (state.PercentUsed >= 100)
         {
-            await SendOnceAsync(state.Company.Id, AiLimitAlertKind.LimitReached, AiMonth.Current(), state.LimitUsd, name, state.SpentUsd,
+            bool isFirst = await SendOnceAsync(state.Company.Id, AiLimitAlertKind.LimitReached, AiMonth.Current(), state.LimitUsd, name, state.SpentUsd,
                 title: $"{name} yapay zekâ sınırını doldurdu",
                 intro: "Şirketin yapay zekâsı ay sonuna kadar durdu. Süren toplantının özeti yine çıkar.",
                 whatNow: "İsterseniz bu ay için ek hak verebilirsiniz. Ek hak verince yapay zekâ hemen açılır.");
+
+            if (isFirst)
+            {
+                await assistant.SendToManagersAsync(state.Company.Id, AssistantMessageKind.AiLimitReached, AssistantTexts.AiLimitReached(state.RenewsOn));
+            }
         }
         else if (state.PercentUsed >= CompanyAiState.WarningPercent)
         {
-            await SendOnceAsync(state.Company.Id, AiLimitAlertKind.EightyPercent, AiMonth.Current(), state.LimitUsd, name, state.SpentUsd,
+            bool isFirst = await SendOnceAsync(state.Company.Id, AiLimitAlertKind.EightyPercent, AiMonth.Current(), state.LimitUsd, name, state.SpentUsd,
                 title: $"{name} yapay zekâ sınırına yaklaştı (%{state.PercentUsed})",
                 intro: "Sınır dolunca şirketin yapay zekâsı ay sonuna kadar durur.",
                 whatNow: "Yapmanız gereken bir şey yok. Sınır dolunca bir e-posta daha gelecek.");
+
+            if (isFirst)
+            {
+                await assistant.SendToManagersAsync(state.Company.Id, AssistantMessageKind.AiLimitWarning,
+                    AssistantTexts.AiLimitWarning(state.PercentUsed, state.RenewsOn));
+            }
         }
     }
 
@@ -89,25 +104,26 @@ public class AiLimitAlerter(
             whatNow: "İsterseniz masraflar sayfasından şirketleri tek tek ya da hepsini birden durdurabilirsiniz.");
     }
 
-    private async Task SendOnceAsync(
+    // Bu uyarı bu dönem için daha önce verildiyse false döner
+    private async Task<bool> SendOnceAsync(
         Guid? companyId, AiLimitAlertKind kind, DateOnly period, decimal limitUsd, string companyText, decimal spentUsd,
         string title, string intro, string whatNow)
     {
         if (await alertRepository.AnyAsync(a => a.CompanyId == companyId && a.Kind == kind && a.Period == period && a.LimitUsd == limitUsd))
         {
-            return;
+            return false;
         }
+
+        // Önce kayıt: aynı anda iki istek gelirse benzersiz indeks ikincisini durdurur, uyarı tek kez gider
+        alertRepository.Add(new AiLimitAlert { CompanyId = companyId, Kind = kind, Period = period, LimitUsd = limitUsd });
+        await unitOfWork.SaveChangesAsync();
 
         string? toEmail = healthOptions.Value.AlertEmail;
         if (string.IsNullOrWhiteSpace(toEmail))
         {
-            logger.LogWarning("Yapay zekâ sınır uyarısı gönderilmedi: Secrets.json'da 'SystemHealth:AlertEmail' yok.");
-            return;
+            logger.LogWarning("Yapay zekâ sınır uyarısının e-postası gönderilmedi: Secrets.json'da 'SystemHealth:AlertEmail' yok.");
+            return true;
         }
-
-        // Önce kayıt: aynı anda iki istek gelirse benzersiz indeks ikincisini durdurur, tek e-posta gider
-        alertRepository.Add(new AiLimitAlert { CompanyId = companyId, Kind = kind, Period = period, LimitUsd = limitUsd });
-        await unitOfWork.SaveChangesAsync();
 
         var email = new AiLimitEmail(
             ToEmail: toEmail.Trim(),
@@ -120,5 +136,6 @@ public class AiLimitAlerter(
             WhatNowText: whatNow);
 
         emailQueue.Enqueue(service => service.SendAiLimitAsync(email, CancellationToken.None));
+        return true;
     }
 }

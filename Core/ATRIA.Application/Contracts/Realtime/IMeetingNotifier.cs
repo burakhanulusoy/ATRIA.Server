@@ -24,5 +24,4 @@ public interface IMeetingNotifier
 
     Task OwnerChangedAsync(IReadOnlyCollection<Guid> userIds, MeetingOwnerChangedMessage message);
     Task TasksChangedAsync(IReadOnlyCollection<Guid> userIds, MeetingTasksChangedMessage message);
-    Task TasksAutoCancelledAsync(Guid userId, MeetingTasksAutoCancelledMessage message);
 }

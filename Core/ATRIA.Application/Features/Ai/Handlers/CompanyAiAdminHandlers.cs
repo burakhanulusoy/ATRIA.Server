@@ -2,11 +2,15 @@
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Ai.Commands;
 using ATRIA.Application.Features.Ai.Helpers;
+using ATRIA.Application.Features.Ai.Models;
 using ATRIA.Application.Features.Ai.Queries;
 using ATRIA.Application.Features.Ai.Results;
 using ATRIA.Application.Features.Ai.Services;
+using ATRIA.Application.Features.Assistant.Helpers;
+using ATRIA.Application.Features.Assistant.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using MediatR;
 using System.Globalization;
 
@@ -105,7 +109,7 @@ public class SetCompanyAiLimitHandler(CompanyAiAdmin admin) : IRequestHandler<Se
     }
 }
 
-public class GrantAiExtraHandler(CompanyAiAdmin admin, IRepository<AiExtraAllowance> extraRepository)
+public class GrantAiExtraHandler(CompanyAiAdmin admin, IRepository<AiExtraAllowance> extraRepository, AssistantMessenger assistant)
     : IRequestHandler<GrantAiExtraCommand, BaseResult<CompanyAiDetailResult>>
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -113,9 +117,9 @@ public class GrantAiExtraHandler(CompanyAiAdmin admin, IRepository<AiExtraAllowa
     public async Task<BaseResult<CompanyAiDetailResult>> Handle(GrantAiExtraCommand request, CancellationToken cancellationToken)
     {
         DateOnly month = AiMonth.Current();
-        string lastDay = month.AddMonths(1).AddDays(-1).ToString("d MMMM yyyy", Turkish);
+        DateOnly lastDay = month.AddMonths(1).AddDays(-1);
 
-        return await admin.ChangeAsync(request.CompanyId, setting =>
+        BaseResult<CompanyAiDetailResult> result = await admin.ChangeAsync(request.CompanyId, setting =>
         {
             if (setting.EnabledAt is null)
             {
@@ -126,6 +130,14 @@ public class GrantAiExtraHandler(CompanyAiAdmin admin, IRepository<AiExtraAllowa
             setting.ExtraRequestTicketId = null;
             extraRepository.Add(new AiExtraAllowance { CompanyId = request.CompanyId, Month = month, AmountUsd = request.AmountUsd });
             return null;
-        }, AuditEvents.AiExtraGranted, $"{lastDay} gününe kadar geçerli", cancellationToken);
+        }, AuditEvents.AiExtraGranted, $"{lastDay.ToString("d MMMM yyyy", Turkish)} gününe kadar geçerli", cancellationToken);
+
+        if (result.IsSuccessful)
+        {
+            bool isActive = result.Data!.Status == CompanyAiStatus.Active;
+            await assistant.SendToManagersAsync(request.CompanyId, AssistantMessageKind.AiExtraGranted, AssistantTexts.AiExtraGranted(lastDay, isActive));
+        }
+
+        return result;
     }
 }

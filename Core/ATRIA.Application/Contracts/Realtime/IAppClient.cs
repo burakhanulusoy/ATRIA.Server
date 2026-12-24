@@ -74,10 +74,6 @@ public interface IAppClient
     // yanıt bekleyen görev varsa "Onaylıyorum / Reddet" penceresini, yöneticiyse iptal isteği penceresini açar.
     Task MeetingTasksChanged(MeetingTasksChangedMessage message);
 
-    // (Toplantının yöneticisine) Toplantı otomatik kapandı; yanıt alınamayan görevler iptal oldu.
-    // Şimdilik sadece canlı bildirim; Atria Asistan gelince kalıcı mesaj olacak.
-    Task MeetingTasksAutoCancelled(MeetingTasksAutoCancelledMessage message);
-
     // ---------- GÖREV ONAYI ----------
     // (Onaylayıcılara) Onay bekleyen görev listesi değişti: biri "Yaptım" dedi, geri aldı ya da başka bir onaylayıcı karar verdi.
     // Angular "Onay bekleyen görevler" listesini ve sayacını API'den yeniden ister.
@@ -113,6 +109,11 @@ public interface IAppClient
     // menüdeki sayıyı API'den yeniden ister. İç notta gönderilmez.
     Task SupportTicketChanged(SupportTicketChangedMessage message);
 
+    // ---------- ATRIA ASİSTAN ----------
+    // (Sohbetin sahibine) Asistan sohbeti değişti. Angular rozeti unreadCount yapar, sohbet açıksa mesajları yeniden ister.
+    // newMessageTitle doluysa yeni mesaj gelmiştir: sessizde değilse ses çalar ve masaüstü bildirimi çıkar.
+    Task AssistantChanged(AssistantChangedMessage message);
+
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }
@@ -147,7 +148,6 @@ public record MeetingChatMessage(Guid MeetingId, Guid MessageId, Guid SenderId, 
 public record MeetingOwnerChangedMessage(Guid MeetingId, Guid NewOwnerId, string NewOwnerName, string PreviousOwnerName, MeetingOwnerChangeReason Reason);
 
 public record MeetingTasksChangedMessage(Guid MeetingId);
-public record MeetingTasksAutoCancelledMessage(Guid MeetingId, string Title, int CancelledCount);
 
 
 // ---------- BİREBİR ARAMA ----------
@@ -161,3 +161,5 @@ public record AccountSecuredMessage(Guid UserId);
 // ---------- DESTEK ----------
 public record SupportTicketChangedMessage(Guid TicketId);   // OwnerHub da aynısını gönderir
 
+// ---------- ATRIA ASİSTAN ----------
+public record AssistantChangedMessage(int UnreadCount, string? NewMessageTitle, string? NewMessageText);

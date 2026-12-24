@@ -1,4 +1,5 @@
 ﻿using ATRIA.API.Endpoints.Admin;
+using ATRIA.API.Endpoints.Assistant;
 using ATRIA.API.Endpoints.AuditLogs;
 using ATRIA.API.Endpoints.Auth;
 using ATRIA.API.Endpoints.Calls;
@@ -42,6 +43,7 @@ public static class EndpointRegistrations
         app.MapAdminAiEndpoints();
         app.MapSupportEndpoints();
 
+        app.MapAssistantEndpoints();
 
 
 

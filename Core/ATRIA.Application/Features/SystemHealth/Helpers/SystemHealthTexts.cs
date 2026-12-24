@@ -19,6 +19,7 @@ public static class SystemHealthTexts
         new("activity-summary-nightly", new JobText("Aktiflik özeti", "Raporların günlük özetini çıkarır")),
         new("company-subscription-nightly", new JobText("Abonelik kontrolü", "Süresi biten şirketleri bulur")),
         new("support-tickets-nightly", new JobText("Destek talepleri", "Yazılmayanları çözer, eskileri siler")),
+        new("assistant-messages-nightly", new JobText("Asistan mesajları", "90 günü geçenleri siler")),
         new("public-holidays-yearly", new JobText("Resmî tatiller", "Gelecek yılın tatillerini ekler"))
     ];
 

@@ -1,0 +1,32 @@
+﻿namespace ATRIA.Application.Features.Assistant.Models;
+
+// Bir Asistan mesajının içeriği. Metinleri backend yazar, Angular sadece çizer. Veritabanında şifreli JSON olarak durur.
+public record AssistantContent(
+    string Title,
+    string? Text = null,
+    IReadOnlyList<AssistantLine>? Lines = null,
+    AssistantAction? Action = null);
+
+// Label: soldaki küçük başlık ("Gecikti", "Yıllık hak"). TaskId doluysa satıra tıklayınca görev açılır.
+public record AssistantLine(string Text, string? Label = null, Guid? TaskId = null);
+
+// Mesajın düğmesi. TargetId: açılacak görev ya da toplantı.
+public record AssistantAction(AssistantActionKind Kind, string Label, Guid? TargetId = null);
+
+public enum AssistantActionKind
+{
+    OpenMyLeaves = 1,
+    OpenMyTasks = 2,
+    OpenTask = 3,
+    OpenTaskApprovals = 4,
+    OpenMeetingMinutes = 5,
+    RequestAiExtra = 6
+}
+
+// Hazır düğmeler
+public enum AssistantQuestion
+{
+    LeaveBalance = 1,   // "Kaç gün iznim kaldı?"
+    WeekTasks = 2,      // "Bu hafta görevlerim ne?"
+    OnLeaveToday = 3    // "Bugün kim izinli?"
+}

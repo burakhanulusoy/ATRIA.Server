@@ -1,0 +1,14 @@
+﻿namespace ATRIA.Domain.Enums;
+
+// Atria Asistan sohbetindeki mesajın türü. Angular karta göre çizer; Question kişinin kendi balonudur.
+public enum AssistantMessageKind
+{
+    Question = 1,               // Kişinin sorusu (şimdilik hazır düğmeler)
+    Answer = 2,
+    TaskAwaitingApproval = 3,   // Onaylayıcıya: "Ahmet Yılmaz 2 görevi bitirdi"
+    TaskReturned = 4,           // Kişiye: görevi geri gönderildi
+    MeetingTasksCancelled = 5,  // Toplantı yöneticisine: toplantı kendiliğinden kapandı, görevler iptal oldu
+    AiLimitWarning = 6,         // Müdüre: yapay zekâ hakkının %80'i kullanıldı
+    AiLimitReached = 7,         // Müdüre: hak doldu
+    AiExtraGranted = 8          // Müdüre: ek hak açıldı
+}

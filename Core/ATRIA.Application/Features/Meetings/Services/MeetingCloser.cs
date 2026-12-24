@@ -1,4 +1,6 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.Assistant.Helpers;
+using ATRIA.Application.Features.Assistant.Services;
 using ATRIA.Application.Features.Meetings.Helpers;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -16,6 +18,7 @@ public class MeetingCloser(
     IRepository<WorkTask> taskRepository,
     WorkTaskHistoryWriter history,
     MeetingNotificationService notifications,
+    AssistantMessenger assistant,
     IUnitOfWork unitOfWork,
     ILogger<MeetingCloser> logger)
 {
@@ -64,7 +67,9 @@ public class MeetingCloser(
         await notifications.PresenceChangedAsync(meeting.CompanyId, disconnectedIds);
         if (cancelledTaskCount > 0)
         {
-            await notifications.TasksAutoCancelledAsync(meeting, cancelledTaskCount);
+            // Kalıcı mesaj: yönetici o an çevrimiçi olmasa da görür
+            await assistant.SendAsync(meeting.CompanyId, meeting.OwnerId, AssistantMessageKind.MeetingTasksCancelled,
+                AssistantTexts.MeetingTasksCancelled(meeting, cancelledTaskCount));
         }
 
         return true;

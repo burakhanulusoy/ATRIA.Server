@@ -86,6 +86,8 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     public bool DesktopNotificationsEnabled { get; set; } = true;  // Sekme arka plandayken de bildirim
 
 
+    public bool AssistantMuted { get; set; }   // Atria Asistan sohbeti sessizde: mesaj gelir, ses ve bildirim olmaz
+
     // Kişinin KENDİ seçtiği durum (Müsait / Meşgul / Sahada). Veritabanında durur: sunucu yeniden başlasa da kaybolmaz.
     // Ekranda görünen durum bundan ve canlı bilgilerden hesaplanır (bağlı değilse Çevrimdışı, toplantıdaysa Toplantıda...).
     public PresenceStatus ChosenStatus { get; set; } = PresenceStatus.Available;

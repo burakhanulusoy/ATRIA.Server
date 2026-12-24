@@ -82,7 +82,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<AiExtraAllowance> AiExtraAllowances { get { return Set<AiExtraAllowance>(); } }  // Aylık ek haklar
     public DbSet<AiLimitAlert> AiLimitAlerts { get { return Set<AiLimitAlert>(); } }              // Gönderilmiş harcama uyarıları
 
-
+    public DbSet<AssistantMessage> AssistantMessages { get { return Set<AssistantMessage>(); } }  // Atria Asistan sohbetleri (şifreli)
     public DbSet<ActivityEvent> ActivityEvents { get { return Set<ActivityEvent>(); } }
     public DbSet<ActivityDailySummary> ActivityDailySummaries { get { return Set<ActivityDailySummary>(); } }
 
