@@ -4,6 +4,7 @@ using ATRIA.Application.Features.Ai.Models;
 using ATRIA.Application.Features.Ai.Services;
 using ATRIA.Application.Features.Assistant.Helpers;
 using ATRIA.Application.Features.Assistant.Models;
+using ATRIA.Application.Features.MeetingMemories.Models;
 using ATRIA.Application.Features.MeetingMemories.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -13,47 +14,69 @@ namespace ATRIA.Application.Features.Assistant.Services;
 
 // Yazarak sorulan sorunun cevabı. Yapay zekâ önce sadece sorunun TÜRÜNÜ bulur, sonra:
 //   - İzin, görev, bugün kim izinli: cevabı kod yazar, bu bilgiler yapay zekâya gitmez.
-//   - Toplantı: MeetingQuestionAnswerer, sadece soranın görebildiği özetlerden.
+//   - Belli bir konu: MeetingQuestionAnswerer, sadece soranın görebildiği özetlerden.
+//   - Bir dönemin kararları, açık konular, son toplantı: MeetingListAnswerer, özetlerden kodla.
 //   - Kapsam dışı: hazır cümle.
-public class AssistantTextAnswerer(AiClient aiClient, AssistantAnswerBuilder recordAnswers, MeetingQuestionAnswerer meetingAnswers)
+public class AssistantTextAnswerer(
+    AiClient aiClient,
+    AssistantRecentTalk recentTalk,
+    AssistantAnswerBuilder recordAnswers,
+    MeetingQuestionAnswerer meetingAnswers,
+    MeetingListAnswerer meetingLists)
 {
     public async Task<AiAnswer<AssistantContent>> AnswerAsync(string text, AppUser user, CancellationToken cancellationToken)
     {
         string safeText = SensitiveNumbers.Hide(text).Text;
+        IReadOnlyList<AssistantExchange> previous = await recentTalk.GetAsync(user.Id, cancellationToken);
 
-        AiAnswer<AssistantReading> reading = await aiClient.GenerateAsync<AssistantReading>(AiJob.Assistant, user.CompanyId,
-            new AiGenerationRequest(AssistantPrompts.Reading, AssistantPrompts.WriteMessage(safeText, user.FullName), "message_reading", ReadingSchema()),
+        AiAnswer<AssistantReading> answer = await aiClient.GenerateAsync<AssistantReading>(AiJob.Assistant, user.CompanyId,
+            new AiGenerationRequest(AssistantPrompts.Reading,
+                AssistantPrompts.WriteMessage(safeText, user.FullName, previous), "message_reading", ReadingSchema()),
             cancellationToken: cancellationToken);
-        if (!reading.Succeeded)
+        if (!answer.Succeeded)
         {
-            return new AiAnswer<AssistantContent>(null, reading.Failure);
+            return new AiAnswer<AssistantContent>(null, answer.Failure);
         }
 
-        (AssistantIntent intent, string search) = reading.Value!;
-        switch (intent)
+        AssistantReading reading = answer.Value!;
+        MeetingPeriod period = MeetingPeriod.Parse(reading.From, reading.To);
+
+        switch (reading.Intent)
         {
             case AssistantIntent.Meetings:
-                return await meetingAnswers.AnswerAsync(
-                    safeText, string.IsNullOrWhiteSpace(search) ? safeText : search, user, cancellationToken);
+                // Önceki konuşma yoksa kişinin kendi cümlesi kullanılır: yapay zekânın yeniden yazması gerekmez
+                string question = previous.Count == 0 || string.IsNullOrWhiteSpace(reading.Question) ? safeText : reading.Question;
+                string search = string.IsNullOrWhiteSpace(reading.Search) ? question : reading.Search;
+                return await meetingAnswers.AnswerAsync(question, search, user, cancellationToken);
+            case AssistantIntent.MeetingDecisions:
+                return Answered(await meetingLists.ListDecisionsAsync(period, cancellationToken));
+            case AssistantIntent.OpenIssues:
+                return Answered(await meetingLists.ListOpenIssuesAsync(period, cancellationToken));
+            case AssistantIntent.LastMeeting:
+                return Answered(await recordAnswers.BuildAsync(AssistantQuestion.LastMeeting, user, cancellationToken));
             case AssistantIntent.MyLeaveBalance:
-                return await FromRecordsAsync(AssistantQuestion.LeaveBalance, user, cancellationToken);
+                return Answered(await recordAnswers.BuildAsync(AssistantQuestion.LeaveBalance, user, cancellationToken));
             case AssistantIntent.MyTasks:
-                return await FromRecordsAsync(AssistantQuestion.WeekTasks, user, cancellationToken);
+                return Answered(await recordAnswers.BuildAsync(AssistantQuestion.WeekTasks, user, cancellationToken));
             case AssistantIntent.OnLeaveToday:
-                return await FromRecordsAsync(AssistantQuestion.OnLeaveToday, user, cancellationToken);
+                return Answered(await recordAnswers.BuildAsync(AssistantQuestion.OnLeaveToday, user, cancellationToken));
             default:
-                return new AiAnswer<AssistantContent>(AssistantTexts.ForIntent(intent, user.FirstName), null);
+                return Answered(AssistantTexts.ForIntent(reading.Intent, user.FirstName));
         }
     }
 
-    private async Task<AiAnswer<AssistantContent>> FromRecordsAsync(
-        AssistantQuestion question, AppUser user, CancellationToken cancellationToken)
+    private static AiAnswer<AssistantContent> Answered(AssistantContent content)
     {
-        return new AiAnswer<AssistantContent>(await recordAnswers.BuildAsync(question, user, cancellationToken), null);
+        return new AiAnswer<AssistantContent>(content, null);
     }
 
     private static JsonObject ReadingSchema()
     {
-        return AiSchema.ObjectOf(("intent", AiSchema.OneOf<AssistantIntent>()), ("search", AiSchema.Text()));
+        return AiSchema.ObjectOf(
+            ("intent", AiSchema.OneOf<AssistantIntent>()),
+            ("question", AiSchema.Text()),
+            ("search", AiSchema.Text()),
+            ("from", AiSchema.Text()),
+            ("to", AiSchema.Text()));
     }
 }

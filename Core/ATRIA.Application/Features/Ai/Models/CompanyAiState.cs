@@ -22,10 +22,20 @@ public record CompanyAiState(
     decimal SpentUsd,               // Bu ay
     decimal BaseLimitUsd,           // Şirkete özel sınır ya da paketin sınırı
     decimal ExtraUsd,               // Bu ayki ek hak
-    DateOnly RenewsOn)              // Gelecek ayın ilk günü
+        DateOnly RenewsOn,              // Gelecek ayın ilk günü
+    int CommonDailyQuestionLimit)   // Bütün şirketlerdeki kişi başı günlük soru
+
+
+
 {
     // Uyarı ve "Ek kullanım iste" bu yüzdede başlar
     public const int WarningPercent = 80;
+
+    // Bu şirkette bir kişi günde kaç soru sorabilir?
+    public int DailyQuestionLimit
+    {
+        get { return Setting?.CustomDailyQuestionLimit ?? CommonDailyQuestionLimit; }
+    }
 
     public decimal LimitUsd
     {

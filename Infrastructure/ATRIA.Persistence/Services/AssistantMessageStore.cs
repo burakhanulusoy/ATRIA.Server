@@ -48,6 +48,11 @@ public class AssistantMessageStore(AppDbContext context) : IAssistantMessageStor
         return messages;
     }
 
+    public async Task<AssistantMessage?> FindAsync(Guid userId, Guid messageId, CancellationToken cancellationToken = default)
+    {
+        return await Messages(userId).AsNoTracking().FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken);
+    }
+
     public async Task<int> CountUnreadAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         return await Messages(userId).CountAsync(m => m.ReadAt == null, cancellationToken);

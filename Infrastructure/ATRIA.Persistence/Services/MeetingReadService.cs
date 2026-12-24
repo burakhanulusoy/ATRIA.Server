@@ -246,16 +246,9 @@ public class MeetingReadService(AppDbContext context) : IMeetingReadService
     // =====================================================================
 
     public async Task<IReadOnlyList<MeetingMemoryRow>> GetVisibleMemoriesAsync(
-        MeetingHistoryScope scope, string model, CancellationToken cancellationToken = default)
+    MeetingHistoryScope scope, string model, CancellationToken cancellationToken = default)
     {
-        Guid userId = scope.UserId;
-        var allTime = new MeetingHistoryFilter(DateTime.UnixEpoch, DateTime.UtcNow, Type: null, DepartmentId: null, Search: null);
-        IQueryable<Guid> visibleIds = VisibleEndedMeetings(scope with { IncludesSecret = false }, allTime).Select(m => m.Id);
-
-        return await context.Meetings
-            .Where(m => visibleIds.Contains(m.Id)
-                || (m.Status == MeetingStatus.Ended && m.Type != MeetingType.Secret
-                    && m.Participants.Any(p => p.UserId == userId && p.SummarySharedAt != null)))
+        return await MeetingsWithVisibleSummary(scope, DateTime.UnixEpoch, DateTime.UtcNow)
             .Join(
                 context.MeetingMemories.Where(memory => memory.Model == model),
                 m => m.Id,
@@ -263,6 +256,50 @@ public class MeetingReadService(AppDbContext context) : IMeetingReadService
                 (m, memory) => new MeetingMemoryRow(m.Id, m.StartedAt, memory.Vectors))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Guid>> GetVisibleSummaryIdsAsync(
+        MeetingHistoryScope scope, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default)
+    {
+        return await WithReadySummary(MeetingsWithVisibleSummary(scope, fromUtc, toUtc))
+            .OrderByDescending(m => m.StartedAt)
+            .Select(m => m.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Guid?> FindLastAttendedSummaryIdAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        IQueryable<Meeting> attended = context.Meetings
+            .Where(m => m.Status == MeetingStatus.Ended
+                && m.Type != MeetingType.Secret
+                && m.Participants.Any(p => p.UserId == userId && p.FirstJoinedAt != null));
+
+        return await WithReadySummary(attended)
+            .OrderByDescending(m => m.StartedAt)
+            .Select(m => (Guid?)m.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    // Kişinin özetini görebildiği toplantılar: geçmişte gördükleri + özeti onunla paylaşılanlar. Gizli toplantı müdüre de gelmez.
+    private IQueryable<Meeting> MeetingsWithVisibleSummary(MeetingHistoryScope scope, DateTime fromUtc, DateTime toUtc)
+    {
+        Guid userId = scope.UserId;
+        var period = new MeetingHistoryFilter(fromUtc, toUtc, Type: null, DepartmentId: null, Search: null);
+        IQueryable<Guid> visibleIds = VisibleEndedMeetings(scope with { IncludesSecret = false }, period).Select(m => m.Id);
+
+        return context.Meetings
+            .Where(m => visibleIds.Contains(m.Id)
+                || (m.Status == MeetingStatus.Ended && m.Type != MeetingType.Secret
+                    && m.StartedAt >= fromUtc && m.StartedAt < toUtc
+                    && m.Participants.Any(p => p.UserId == userId && p.SummarySharedAt != null)));
+    }
+
+    private IQueryable<Meeting> WithReadySummary(IQueryable<Meeting> meetings)
+    {
+        return meetings.Where(m => context.MeetingSummaries.Any(s => s.MeetingId == m.Id && s.Status == MeetingSummaryStatus.Ready));
+    }
+
+
+
 
     public async Task<IReadOnlyList<MeetingToRemember>> GetMeetingsToRememberAsync(string model, CancellationToken cancellationToken = default)
     {

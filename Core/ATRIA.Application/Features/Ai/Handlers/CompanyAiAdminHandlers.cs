@@ -118,6 +118,20 @@ public class SetCompanyAiLimitHandler(CompanyAiAdmin admin) : IRequestHandler<Se
     }
 }
 
+// Kişi başı günlük soru. Düşürülürse bugün o sayıyı geçmiş kişi gece yarısına kadar soramaz.
+public class SetCompanyDailyQuestionsHandler(CompanyAiAdmin admin)
+    : IRequestHandler<SetCompanyDailyQuestionsCommand, BaseResult<CompanyAiDetailResult>>
+{
+    public async Task<BaseResult<CompanyAiDetailResult>> Handle(SetCompanyDailyQuestionsCommand request, CancellationToken cancellationToken)
+    {
+        return await admin.ChangeAsync(request.CompanyId, setting =>
+        {
+            setting.CustomDailyQuestionLimit = request.DailyQuestionLimit;
+            return null;
+        }, companyEvent: null, summary: null, cancellationToken);
+    }
+}
+
 public class GrantAiExtraHandler(CompanyAiAdmin admin, IRepository<AiExtraAllowance> extraRepository, AssistantMessenger assistant)
     : IRequestHandler<GrantAiExtraCommand, BaseResult<CompanyAiDetailResult>>
 {

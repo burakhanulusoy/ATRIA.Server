@@ -50,7 +50,8 @@ public static class AssistantDates
         return dueDate == today.AddDays(-1) ? "dün bitmeliydi" : $"{On(dueDate)} bitmeliydi";
     }
 
-    private static string DayAndMonth(DateOnly date)
+    // "3 Aralık"
+    public static string DayAndMonth(DateOnly date)
     {
         return date.ToString("d MMMM", Turkish);
     }

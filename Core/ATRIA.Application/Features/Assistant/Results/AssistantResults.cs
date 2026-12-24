@@ -18,8 +18,10 @@ public record AssistantMessageResult(
     string? Text,
     IReadOnlyList<AssistantLine> Lines,
     AssistantAction? Action,
-    IReadOnlyList<AssistantAction> Sources,   // Doluysa toplantı cevabıdır: Title cevabın kendisidir, kalın yazılmaz
+    IReadOnlyList<AssistantAction> Sources,   // Dolu ve Lines boşsa Title cevabın kendisidir, kalın yazılmaz
     AssistantSuggestion? Suggestion,
+    bool CanRate,                 // Altında 👍 ve 👎 görünür
+    AssistantRating? Rating,      // Kişinin oyu; vermediyse boş
     DateTime SentAt,              // UTC
     bool IsRead);
 
@@ -30,6 +32,11 @@ public record AssistantMessagesResult(
     AssistantAskState Asking);
 
 // Yazı kutusu. CanAsk false ise kutunun yerinde ClosedTitle ve ClosedText yazar; hazır düğmeler yine çalışır.
-public record AssistantAskState(bool CanAsk, int MaxLength, string? ClosedTitle, string? ClosedText);
+// Quota: yapay zekâ çalışmıyorsa boş, yan paneldeki "Bugünkü soru hakkın" görünmez.
+public record AssistantAskState(bool CanAsk, int MaxLength, string? ClosedTitle, string? ClosedText, AssistantDailyQuota? Quota);
 
-public record AssistantAnswerResult(AssistantMessageResult Question, AssistantMessageResult Answer);
+// "26 soru kaldı, günde 30"
+public record AssistantDailyQuota(int DailyLimit, int Left);
+
+// Asking: soru sorulduktan sonraki durum (kalan hak)
+public record AssistantAnswerResult(AssistantMessageResult Question, AssistantMessageResult Answer, AssistantAskState Asking);

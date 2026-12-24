@@ -24,6 +24,16 @@ public class AskAssistantCommandValidator : AbstractValidator<AskAssistantComman
 }
 
 
+public class RateAssistantAnswerCommandValidator : AbstractValidator<RateAssistantAnswerCommand>
+{
+    public RateAssistantAnswerCommandValidator()
+    {
+        RuleFor(x => x.Rating)
+            .NotNull().WithMessage("Beğendiğini ya da beğenmediğini seç.")
+            .IsInEnum().WithMessage("Bu oy tanınmadı.");
+    }
+}
+
 
 
 public class MarkAssistantReadCommandValidator : AbstractValidator<MarkAssistantReadCommand>

@@ -13,6 +13,8 @@ public class CompanyAiSetting : BaseEntity
     public DateTime? PausedAt { get; set; }                 // Uygulama sahibi durdurdu
     public decimal? CustomMonthlyLimitUsd { get; set; }     // Boşsa paketin sınırı
 
+    public int? CustomDailyQuestionLimit { get; set; }      // Kişi başı günlük soru; boşsa ortak sayı
+
     // Müdür ek kullanım istedi: ek hak verilince boşalır
     public DateTime? ExtraRequestedAt { get; set; }
     public Guid? ExtraRequestTicketId { get; set; }         // Destek talebi

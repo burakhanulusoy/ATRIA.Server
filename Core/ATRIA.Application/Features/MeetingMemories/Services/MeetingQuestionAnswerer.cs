@@ -64,7 +64,9 @@ public class MeetingQuestionAnswerer(MeetingMemorySearch memorySearch, AiClient 
 
         return new AssistantContent(
             string.Join(" ", supported.Select(s => s.Text.Trim())),
-            Sources: usedMeetings.Select(m => AssistantTexts.MeetingSource(m, openable.Contains(m.Id))).ToList());
+            Sources: usedMeetings.Select(m => AssistantTexts.MeetingSource(m, openable.Contains(m.Id))).ToList(),
+            CanRate: true,
+            UseInFollowUp: true);
 
         bool IsKnown(int number)
         {

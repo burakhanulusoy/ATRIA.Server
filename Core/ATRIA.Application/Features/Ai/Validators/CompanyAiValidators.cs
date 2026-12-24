@@ -21,6 +21,16 @@ public class SetCompanyAiLimitCommandValidator : AbstractValidator<SetCompanyAiL
     }
 }
 
+public class SetCompanyDailyQuestionsCommandValidator : AbstractValidator<SetCompanyDailyQuestionsCommand>
+{
+    public SetCompanyDailyQuestionsCommandValidator()
+    {
+        RuleFor(x => x.DailyQuestionLimit!.Value).DailyQuestionRange()
+            .OverridePropertyName(nameof(SetCompanyDailyQuestionsCommand.DailyQuestionLimit))
+            .When(x => x.DailyQuestionLimit is not null);
+    }
+}
+
 public class GrantAiExtraCommandValidator : AbstractValidator<GrantAiExtraCommand>
 {
     public GrantAiExtraCommandValidator()
@@ -40,7 +50,7 @@ public class UpdateAiLimitsCommandValidator : AbstractValidator<UpdateAiLimitsCo
         RuleFor(x => x.StandardLimitUsd).LimitRange();
         RuleFor(x => x.EnterpriseLimitUsd).LimitRange();
         RuleFor(x => x.TotalLimitUsd).LimitRange();
-        RuleFor(x => x.DailyQuestionLimit).InclusiveBetween(1, 500).WithMessage("Günlük soru sayısı 1 ile 500 arasında olmalı.");
+        RuleFor(x => x.DailyQuestionLimit).DailyQuestionRange();
     }
 }
 
@@ -67,5 +77,10 @@ public static class CompanyAiValidationRules
         return rule
             .GreaterThanOrEqualTo(1).WithMessage("Aylık sınır en az 1 dolar olmalı.")
             .LessThanOrEqualTo(10000).WithMessage("Aylık sınır en fazla 10.000 dolar olabilir.");
+    }
+
+    public static IRuleBuilderOptions<T, int> DailyQuestionRange<T>(this IRuleBuilder<T, int> rule)
+    {
+        return rule.InclusiveBetween(1, 500).WithMessage("Günlük soru sayısı 1 ile 500 arasında olmalı.");
     }
 }

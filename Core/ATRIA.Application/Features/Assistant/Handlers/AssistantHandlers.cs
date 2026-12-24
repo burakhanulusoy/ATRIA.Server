@@ -2,7 +2,6 @@
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Ai.Models;
-using ATRIA.Application.Features.Ai.Services;
 using ATRIA.Application.Features.Assistant.Commands;
 using ATRIA.Application.Features.Assistant.Helpers;
 using ATRIA.Application.Features.Assistant.Models;
@@ -42,7 +41,8 @@ public class GetAssistantSummaryHandler(
 public class GetAssistantMessagesHandler(
     IAssistantMessageStore store,
     AssistantMessageCodec codec,
-    CompanyAiAccess aiAccess,
+    IAssistantRatingStore ratingStore,
+    AssistantQuota quota,
     UserManager<AppUser> userManager,
     ICurrentUserService currentUser) : IRequestHandler<GetAssistantMessagesQuery, BaseResult<AssistantMessagesResult>>
 {
@@ -62,11 +62,13 @@ public class GetAssistantMessagesHandler(
             messages.RemoveAt(0);   // Eskiden yeniye sıralı: fazladan gelen en eski mesaj başta
         }
 
+        IReadOnlyDictionary<Guid, AssistantRating> ratings = await ratingStore.GetAsync(messages.Select(m => m.Id).ToList(), cancellationToken);
+
         return BaseResult<AssistantMessagesResult>.Success(new AssistantMessagesResult(
-            messages.Select(codec.ToResult).ToList(),
+            messages.Select(m => codec.ToResult(m, ratings.TryGetValue(m.Id, out AssistantRating rating) ? rating : null)).ToList(),
             hasMore,
             hasMore ? null : AssistantTexts.Welcome(user.FirstName),
-            AssistantTexts.AskState(await aiAccess.GetAsync(user.CompanyId!.Value, cancellationToken))));
+            await quota.GetStateAsync(user, cancellationToken)));
     }
 }
 
@@ -75,6 +77,7 @@ public class AskAssistantHandler(
     AssistantMessageCodec codec,
     AssistantAnswerBuilder answerBuilder,
     AssistantTextAnswerer textAnswerer,
+    AssistantQuota quota,
     AssistantMessenger messenger,
     UserManager<AppUser> userManager,
     ICurrentUserService currentUser) : IRequestHandler<AskAssistantCommand, BaseResult<AssistantAnswerResult>>
@@ -95,13 +98,13 @@ public class AskAssistantHandler(
         else
         {
             questionText = request.Text!.Trim();
-            AiAnswer<AssistantContent> answer = await textAnswerer.AnswerAsync(questionText, user, cancellationToken);
-            if (!answer.Succeeded)
+            BaseResult<AssistantContent> answer = await AnswerTextAsync(questionText, user, cancellationToken);
+            if (!answer.IsSuccessful)
             {
-                return BaseResult<AssistantAnswerResult>.Conflict(AssistantTexts.ForFailure(answer.Failure!.Value));
+                return new BaseResult<AssistantAnswerResult> { Errors = answer.Errors, ErrorType = answer.ErrorType };
             }
 
-            answerContent = answer.Value!;
+            answerContent = answer.Data!;
         }
 
         AssistantMessage questionMessage = await SaveAsync(
@@ -112,7 +115,35 @@ public class AskAssistantHandler(
         await messenger.PublishAsync(user.Id, newMessage: null);
 
         return BaseResult<AssistantAnswerResult>.Success(new AssistantAnswerResult(
-            codec.ToResult(questionMessage), codec.ToResult(answerMessage)));
+            codec.ToResult(questionMessage), codec.ToResult(answerMessage), await quota.GetStateAsync(user, cancellationToken)));
+    }
+
+    // Hak yapay zekâya gitmeden önce ayrılır, cevap verilemezse geri verilir
+    private async Task<BaseResult<AssistantContent>> AnswerTextAsync(string text, AppUser user, CancellationToken cancellationToken)
+    {
+        string? refusal = await quota.TryTakeAsync(user, cancellationToken);
+        if (refusal is not null)
+        {
+            return BaseResult<AssistantContent>.Conflict(refusal);
+        }
+
+        bool isAnswered = false;
+        try
+        {
+            AiAnswer<AssistantContent> answer = await textAnswerer.AnswerAsync(text, user, cancellationToken);
+            isAnswered = answer.Succeeded;
+
+            return answer.Succeeded
+                ? BaseResult<AssistantContent>.Success(answer.Value!)
+                : BaseResult<AssistantContent>.Conflict(AssistantTexts.ForFailure(answer.Failure!.Value));
+        }
+        finally
+        {
+            if (!isAnswered)
+            {
+                await quota.GiveBackAsync(user);
+            }
+        }
     }
 
     // Kişi sohbetin başında: soru ve cevap okunmamış sayılmaz
@@ -123,6 +154,31 @@ public class AskAssistantHandler(
         message.ReadAt = DateTime.UtcNow;
         await store.AddAndSaveAsync(message, cancellationToken);
         return message;
+    }
+}
+
+// Kişi sadece KENDİ sohbetindeki cevaba oy verir. Kimin verdiği kaydedilmez.
+public class RateAssistantAnswerHandler(
+    IAssistantMessageStore store,
+    IAssistantRatingStore ratingStore,
+    AssistantMessageCodec codec,
+    ICurrentUserService currentUser) : IRequestHandler<RateAssistantAnswerCommand, BaseResult<bool>>
+{
+    public async Task<BaseResult<bool>> Handle(RateAssistantAnswerCommand request, CancellationToken cancellationToken)
+    {
+        AssistantMessage? message = await store.FindAsync(currentUser.UserId!.Value, request.MessageId, cancellationToken);
+        if (message is null)
+        {
+            return BaseResult<bool>.NotFound("Mesaj bulunamadı.");
+        }
+
+        if (!codec.Read(message).CanRate)
+        {
+            return BaseResult<bool>.Conflict("Bu mesaja oy verilemez.");
+        }
+
+        await ratingStore.SaveAsync(message.CompanyId, message.Id, request.Rating!.Value, cancellationToken);
+        return BaseResult<bool>.Success(true);
     }
 }
 

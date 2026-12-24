@@ -104,6 +104,7 @@ public static class AdminAiEndpoints
         // PUT /api/admin/ai/limits
         // gövde: { "trialLimitUsd": 5, "starterLimitUsd": 10, "standardLimitUsd": 25, "enterpriseLimitUsd": 100, "totalLimitUsd": 200, "dailyQuestionLimit": 30 }
         // NE YAPAR: Paketlerin aylık sınırı, toplam sınır ve kişi başı günlük soru. Hemen geçerli olur. Okuması: settings.limits.
+        //           Kendi günlük soru sayısı olan şirketler değişmez.
         ai.MapPut("/limits", async (UpdateAiLimitsCommand command, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(command, cancellationToken);
@@ -130,7 +131,7 @@ public static class AdminAiEndpoints
 
         // GET /api/admin/ai/costs?month=2026-12-01   (month boşsa bu ay)
         // NE YAPAR: Yapay zekâ masrafları sayfası: özet kartları, şirketler tablosu, günlük grafik, işe/modele/anahtara göre dağılım,
-        //           bugün harcaması birden artan şirketler. Kimin ne sorduğu ve cevaplar burada YOK.
+        //           bugün harcaması birden artan şirketler, Asistan cevaplarının beğenilme yüzdesi. Kimin ne sorduğu ve cevaplar burada YOK.
         // ANGULAR: Satır açılınca /costs/companies/{id} istenir. Ay seçici firstMonth'tan bu aya kadar.
         ai.MapGet("/costs", async ([AsParameters] GetAiCostsQuery query, IMediator mediator, CancellationToken cancellationToken) =>
         {
@@ -183,6 +184,14 @@ public static class AdminAiEndpoints
             return response.ToHttpResult();
         });
 
+        // PUT /api/admin/ai/companies/{id}/daily-questions   gövde: { "dailyQuestionLimit": 50 }
+        // NE YAPAR: Şirkete özel kişi başı günlük soru (1-500). null: ortak sayıya döner. Hemen geçerli olur.
+        // ANGULAR: Şirket panelinde "Kişi başı günlük soru"daki "Değiştir" (onaylı OwnerAiQuestionLimit).
+        ai.MapPut("/companies/{id:guid}/daily-questions", async (Guid id, SetCompanyDailyQuestionsCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command with { CompanyId = id }, cancellationToken);
+            return response.ToHttpResult();
+        });
 
         // POST /api/admin/ai/companies/{id}/extra   gövde: { "amountUsd": 10 }
         // NE YAPAR: Sadece bu ay için ek hak. Sınırı dolmuş şirketin yapay zekâsı hemen açılır.

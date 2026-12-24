@@ -29,6 +29,9 @@ public record CompanyAiDetailResult(
     decimal LimitUsd,                // İkisinin toplamı
     int PercentUsed,
     DateOnly RenewsOn,
+    int DailyQuestionLimit,          // Kişi başı günlük soru, bu şirkette geçerli olan
+    bool IsCustomDailyQuestionLimit, // Şirkete özel; false ise ortak sayı
+    int CommonDailyQuestionLimit,    // Penceredeki "Ortak sayı: Bütün şirketlerde 30 soru"
     AiConsentDecision? Decision,     // Müdürün son kararı
     string? DecidedByName,
     DateTime? DecidedAt,

@@ -19,6 +19,10 @@ public record ChangeCompanyAiStateCommand(Guid CompanyId, CompanyAiAction Action
 // null: şirkete özel sınır kalkar, paketin sınırına döner
 public record SetCompanyAiLimitCommand(Guid CompanyId, decimal? MonthlyLimitUsd) : IRequest<BaseResult<CompanyAiDetailResult>>;
 
+// null: ortak sayıya döner. Hemen geçerli olur.
+public record SetCompanyDailyQuestionsCommand(Guid CompanyId, int? DailyQuestionLimit) : IRequest<BaseResult<CompanyAiDetailResult>>;
+
+
 // Sadece bu ay için
 public record GrantAiExtraCommand(Guid CompanyId, decimal AmountUsd) : IRequest<BaseResult<CompanyAiDetailResult>>;
 

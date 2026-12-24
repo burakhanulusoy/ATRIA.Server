@@ -15,7 +15,8 @@ public class AiCostReportBuilder(
     CompanyAiAccess access,
     AiSpikeCalculator spikeCalculator,
     IRepository<AiApiKey> keyRepository,
-    IRepository<AiLimitAlert> alertRepository)
+    IRepository<AiLimitAlert> alertRepository,
+    IAssistantRatingStore ratingStore)
 {
     // Rows: Excel'in günlük sayfası için
     public async Task<(AiCostsResult Result, IReadOnlyList<AiCostRow> Rows)> BuildAsync(AiCostPeriod period, CancellationToken cancellationToken)
@@ -49,7 +50,8 @@ public class AiCostReportBuilder(
                 .OrderByDescending(s => s.CostUsd)
                 .ToList(),
             await ShareByKeyAsync(rows),
-            period.IsCurrent ? await FindSpikesAsync(states, cancellationToken) : []);
+                       period.IsCurrent ? await FindSpikesAsync(states, cancellationToken) : [],
+            await CountRatingsAsync(period, cancellationToken));
 
         return (result, rows);
     }
@@ -179,6 +181,16 @@ public class AiCostReportBuilder(
 
         return spikes;
     }
+
+    private async Task<AiAnswerRatings> CountRatingsAsync(AiCostPeriod period, CancellationToken cancellationToken)
+    {
+        (int liked, int disliked) = await ratingStore.CountAsync(
+            AppTimeZone.TurkeyDayStartUtc(period.Month), AppTimeZone.TurkeyDayStartUtc(period.LastDay.AddDays(1)), cancellationToken);
+        int total = liked + disliked;
+
+        return new AiAnswerRatings(total, total == 0 ? null : (int)Math.Round(100m * liked / total, MidpointRounding.AwayFromZero));
+    }
+
 
     private async Task<DateOnly> FindFirstMonthAsync(CancellationToken cancellationToken)
     {

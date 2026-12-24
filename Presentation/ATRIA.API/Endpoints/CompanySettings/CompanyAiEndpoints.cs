@@ -38,7 +38,7 @@ public static class CompanyAiEndpoints
         });
 
 
-        // POST /api/company/ai/consent   gövde: { "accepted": true, "noticeVersion": 1 }
+        // POST /api/company/ai/consent   gövde: { "accepted": true, "noticeVersion": 2 }
         // NE YAPAR: "Kabul ediyorum" ya da "Şimdi değil". Kapalıyken "Aç" da aynı yazıyı gösterip bunu çağırır.
         ai.MapPost("/consent", async (DecideAiConsentCommand command, IMediator mediator, CancellationToken cancellationToken) =>
         {

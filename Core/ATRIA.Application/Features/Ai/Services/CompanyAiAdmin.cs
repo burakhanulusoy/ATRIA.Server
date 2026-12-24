@@ -13,7 +13,7 @@ using ATRIA.Domain.Enums;
 
 namespace ATRIA.Application.Features.Ai.Services;
 
-// Uygulama sahibinin bir şirketin yapay zekâsını değiştirdiği TEK yer: aç, geri al, durdur, devam ettir, sınır, ek hak.
+// Uygulama sahibinin bir şirketin yapay zekâsını değiştirdiği TEK yer: aç, geri al, durdur, devam ettir, sınır, günlük soru, ek hak.
 public class CompanyAiAdmin(
     IRepository<CompanyAiSetting> settingRepository,
     IRepository<Company> companyRepository,
@@ -81,6 +81,9 @@ public class CompanyAiAdmin(
             state.LimitUsd,
             state.PercentUsed,
             state.RenewsOn,
+            state.DailyQuestionLimit,
+            state.Setting?.CustomDailyQuestionLimit is not null,
+            state.CommonDailyQuestionLimit,
             state.Consent?.Decision,
             state.Consent?.UserName,
             state.Consent?.CreatedAt,

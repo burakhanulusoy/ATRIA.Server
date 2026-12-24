@@ -7,7 +7,12 @@ public record AssistantContent(
     IReadOnlyList<AssistantLine>? Lines = null,
     AssistantAction? Action = null,
     IReadOnlyList<AssistantAction>? Sources = null,      // Cevabın dayandığı toplantılar
-    AssistantSuggestion? Suggestion = null);
+    AssistantSuggestion? Suggestion = null,
+    bool CanRate = false,          // Altında 👍 ve 👎 görünür
+    bool UseInFollowUp = false);   // Peş peşe soruda yapay zekâya gidebilir. İzin ve görev cevaplarında HEP false.
+
+
+
 
 // Cevabın altında önerilen hazır soru
 public record AssistantSuggestion(AssistantQuestion Question, string Label);
@@ -36,5 +41,6 @@ public enum AssistantQuestion
 {
     LeaveBalance = 1,   // "Kaç gün iznim kaldı?"
     WeekTasks = 2,      // "Bu hafta görevlerim ne?"
-    OnLeaveToday = 3    // "Bugün kim izinli?"
+    OnLeaveToday = 3,   // "Bugün kim izinli?"
+    LastMeeting = 4     // "Son toplantıda ne konuşuldu?"
 }

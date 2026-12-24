@@ -70,7 +70,11 @@ public class CompanyAiAccess(
         bool isLimitReached = checkLimit && spent >= baseLimit + extra;
 
         return new CompanyAiState(
-            company, setting, consent, FindStatus(setting, consent, limits, isLimitReached), spent, baseLimit, extra, month.AddMonths(1));
+    company, setting, consent, FindStatus(setting, consent, limits, isLimitReached), spent, baseLimit, extra, month.AddMonths(1),
+    limits.DailyQuestionLimit);
+
+
+
     }
 
     private static CompanyAiStatus FindStatus(CompanyAiSetting? setting, AiConsent? consent, AiLimitSettings limits, bool isLimitReached)

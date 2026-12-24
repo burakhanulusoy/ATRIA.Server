@@ -15,6 +15,9 @@ public interface IAssistantMessageStore
     // beforeSequence boşsa en yeniler. Sonuç eskiden yeniye sıralı.
     Task<List<AssistantMessage>> GetPageAsync(Guid userId, long? beforeSequence, int take, CancellationToken cancellationToken = default);
 
+    // Kişinin kendi mesajı; başkasınınsa null
+    Task<AssistantMessage?> FindAsync(Guid userId, Guid messageId, CancellationToken cancellationToken = default);
+
     Task<int> CountUnreadAsync(Guid userId, CancellationToken cancellationToken = default);
 
     Task<AssistantMessage?> FindUnreadAsync(Guid userId, AssistantMessageKind kind, Guid aboutUserId, CancellationToken cancellationToken = default);

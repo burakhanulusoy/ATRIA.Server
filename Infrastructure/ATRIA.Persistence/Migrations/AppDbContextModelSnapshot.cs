@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224192226_mig_meeting_memory";
+    public override string LastMigrationId => "20261224202210_mig_assistant_quota";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -681,6 +681,89 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Users");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.AssistantAnswerRating", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<Guid>("MessageId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Rating")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("CreatedAt");
+
+                b.HasIndex("MessageId")
+                    .IsUnique();
+
+                b.ToTable("AssistantAnswerRatings");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AssistantDailyUsage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("QuestionCount")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("Day");
+
+                b.HasIndex("UserId", "Day")
+                    .IsUnique();
+
+                b.ToTable("AssistantDailyUsages");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.AssistantMessage", b =>
             {
                 b.Property<Guid>("Id")
@@ -1105,6 +1188,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<int?>("CustomDailyQuestionLimit")
+                    .HasColumnType("integer");
 
                 b.Property<decimal?>("CustomMonthlyLimitUsd")
                     .HasPrecision(10, 2)
@@ -3252,6 +3338,34 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Department");
 
                 b.Navigation("DeskGroup");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AssistantAnswerRating", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.AssistantDailyUsage", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.AssistantMessage", b =>

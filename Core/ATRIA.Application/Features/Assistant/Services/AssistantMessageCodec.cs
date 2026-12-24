@@ -40,7 +40,8 @@ public class AssistantMessageCodec(IMessageEncryptor encryptor)
         return JsonSerializer.Deserialize<AssistantContent>(encryptor.Decrypt(message.Content, message.UserId), JsonOptions)!;
     }
 
-    public AssistantMessageResult ToResult(AssistantMessage message)
+    // rating: kişinin bu cevaba verdiği oy
+    public AssistantMessageResult ToResult(AssistantMessage message, AssistantRating? rating = null)
     {
         AssistantContent content = Read(message);
 
@@ -54,6 +55,8 @@ public class AssistantMessageCodec(IMessageEncryptor encryptor)
             content.Action,
             content.Sources ?? [],
             content.Suggestion,
+            content.CanRate,
+            rating,
             message.CreatedAt,
             message.ReadAt is not null);
     }

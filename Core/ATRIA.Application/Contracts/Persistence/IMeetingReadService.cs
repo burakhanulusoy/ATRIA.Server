@@ -68,6 +68,13 @@ public interface IMeetingReadService
     Task<IReadOnlyList<MeetingMemoryRow>> GetVisibleMemoriesAsync(
         MeetingHistoryScope scope, string model, CancellationToken cancellationToken = default);
 
+    // Aynı görünürlük kuralıyla, bu aralıkta BAŞLAMIŞ ve özeti hazır toplantılar, en yeni önce (toUtc dahil değil)
+    Task<IReadOnlyList<Guid>> GetVisibleSummaryIdsAsync(
+        MeetingHistoryScope scope, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken = default);
+
+    // Kişinin KATILDIĞI, özeti hazır son toplantı; yoksa null. Gizli toplantı sayılmaz.
+    Task<Guid?> FindLastAttendedSummaryIdAsync(Guid userId, CancellationToken cancellationToken = default);
+
     // Aranabilir olmayan, bu modelle hazırlanmamış ya da sonradan düzeltilmiş özetler, en yeni önce.
     // BÜTÜN şirketler (şirket filtresi KAPALI): sadece saatlik iş kullanır, her birini kendi şirketinin kapsamında açar.
     Task<IReadOnlyList<MeetingToRemember>> GetMeetingsToRememberAsync(string model, CancellationToken cancellationToken = default);

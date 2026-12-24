@@ -6,6 +6,7 @@ using ATRIA.Application.Features.Assistant.Helpers;
 using ATRIA.Application.Features.Assistant.Models;
 using ATRIA.Application.Features.Leaves.Results;
 using ATRIA.Application.Features.Leaves.Services;
+using ATRIA.Application.Features.MeetingMemories.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -19,13 +20,14 @@ public class AssistantAnswerBuilder(
     IRepository<LeaveRequest> leaveRepository,
     ILeaveReadService leaveReadService,
     IWorkTaskReadService taskReadService,
+    MeetingListAnswerer meetingLists,
     ICurrentUserService currentUser)
 {
     private const int MaxTasks = 10;
     private const int MaxPeople = 5;
 
 
-    // user: soruyu soran kişi. Herkes sadece kendi iznini ve görevlerini öğrenir.
+    // user: soruyu soran kişi. Herkes sadece kendi iznini, görevlerini ve katıldığı toplantıyı öğrenir.
     public async Task<AssistantContent> BuildAsync(AssistantQuestion question, AppUser user, CancellationToken cancellationToken)
     {
         switch (question)
@@ -33,6 +35,7 @@ public class AssistantAnswerBuilder(
             case AssistantQuestion.LeaveBalance: return await BuildLeaveBalanceAsync(user);
             case AssistantQuestion.WeekTasks: return await BuildWeekTasksAsync(user, cancellationToken);
             case AssistantQuestion.OnLeaveToday: return await BuildOnLeaveTodayAsync(user, cancellationToken);
+            case AssistantQuestion.LastMeeting: return await meetingLists.DescribeLastMeetingAsync(cancellationToken);
             default: throw new ArgumentOutOfRangeException(nameof(question), question, null);
         }
     }

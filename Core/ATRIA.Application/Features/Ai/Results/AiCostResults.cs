@@ -2,7 +2,7 @@
 
 namespace ATRIA.Application.Features.Ai.Results;
 
-// GET /api/admin/ai/costs: Yapay zekâ masrafları sayfası (onaylı OwnerAiCosts2 ve OwnerAiCostsStates tasarımları). Tutarlar dolar.
+// GET /api/admin/ai/costs: Yapay zekâ masrafları sayfası (onaylı OwnerAiCosts3 ve OwnerAiCostsStates tasarımları). Tutarlar dolar.
 public record AiCostsResult(
     DateOnly Month,                                  // Ayın ilk günü
     DateOnly FirstMonth,                             // Ay seçicinin en eski ayı
@@ -14,7 +14,11 @@ public record AiCostsResult(
     IReadOnlyList<AiCostShare> ByJob,
     IReadOnlyList<AiCostShare> ByModel,
     IReadOnlyList<AiKeyCost> ByKey,
-    IReadOnlyList<AiSpikeResult> Spikes);            // "Ege Mimarlık bugün 3 kat harcadı"
+    IReadOnlyList<AiSpikeResult> Spikes,             // "Ege Mimarlık bugün 3 kat harcadı"
+    AiAnswerRatings AnswerRatings);                  // "Asistan cevapları: %92 beğenildi, 184 oydan"
+
+// Bütün şirketlerin toplamı. Kimin, hangi cevaba oy verdiği hiçbir yerde görünmez.
+public record AiAnswerRatings(int VoteCount, int? LikedPercent);   // Hiç oy yoksa yüzde boş
 
 public record AiCostSummary(
     decimal TotalUsd,

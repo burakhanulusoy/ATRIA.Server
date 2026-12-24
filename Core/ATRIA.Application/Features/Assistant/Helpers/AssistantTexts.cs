@@ -16,6 +16,8 @@ namespace ATRIA.Application.Features.Assistant.Helpers;
 // Çalışana "sen", müdüre yapay zekâ hakkı mesajlarında "siz" denir.
 public static class AssistantTexts
 {
+    public const string NoQuestionsLeft = "Bugünkü soru hakkın bitti. Yarın yeniden sorabilirsin.";
+
     public static string Welcome(string firstName)
     {
         return $"Merhaba {firstName}. Toplantı özetlerini ve hatırlatmaları buradan göndereceğim. Toplantıların hakkında bana soru da sorabilirsin.";
@@ -28,6 +30,7 @@ public static class AssistantTexts
             case AssistantQuestion.LeaveBalance: return "Kaç gün iznim kaldı?";
             case AssistantQuestion.WeekTasks: return "Bu hafta görevlerim ne?";
             case AssistantQuestion.OnLeaveToday: return "Bugün kim izinli?";
+            case AssistantQuestion.LastMeeting: return "Son toplantıda ne konuşuldu?";
             default: return question.ToString();
         }
     }
@@ -37,7 +40,7 @@ public static class AssistantTexts
     // Uydurma cevap yerine
     public static AssistantContent NothingFound()
     {
-        return new AssistantContent("Görebildiğin toplantılarda bu konuda bilgi bulamadım.");
+        return new AssistantContent("Görebildiğin toplantılarda bu konuda bilgi bulamadım.", CanRate: true, UseInFollowUp: true);
     }
 
     // "Sprint Planlama, 3 Aralık 2026". Tutanağı göremeyen kişide sadece özet açılır.
@@ -67,7 +70,8 @@ public static class AssistantTexts
             case AssistantIntent.Thanks:
                 return new AssistantContent("Rica ederim.");
             case AssistantIntent.Unclear:
-                return new AssistantContent("Hangi toplantı ya da konu için? Örneğin “giriş ekranı” yazabilirsin.");
+                // Kişi sadece konuyu yazarsa ("giriş ekranı") ilk sorusuyla birleşsin
+                return new AssistantContent("Hangi toplantı ya da konu için? Örneğin “giriş ekranı” yazabilirsin.", UseInFollowUp: true);
             default:
                 return new AssistantContent("Bunda yardımcı olamam. Toplantıların, iznin ve görevlerin için buradayım.");
         }
@@ -84,19 +88,25 @@ public static class AssistantTexts
         }
     }
 
-    public static AssistantAskState AskState(CompanyAiState? ai)
+    // usedToday: kişinin bugün sorduğu soru sayısı
+    public static AssistantAskState AskState(CompanyAiState? ai, int usedToday)
     {
         const int maxLength = AskAssistantCommandValidator.MaxTextLength;
 
         switch (ai?.Status)
         {
             case CompanyAiStatus.Active:
-                return new AssistantAskState(true, maxLength, null, null);
+                // Sayı gün içinde düşürüldüyse kullanılan, haktan fazla olabilir
+                var quota = new AssistantDailyQuota(ai.DailyQuestionLimit, Math.Max(0, ai.DailyQuestionLimit - usedToday));
+                return quota.Left > 0
+                    ? new AssistantAskState(true, maxLength, null, null, quota)
+                    : new AssistantAskState(false, maxLength, "Bugünkü soru hakkın bitti",
+                        "Yarın yeniden sorabilirsin. İznini ve görevlerini düğmelerden görebilirsin.", quota);
             case CompanyAiStatus.LimitReached:
-                return new AssistantAskState(false, maxLength, "Sorular bu ay kapalı", $"{AssistantDates.On(ai.RenewsOn)} yeniden açılır.");
+                return new AssistantAskState(false, maxLength, "Sorular bu ay kapalı", $"{AssistantDates.On(ai.RenewsOn)} yeniden açılır.", null);
             default:
                 return new AssistantAskState(false, maxLength, "Şirketinde yapay zekâ özellikleri kapalı",
-                    "Soru sorulamaz. Hatırlatmalar gelmeye devam eder, aşağıdaki bilgilere bakabilirsin.");
+                    "Soru sorulamaz. Hatırlatmalar gelmeye devam eder, aşağıdaki bilgilere bakabilirsin.", null);
         }
     }
 
