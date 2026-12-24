@@ -11,6 +11,8 @@ using ATRIA.Application.Features.Companies.Services;
 using ATRIA.Application.Features.CompanySettings.Services;
 using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.Leaves.Services;
+using ATRIA.Application.Features.MeetingNotes.Jobs;
+using ATRIA.Application.Features.MeetingNotes.Services;
 using ATRIA.Application.Features.Meetings.Jobs;
 using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
@@ -236,6 +238,15 @@ public static class ServiceRegistration
         services.AddScoped<MorningSummaryJob>();           // 5 dakikada bir: mesaisi başlayan şirketlere sabah özeti
         services.AddScoped<AssistantCleanupJob>();         // Her gece 02:00: 90 günü geçen mesajları sil
 
+
+
+        // Toplantıda not alma
+        services.AddScoped<MeetingNotesControl>();         // Not almanın başladığı, sürdüğü ve durduğu tek yer
+        services.AddScoped<MeetingNoteConsents>();         // Kişilerin kendi sesi için cevapları
+        services.AddScoped<MeetingNotesStateBuilder>();    // Ekranın verisi, bakan kişiye göre
+        services.AddScoped<MeetingNotesContinueJob>();     // 2 saat sonra "devam etsin mi?", 5 dakika sonra durdur
+        services.AddScoped<MeetingNotesAiClosedJob>();     // Yapay zekâ kapandı: süren not almaları durdur
+        services.AddScoped<MeetingNotesCleanupJob>();      // Her gece 02:30: 2 yılı geçen onayları sil
 
         return services;
     }

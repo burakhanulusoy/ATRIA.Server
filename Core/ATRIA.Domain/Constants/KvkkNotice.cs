@@ -11,10 +11,13 @@ namespace ATRIA.Domain.Constants;
 //      bilgisiyle kaydedilir, şirketin belirlediği süre kadar (varsayılan 24 ay) saklanır.
 //   4: destek maddesi eklendi (23 Aralık 2026): Atria Destek'e yazılan mesajlar ve eklenen dosyalar şifreli saklanır,
 //      talep kapandıktan 2 yıl sonra silinir.
+//   5: yapay zekâ maddeleri eklendi (24 Aralık 2026): kabul eden kişinin toplantıdaki konuşması yurt dışındaki bir
+//      yapay zekâ servisinde (OpenAI) yazıya çevrilir, ses saklanmaz, yazı özet çıkınca silinir, kabul kaydı 2 yıl
+//      saklanır; Atria Asistan sohbeti şifreli saklanır, 90 gün sonra silinir.
 // Metnin kendisi Angular'da; Angular aynı sürüm numarasıyla eşleşen metni gösterir.
 public static class KvkkNotice
 {
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
     // Kişi güncel metni onaylamış mı?
     public static bool IsAcceptedBy(AppUser user)
     {

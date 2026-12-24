@@ -1,0 +1,27 @@
+﻿using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Features.MeetingNotes.Jobs;
+using ATRIA.Domain.Constants;
+using Hangfire;
+
+namespace ATRIA.Infrastructure.Services.BackgroundJobs;
+
+// IMeetingNotesScheduler'ın Hangfire ile uygulanışı (HangfireMeetingJobScheduler ile aynı yapı)
+public class HangfireMeetingNotesScheduler(IBackgroundJobClient backgroundJobClient) : IMeetingNotesScheduler
+{
+    public void ScheduleContinueQuestion(Guid companyId, Guid meetingId, int round)
+    {
+        backgroundJobClient.Schedule<MeetingNotesContinueJob>(
+            job => job.AskAsync(companyId, meetingId, round, CancellationToken.None), MeetingNotesLimits.AskEvery);
+    }
+
+    public void ScheduleStopIfNoAnswer(Guid companyId, Guid meetingId, int round)
+    {
+        backgroundJobClient.Schedule<MeetingNotesContinueJob>(
+            job => job.StopIfNoAnswerAsync(companyId, meetingId, round, CancellationToken.None), MeetingNotesLimits.AnswerWithin);
+    }
+
+    public void StopWhereAiIsClosed()
+    {
+        backgroundJobClient.Enqueue<MeetingNotesAiClosedJob>(job => job.RunAsync(CancellationToken.None));
+    }
+}

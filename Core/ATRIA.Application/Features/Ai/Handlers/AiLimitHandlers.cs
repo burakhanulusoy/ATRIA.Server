@@ -19,7 +19,7 @@ using Microsoft.AspNetCore.Identity;
 namespace ATRIA.Application.Features.Ai.Handlers;
 
 // Paketlerin sınırları, toplam sınır ve günlük soru sayısı. Hemen geçerli olur.
-public class UpdateAiLimitsHandler(AiLimitEditor editor, IAuditLog auditLog, IUnitOfWork unitOfWork)
+public class UpdateAiLimitsHandler(AiLimitEditor editor, IAuditLog auditLog, IMeetingNotesScheduler notesScheduler, IUnitOfWork unitOfWork)
     : IRequestHandler<UpdateAiLimitsCommand, BaseResult<AiLimitsResult>>
 {
     public async Task<BaseResult<AiLimitsResult>> Handle(UpdateAiLimitsCommand request, CancellationToken cancellationToken)
@@ -64,6 +64,7 @@ public class PauseAllAiHandler(
     ICurrentUserService currentUser,
     CurrentPasswordChecker passwordChecker,
     AiLimitEditor editor,
+    IMeetingNotesScheduler notesScheduler,
     IUnitOfWork unitOfWork) : IRequestHandler<PauseAllAiCommand, BaseResult<AiLimitsResult>>
 {
     public async Task<BaseResult<AiLimitsResult>> Handle(PauseAllAiCommand request, CancellationToken cancellationToken)
@@ -91,6 +92,9 @@ public class PauseAllAiHandler(
         limits.AllPausedAt = DateTime.UtcNow;
         await editor.WriteAllCompaniesAuditAsync("Durduruldu", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+
+        notesScheduler.StopWhereAiIsClosed();
 
         return BaseResult<AiLimitsResult>.Success(AiResultMapper.ToResult(limits));
     }

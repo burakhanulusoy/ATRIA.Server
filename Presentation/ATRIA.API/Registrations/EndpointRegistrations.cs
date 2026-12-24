@@ -34,7 +34,10 @@ public static class EndpointRegistrations
         app.MapMessagingEndpoints();
         app.MapLeaveEndpoints();
         app.MapWorkTaskEndpoints();
+
         app.MapMeetingEndpoints();
+        app.MapMeetingNotesEndpoints();
+
         app.MapCallEndpoints();
         app.MapReportEndpoints();
         app.MapAuditLogEndpoints();

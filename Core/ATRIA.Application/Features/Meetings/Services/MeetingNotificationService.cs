@@ -202,6 +202,25 @@ public class MeetingNotificationService(
     }
 
 
+    // Not almanın durumu değişti. onlyTo boşsa içeridekilerin hepsine (meeting.Participants yüklü olmalı).
+    public async Task NotesChangedAsync(Meeting meeting, IReadOnlyCollection<Guid>? onlyTo = null)
+    {
+        try
+        {
+            List<Guid> userIds = (onlyTo ?? meeting.Participants
+                    .Where(p => p.Status == MeetingParticipantStatus.Admitted)
+                    .Select(p => p.UserId))
+                .Distinct()
+                .ToList();
+
+            await notifier.NotesChangedAsync(userIds, new MeetingNotesChangedMessage(meeting.Id));
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Not alma bildirimi gönderilemedi. Toplantı: {MeetingId}", meeting.Id);
+        }
+    }
+
 
     // Kişiler odaya girdi/çıktı: ofisteki "Toplantıda" durumları güncellensin
     public async Task PresenceChangedAsync(Guid companyId, IReadOnlyCollection<Guid> userIds)

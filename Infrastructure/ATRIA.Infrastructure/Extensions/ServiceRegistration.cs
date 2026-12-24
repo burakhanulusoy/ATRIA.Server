@@ -200,6 +200,9 @@ public static class ServiceRegistration
 
         services.AddScoped<IMeetingJobScheduler, HangfireMeetingJobScheduler>();   // Toplantının gecikmeli işleri (yönetici 60 sn)
 
+        services.AddScoped<IMeetingNotesScheduler, HangfireMeetingNotesScheduler>();   // Not alma: 2 saat sorusu, yapay zekâ kapanınca durdurma
+
+
         services.AddSingleton<IMeetingHistoryExcelExporter, MeetingHistoryExcelExporter>();   // Toplantı tablosu (Görevler + Toplantılar)
 
         // Tutanak PDF'i (QuestPDF). Lisans: Community, yıllık brüt geliri 1 milyon USD altındaki şirketlere ücretsiz.

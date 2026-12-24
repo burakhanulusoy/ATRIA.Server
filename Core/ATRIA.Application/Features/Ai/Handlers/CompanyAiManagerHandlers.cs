@@ -74,15 +74,23 @@ public class DecideAiConsentHandler(CompanyAiConsentService consentService) : IR
 }
 
 // "Kapat": ses gönderimi hemen durur, eski özetler silinmez
-public class TurnOffCompanyAiHandler(CompanyAiConsentService consentService) : IRequestHandler<TurnOffCompanyAiCommand, BaseResult<CompanyAiResult>>
+public class TurnOffCompanyAiHandler(CompanyAiConsentService consentService, IMeetingNotesScheduler notesScheduler)
+    : IRequestHandler<TurnOffCompanyAiCommand, BaseResult<CompanyAiResult>>
 {
     public async Task<BaseResult<CompanyAiResult>> Handle(TurnOffCompanyAiCommand request, CancellationToken cancellationToken)
     {
-        return await consentService.DecideAsync(AiConsentDecision.TurnedOff,
+        BaseResult<CompanyAiResult> result = await consentService.DecideAsync(AiConsentDecision.TurnedOff,
             state => state.Status is CompanyAiStatus.NotEnabled or CompanyAiStatus.AwaitingManager or CompanyAiStatus.ClosedByManager
                 ? CompanyAiTexts.AlreadyClosed
                 : null,
             cancellationToken);
+
+        if (result.IsSuccessful)
+        {
+            notesScheduler.StopWhereAiIsClosed();
+        }
+
+        return result;
     }
 }
 

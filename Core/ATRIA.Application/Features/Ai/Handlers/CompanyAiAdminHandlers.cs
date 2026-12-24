@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Base;
+using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Ai.Commands;
 using ATRIA.Application.Features.Ai.Helpers;
@@ -24,13 +25,21 @@ public class GetCompanyAiDetailHandler(CompanyAiAdmin admin) : IRequestHandler<G
     }
 }
 
-// Aç, geri al, durdur, devam ettir
-public class ChangeCompanyAiStateHandler(CompanyAiAdmin admin) : IRequestHandler<ChangeCompanyAiStateCommand, BaseResult<CompanyAiDetailResult>>
+// Aç, geri al, durdur, devam ettir. Kapanınca o şirkette süren not almalar da hemen durur.
+public class ChangeCompanyAiStateHandler(CompanyAiAdmin admin, IMeetingNotesScheduler notesScheduler)
+    : IRequestHandler<ChangeCompanyAiStateCommand, BaseResult<CompanyAiDetailResult>>
 {
     public async Task<BaseResult<CompanyAiDetailResult>> Handle(ChangeCompanyAiStateCommand request, CancellationToken cancellationToken)
     {
-        return await admin.ChangeAsync(
+        BaseResult<CompanyAiDetailResult> result = await admin.ChangeAsync(
             request.CompanyId, setting => Apply(setting, request.Action), AuditEvents.AiStateChanged, Describe(request.Action), cancellationToken);
+
+        if (result.IsSuccessful && request.Action is (CompanyAiAction.Disable or CompanyAiAction.Pause))
+        {
+            notesScheduler.StopWhereAiIsClosed();
+        }
+
+        return result;
     }
 
     private static string? Apply(CompanyAiSetting setting, CompanyAiAction action)

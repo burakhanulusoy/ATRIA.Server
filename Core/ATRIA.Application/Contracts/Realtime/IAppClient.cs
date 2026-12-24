@@ -74,6 +74,11 @@ public interface IAppClient
     // yanıt bekleyen görev varsa "Onaylıyorum / Reddet" penceresini, yöneticiyse iptal isteği penceresini açar.
     Task MeetingTasksChanged(MeetingTasksChangedMessage message);
 
+
+    // (İçeridekilere, yöneticiye ya da kişinin kendisine) Not almanın durumu değişti: başladı, durdu, cevap verildi,
+    // "devam etsin mi?" soruldu. Mesajda ayrıntı yok: Angular GET /api/meetings/{id}/notes ile yeniden ister.
+    Task MeetingNotesChanged(MeetingNotesChangedMessage message);
+
     // ---------- GÖREV ONAYI ----------
     // (Onaylayıcılara) Onay bekleyen görev listesi değişti: biri "Yaptım" dedi, geri aldı ya da başka bir onaylayıcı karar verdi.
     // Angular "Onay bekleyen görevler" listesini ve sayacını API'den yeniden ister.
@@ -148,6 +153,8 @@ public record MeetingChatMessage(Guid MeetingId, Guid MessageId, Guid SenderId, 
 public record MeetingOwnerChangedMessage(Guid MeetingId, Guid NewOwnerId, string NewOwnerName, string PreviousOwnerName, MeetingOwnerChangeReason Reason);
 
 public record MeetingTasksChangedMessage(Guid MeetingId);
+
+public record MeetingNotesChangedMessage(Guid MeetingId);
 
 
 // ---------- BİREBİR ARAMA ----------

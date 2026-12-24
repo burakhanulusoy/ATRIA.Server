@@ -117,7 +117,7 @@ public static class ServiceRegistration
         services.AddScoped<IAssistantMessageStore, AssistantMessageStore>();       // Atria Asistan sohbetleri
 
 
-
+        services.AddScoped<IMeetingNoteStore, MeetingNoteStore>();                 // Not alma: gerçek silme, süren not almalar
 
 
 

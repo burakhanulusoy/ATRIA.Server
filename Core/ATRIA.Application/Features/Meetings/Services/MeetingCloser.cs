@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Assistant.Helpers;
 using ATRIA.Application.Features.Assistant.Services;
+using ATRIA.Application.Features.MeetingNotes.Services;
 using ATRIA.Application.Features.Meetings.Helpers;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -12,13 +13,14 @@ namespace ATRIA.Application.Features.Meetings.Services;
 //   Yönetici "Herkes için bitir" dedi (EndMeetingHandler)        -> EndedByOwner
 //   Oda 5 dakika boş kaldı, LiveKit kapattı (webhook, temizlik)   -> AutoClosed
 // İkisinde de aynı şeyler olur: kayıt bitti olarak işaretlenir, bağlı kalanların süresi kapatılır,
-// kabul edilmiş görevler kişilere düşer, toplantı sohbeti kalıcı silinir, ekranlar ve "Toplantıda" durumları güncellenir.
+// kabul edilmiş görevler kişilere düşer, toplantı sohbeti kalıcı silinir, not alma kapanır, ekranlar ve "Toplantıda" durumları güncellenir.
 public class MeetingCloser(
     IMeetingMessageStore messageStore,
     IRepository<WorkTask> taskRepository,
     WorkTaskHistoryWriter history,
     MeetingNotificationService notifications,
     AssistantMessenger assistant,
+    MeetingNotesControl notes,
     IUnitOfWork unitOfWork,
     ILogger<MeetingCloser> logger)
 {
@@ -62,6 +64,8 @@ public class MeetingCloser(
             logger.LogError(exception, "Toplantı sohbeti silinemedi. Toplantı: {MeetingId}", meeting.Id);
         }
 
+
+        await notes.CloseAsync(meeting, cancellationToken);
         await notifications.MeetingEndedAsync(meeting);
         await notifications.MeetingsChangedAsync(meeting);
         await notifications.PresenceChangedAsync(meeting.CompanyId, disconnectedIds);

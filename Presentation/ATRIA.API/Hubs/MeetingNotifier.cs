@@ -74,5 +74,9 @@ public class MeetingNotifier(IHubContext<AppHub, IAppClient> hubContext) : IMeet
     }
 
 
+    public async Task NotesChangedAsync(IReadOnlyCollection<Guid> userIds, MeetingNotesChangedMessage message)
+    {
+        await hubContext.Clients.Users(ToIds(userIds)).MeetingNotesChanged(message);
+    }
 
 }
