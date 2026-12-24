@@ -38,6 +38,12 @@ public static class AssistantDates
             : $"{DayAndMonth(start)} – {DayAndMonth(end)}";
     }
 
+    // "dün bitmeliydi", "21 Aralık'ta bitmeliydi"
+    public static string Overdue(DateOnly dueDate, DateOnly today)
+    {
+        return dueDate == today.AddDays(-1) ? "dün bitmeliydi" : $"{On(dueDate)} bitmeliydi";
+    }
+
     private static string DayAndMonth(DateOnly date)
     {
         return date.ToString("d MMMM", Turkish);

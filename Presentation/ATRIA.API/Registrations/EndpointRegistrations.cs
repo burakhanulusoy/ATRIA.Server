@@ -51,6 +51,7 @@ public static class EndpointRegistrations
         if (app.ServiceProvider.GetRequiredService<IWebHostEnvironment>().IsDevelopment())
         {
             app.MapDevEndpoints();
+            app.MapDevAssistantEndpoints();
             app.MapDevAiEndpoints();
         }
 

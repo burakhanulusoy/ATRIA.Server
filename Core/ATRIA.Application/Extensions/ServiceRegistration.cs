@@ -231,6 +231,8 @@ public static class ServiceRegistration
         services.AddScoped<AssistantMessenger>();          // Diğer modüllerin Asistan'dan mesaj gönderdiği yer
         services.AddScoped<TaskApprovalMessenger>();       // Onay bekleyen görevler, kişi başına tek mesajda
         services.AddScoped<AssistantAnswerBuilder>();      // Hazır düğmelerin cevapları
+        services.AddScoped<MorningSummaryBuilder>();       // Bir şirketin sabah özetleri
+        services.AddScoped<MorningSummaryJob>();           // 5 dakikada bir: mesaisi başlayan şirketlere sabah özeti
         services.AddScoped<AssistantCleanupJob>();         // Her gece 02:00: 90 günü geçen mesajları sil
 
 

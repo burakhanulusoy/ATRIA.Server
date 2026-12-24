@@ -10,5 +10,6 @@ public enum AssistantMessageKind
     MeetingTasksCancelled = 5,  // Toplantı yöneticisine: toplantı kendiliğinden kapandı, görevler iptal oldu
     AiLimitWarning = 6,         // Müdüre: yapay zekâ hakkının %80'i kullanıldı
     AiLimitReached = 7,         // Müdüre: hak doldu
-    AiExtraGranted = 8          // Müdüre: ek hak açıldı
+    AiExtraGranted = 8,         // Müdüre: ek hak açıldı
+    MorningSummary = 9          // Mesai başında: görevler, onaylar, (İK) biten belgeler
 }

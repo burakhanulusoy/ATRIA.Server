@@ -20,7 +20,9 @@ public enum AssistantActionKind
     OpenTask = 3,
     OpenTaskApprovals = 4,
     OpenMeetingMinutes = 5,
-    RequestAiExtra = 6
+    RequestAiExtra = 6,
+    OpenLeaveApprovals = 7,
+    OpenPeople = 8
 }
 
 // Hazır düğmeler

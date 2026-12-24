@@ -68,6 +68,13 @@ public static class RecurringJobRegistration
             "0 2 * * *",
             options);
 
+        // 5 dakikada bir: mesaisi başlayan şirketlerin sabah özetini gönder (şirket başına günde bir kez)
+        jobs.AddOrUpdate<MorningSummaryJob>(
+            "morning-summary",
+            job => job.RunAsync(CancellationToken.None),
+            "*/5 * * * *",
+            options);
+
         // 10 dakikada bir: süren toplantıları LiveKit'le eşitle (kaçan webhook'lar, hayalet toplantılar)
         jobs.AddOrUpdate<MeetingReconcileJob>(
             "meeting-reconcile",

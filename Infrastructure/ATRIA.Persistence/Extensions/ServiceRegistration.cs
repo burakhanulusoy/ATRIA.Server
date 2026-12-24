@@ -113,6 +113,7 @@ public static class ServiceRegistration
 
         services.AddScoped<IAiUsageStore, AiUsageStore>();                         // Yapay zekâ masrafları: sadece ekleme ve okuma
 
+        services.AddScoped<IMorningSummaryStore, MorningSummaryStore>();           // Sabah özetinin alıcıları ve biten belgeler
         services.AddScoped<IAssistantMessageStore, AssistantMessageStore>();       // Atria Asistan sohbetleri
 
 

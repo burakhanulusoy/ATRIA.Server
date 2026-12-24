@@ -15,6 +15,7 @@ public static class SystemHealthTexts
     private static readonly IReadOnlyList<KeyValuePair<string, JobText>> Jobs =
     [
         new("meeting-reconcile", new JobText("Toplantı eşitleme", "Kopan toplantıları kapatır")),
+        new("morning-summary", new JobText("Sabah özeti", "Mesai başında çalışanlara gönderir")),
         new("leave-presence-midnight", new JobText("İzin durumları", "İzne çıkan ve dönenleri günceller")),
         new("activity-summary-nightly", new JobText("Aktiflik özeti", "Raporların günlük özetini çıkarır")),
         new("company-subscription-nightly", new JobText("Abonelik kontrolü", "Süresi biten şirketleri bulur")),

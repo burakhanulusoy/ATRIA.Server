@@ -93,6 +93,9 @@ public class Company : BaseEntity
     // bu günden sonrasını (en fazla 31 gün geriye) tamamlar. Kullanıcı ayarı değil, sadece gece işi yazar.
     public DateOnly? ActivitySummarizedThrough { get; set; }
 
+    // Atria Asistan'ın sabah özetinin gönderildiği son gün. Günde bir kez gitsin diye; sadece MorningSummaryJob yazar.
+    public DateOnly? MorningSummarySentOn { get; set; }
+
     // ---------- TOPLANTI ----------
 
     // Toplantı odalarının kişi sınırı. Varsayılan 10, en fazla 20 (sınırı Application'daki validator kontrol eder).

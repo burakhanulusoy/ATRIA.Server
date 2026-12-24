@@ -101,7 +101,7 @@ public class AssistantAnswerBuilder(
         int awaitingApproval = (await taskReadService.GetUserTaskCountsAsync(user.Id, today, cancellationToken)).AwaitingApproval;
 
         List<AssistantLine> lines = overdue
-            .Select(t => new AssistantLine($"{t.Title}, {DescribeOverdue(t.DueDate, today)}", "Gecikti", t.Id))
+            .Select(t => new AssistantLine($"{t.Title}, {AssistantDates.Overdue(t.DueDate, today)}", "Gecikti", t.Id))
             .Concat(thisWeek.Select(t => new AssistantLine(t.Title, DescribeDueDate(t.DueDate, today), t.Id)))
             .Take(MaxTasks)
             .ToList();
@@ -129,11 +129,6 @@ public class AssistantAnswerBuilder(
         return weekCount == 0
             ? $"{overdueCount} görevin gecikti."
             : $"Bu hafta {weekCount} görevin var, {overdueCount} görevin de gecikti.";
-    }
-
-    private static string DescribeOverdue(DateOnly dueDate, DateOnly today)
-    {
-        return dueDate == today.AddDays(-1) ? "dün bitmeliydi" : $"{AssistantDates.On(dueDate)} bitmeliydi";
     }
 
     private static string DescribeDueDate(DateOnly dueDate, DateOnly today)
@@ -169,7 +164,7 @@ public class AssistantAnswerBuilder(
 
         List<AssistantLine> lines = people
             .Where(p => leaves.Contains(p.Id))
-            .Select(p => new AssistantLine($"{p.FirstName} {p.LastName}{DescribeHalfDay(leaves[p.Id])}"))
+            .Select(p => new AssistantLine(PeopleOnLeave.Describe($"{p.FirstName} {p.LastName}", leaves[p.Id])))
             .ToList();
 
         string place = seesCompany ? "şirkette" : "departmanında";
@@ -183,15 +178,6 @@ public class AssistantAnswerBuilder(
             $"Bugün {place} {lines.Count} kişi izinli.",
             hiddenCount > 0 ? $"ve {hiddenCount} kişi daha" : null,
             lines.Take(MaxPeople).ToList());
-    }
-
-    // Yarım gün izinli kişi günün kalanında çalışıyor: " (öğleden sonra)"
-    private static string DescribeHalfDay(IEnumerable<LeaveRow> leavesToday)
-    {
-        List<LeaveRow> rows = leavesToday.ToList();
-        return rows.Count == 1 && rows[0].HalfDay is HalfDayPart part
-            ? $" ({DisplayNames.ForHalfDay(part).ToLower(Turkish)})"
-            : string.Empty;
     }
 
     // "24 iş günü", "4,5 iş günü"
