@@ -309,6 +309,8 @@ public class DemoDataService(
             .Where(t => taskIds.Contains(t.Id)).ExecuteDeleteAsync(cancellationToken);
         await context.MeetingParticipants.IgnoreQueryFilters()
             .Where(p => meetingIds.Contains(p.MeetingId) || demo.Contains(p.UserId)).ExecuteDeleteAsync(cancellationToken);
+        await context.MeetingNoteParts.IgnoreQueryFilters()
+    .Where(p => meetingIds.Contains(p.MeetingId) || demo.Contains(p.UserId)).ExecuteDeleteAsync(cancellationToken);
         await context.MeetingNoteConsents.IgnoreQueryFilters()
     .Where(c => meetingIds.Contains(c.MeetingId) || demo.Contains(c.UserId)).ExecuteDeleteAsync(cancellationToken);
         await context.MeetingNoteSessions.IgnoreQueryFilters()

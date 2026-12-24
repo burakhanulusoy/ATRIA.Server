@@ -19,7 +19,7 @@ using Microsoft.AspNetCore.Identity;
 namespace ATRIA.Application.Features.Ai.Handlers;
 
 // Paketlerin sınırları, toplam sınır ve günlük soru sayısı. Hemen geçerli olur.
-public class UpdateAiLimitsHandler(AiLimitEditor editor, IAuditLog auditLog, IMeetingNotesScheduler notesScheduler, IUnitOfWork unitOfWork)
+public class UpdateAiLimitsHandler(AiLimitEditor editor, IAuditLog auditLog, IUnitOfWork unitOfWork)
     : IRequestHandler<UpdateAiLimitsCommand, BaseResult<AiLimitsResult>>
 {
     public async Task<BaseResult<AiLimitsResult>> Handle(UpdateAiLimitsCommand request, CancellationToken cancellationToken)

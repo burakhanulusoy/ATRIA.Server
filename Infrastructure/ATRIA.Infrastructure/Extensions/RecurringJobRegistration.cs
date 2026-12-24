@@ -77,6 +77,13 @@ public static class RecurringJobRegistration
             "30 2 * * *",
             options);
 
+        // Saatte bir: özeti çıkmamış toplantı konuşmalarını 24 saat dolmadan sil
+        jobs.AddOrUpdate<MeetingNotesCleanupJob>(
+            "meeting-speech-hourly",
+            job => job.DeleteSpeechAsync(CancellationToken.None),
+            "15 * * * *",
+            options);
+
         // 5 dakikada bir: mesaisi başlayan şirketlerin sabah özetini gönder (şirket başına günde bir kez)
         jobs.AddOrUpdate<MorningSummaryJob>(
             "morning-summary",

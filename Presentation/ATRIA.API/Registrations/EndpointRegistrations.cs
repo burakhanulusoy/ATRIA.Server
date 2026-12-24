@@ -56,6 +56,7 @@ public static class EndpointRegistrations
             app.MapDevEndpoints();
             app.MapDevAssistantEndpoints();
             app.MapDevAiEndpoints();
+            app.MapDevMeetingNotesEndpoints();
         }
 
     }

@@ -55,9 +55,9 @@ public class AiModelTester(IAiProvider provider, AiUsageWriter usageWriter)
         switch (job)
         {
             case AiJob.Transcription:
-                AiReply<string> transcript = await provider.TranscribeAsync(
+                AiReply<AiTranscript> transcript = await provider.TranscribeAsync(
                     key.Value, model, new AiTranscriptionRequest(WavAudio.CreateSilence(), "Deneme", []), cancellationToken);
-                return transcript with { Value = "Bir saniyelik sessiz kayıt gönderildi, model cevap verdi." };
+                return new AiReply<string>("Bir saniyelik sessiz kayıt gönderildi, model cevap verdi.", transcript.Usage);
 
             case AiJob.Search:
                 AiReply<IReadOnlyList<float[]>> vectors = await provider.EmbedAsync(key.Value, model, ["Teslim tarihi ne zaman?"], cancellationToken);

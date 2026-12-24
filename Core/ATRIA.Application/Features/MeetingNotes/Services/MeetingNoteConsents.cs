@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.MeetingNotes.Models;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -16,6 +17,17 @@ public class MeetingNoteConsents(IRepository<MeetingNoteConsent> consentReposito
         return consents
             .GroupBy(c => c.UserId)
             .ToDictionary(g => g.Key, g => g.MaxBy(c => c.CreatedAt)!.Decision);
+    }
+
+    // Kişi şu an kabul etmiyorsa null
+    public async Task<NoteAcceptance?> FindAcceptanceAsync(Guid meetingId, Guid userId)
+    {
+        List<MeetingNoteConsent> consents = await consentRepository.GetWhereAsync(c => c.MeetingId == meetingId && c.UserId == userId);
+        MeetingNoteConsent? current = consents.MaxBy(c => c.CreatedAt);
+
+        return current?.Decision == MeetingNoteDecision.Accepted
+            ? new NoteAcceptance(consents.Where(c => c.Decision == MeetingNoteDecision.Accepted).Min(c => c.CreatedAt), current.CreatedAt)
+            : null;
     }
 
     // KAYDETMEZ, çağıran kaydeder

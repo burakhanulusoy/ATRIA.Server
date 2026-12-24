@@ -19,9 +19,11 @@ public class AiClient(
     ILogger<AiClient> logger)
 {
     // companyId: masrafı kimin (boş: uygulama sahibinin denemesi). Şirkette yapay zekâ kapalıysa ya da hakkı dolduysa istek gitmez.
-    public async Task<AiAnswer<string>> TranscribeAsync(Guid? companyId, AiTranscriptionRequest request, CancellationToken cancellationToken = default)
+    // finishStartedWork: süren toplantının konuşması. Hak dolsa da gider; yapay zekânın açık olduğunu MeetingAudioGate kontrol eder.
+    public async Task<AiAnswer<AiTranscript>> TranscribeAsync(
+        Guid? companyId, AiTranscriptionRequest request, bool finishStartedWork = false, CancellationToken cancellationToken = default)
     {
-        return await CallAsync(AiJob.Transcription, companyId, finishStartedWork: false,
+        return await CallAsync(AiJob.Transcription, companyId, finishStartedWork,
             (key, model) => provider.TranscribeAsync(key, model, request, cancellationToken));
     }
 

@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224110438_mig_meeting_notes";
+    public override string LastMigrationId => "20261224115246_mig_meeting_note_parts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1956,6 +1956,71 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("MeetingNoteConsents");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.MeetingNotePart", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("AttemptedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("IsUnclear")
+                    .HasColumnType("boolean");
+
+                b.Property<Guid>("MeetingId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("PartId")
+                    .HasColumnType("uuid");
+
+                b.Property<decimal>("Seconds")
+                    .HasPrecision(6, 2)
+                    .HasColumnType("numeric(6,2)");
+
+                b.Property<DateTime>("SpokenAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Text")
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("CreatedAt");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("MeetingId", "UserId", "PartId")
+                    .IsUnique();
+
+                b.ToTable("MeetingNoteParts");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.MeetingNoteSession", b =>
             {
                 b.Property<Guid>("Id")
@@ -1973,6 +2038,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime?>("DeletedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("HasLostSpeech")
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean");
@@ -3521,6 +3589,29 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.MeetingNoteConsent", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.Meeting", null)
+                    .WithMany()
+                    .HasForeignKey("MeetingId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.MeetingNotePart", b =>
             {
                 b.HasOne("ATRIA.Domain.Entities.Company", "Company")
                     .WithMany()

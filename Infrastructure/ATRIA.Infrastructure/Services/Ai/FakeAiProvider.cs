@@ -39,11 +39,12 @@ public class FakeAiProvider : IAiProvider, IAiTestSwitch
         return Task.CompletedTask;
     }
 
-    public async Task<AiReply<string>> TranscribeAsync(
-        string apiKey, string model, AiTranscriptionRequest request, CancellationToken cancellationToken = default)
+    public async Task<AiReply<AiTranscript>> TranscribeAsync(
+     string apiKey, string model, AiTranscriptionRequest request, CancellationToken cancellationToken = default)
     {
         await AnswerAsync(apiKey, model, cancellationToken);
-        return new AiReply<string>("Test modunda hazır konuşma metni.", new AiUsage(0, 0, WavAudio.ReadSeconds(request.Wav) ?? 0));
+        var transcript = new AiTranscript("Test modunda hazır konuşma metni.", request.WithConfidence ? 0.95 : null);
+        return new AiReply<AiTranscript>(transcript, new AiUsage(0, 0, WavAudio.ReadSeconds(request.Wav) ?? 0));
     }
 
     public async Task<AiReply<string>> GenerateAsync(

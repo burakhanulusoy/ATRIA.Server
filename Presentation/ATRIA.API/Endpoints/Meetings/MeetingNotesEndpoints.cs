@@ -1,7 +1,9 @@
 ﻿using ATRIA.API.Authorization;
 using ATRIA.API.Extensions;
+using ATRIA.Application.Features.Ai.Helpers;
 using ATRIA.Application.Features.MeetingNotes.Commands;
 using ATRIA.Application.Features.MeetingNotes.Queries;
+using ATRIA.Domain.Constants;
 using MediatR;
 
 namespace ATRIA.API.Endpoints.Meetings;
@@ -73,6 +75,36 @@ public static class MeetingNotesEndpoints
             var response = await mediator.Send(new DecideMeetingNotesCommand(id, body.Accepted, body.NoticeVersion), cancellationToken);
             return response.ToHttpResult();
         });
+
+
+
+
+
+        // POST /api/meetings/{id}/notes/audio?partId=...&startedAgoMs=8200&hasLostSpeech=false
+        // GÖVDE: WAV dosyasının kendisi (16 kHz, tek kanal, 16 bit, en fazla 30 saniye)
+        // NE YAPAR: Kişinin bir seferde söylediğini yazıya çevirip şifreli saklar. Ses diske yazılmaz, yazısı cevapta dönmez.
+        // KİM: Kendi sesi için kabul etmiş ve o an odada olan kişi. Sunucu her parçada yeniden kontrol eder.
+        // CEVAP: outcome Saved → sesi sil. TryAgain → en fazla 10 dakika sakla, birkaç saniyede bir yeniden gönder ve
+        //        "Not alma duraklatıldı" göster. Discarded → sesi sil, GET ile durumu yeniden iste.
+        //        isSoundPoor true ise "Sesin bozuk geliyor" uyarısı.
+        // ANGULAR: Konuşma arasından böl (örneği wwwroot/dev/notes-test.html). partId her parça için bir kez üretilir, yeniden
+        //          gönderirken aynısı kullanılır. 10 dakikayı geçtiği için silinen parça varsa sonraki istekte hasLostSpeech true.
+        notes.MapPost("/audio", async (
+            Guid id, Guid partId, int startedAgoMs, bool? hasLostSpeech,
+            HttpRequest request, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            byte[] wav = await request.ReadBytesAsync(WavAudio.ByteCount(MeetingNotesLimits.MaxPartSeconds), cancellationToken);
+            var response = await mediator.Send(
+                new SendMeetingAudioCommand(id, partId, startedAgoMs, hasLostSpeech ?? false, wav), cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+
+
+
+
+
     }
 
     public record StartNotesBody(int NoticeVersion);

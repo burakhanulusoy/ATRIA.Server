@@ -14,6 +14,7 @@ public class OpenAiProvider(HttpClient httpClient, ILogger<OpenAiProvider> logge
 {
     private const int MaxAttempts = 3;
     private const int MaxLoggedMessageLength = 300;
+    private const int MaxHintLength = 100;
 
     public bool IsTestMode
     {
@@ -34,8 +35,8 @@ public class OpenAiProvider(HttpClient httpClient, ILogger<OpenAiProvider> logge
         }
     }
 
-    public async Task<AiReply<string>> TranscribeAsync(
-        string apiKey, string model, AiTranscriptionRequest request, CancellationToken cancellationToken = default)
+    public async Task<AiReply<AiTranscript>> TranscribeAsync(
+    string apiKey, string model, AiTranscriptionRequest request, CancellationToken cancellationToken = default)
     {
         decimal seconds = WavAudio.ReadSeconds(request.Wav)
             ?? throw new ArgumentException("Ses 16 kHz, tek kanal, 16 bit WAV olmalı.", nameof(request));
@@ -50,19 +51,24 @@ public class OpenAiProvider(HttpClient httpClient, ILogger<OpenAiProvider> logge
                 { file, "file", "ses.wav" },
                 { new StringContent(model), "model" },
                 { new StringContent("tr"), "languages[]" },
-                { new StringContent($"Türkçe iş toplantısı. Konu: {request.Topic}"), "prompt" }
+                { new StringContent($"Türkçe iş toplantısı. Konu: {CleanHint(request.Topic)}"), "prompt" }
             };
 
-            foreach (string name in request.Names)
+            foreach (string name in request.Names.Select(CleanHint).Where(n => n.Length > 0))
             {
                 form.Add(new StringContent(name), "keywords[]");
+            }
+
+            if (request.WithConfidence)
+            {
+                form.Add(new StringContent("logprobs"), "include[]");
             }
 
             return new HttpRequestMessage(HttpMethod.Post, "v1/audio/transcriptions") { Content = form };
         }, cancellationToken);
 
         string text = Read(() => response.RootElement.GetProperty("text").GetString() ?? string.Empty);
-        return new AiReply<string>(text.Trim(), new AiUsage(0, 0, seconds));
+        return new AiReply<AiTranscript>(new AiTranscript(text.Trim(), ReadConfidence(response.RootElement)), new AiUsage(0, 0, seconds));
     }
 
     // store: false → cevap OpenAI'da "saklanan cevaplar"a girmez
@@ -204,6 +210,23 @@ public class OpenAiProvider(HttpClient httpClient, ILogger<OpenAiProvider> logge
         {
             return ("yok", "okunamadı");
         }
+    }
+    // Konu ve adlar kullanıcının yazdığı metinlerdir: OpenAI satır sonu ile < ve > işaretini kabul etmiyor
+    private static string CleanHint(string text)
+    {
+        string cleaned = new string(text.Where(c => !char.IsControl(c) && c != '<' && c != '>').ToArray()).Trim();
+        return cleaned.Length <= MaxHintLength ? cleaned : cleaned[..MaxHintLength];
+    }
+
+    // Her kelime parçasının olasılığının ortalaması; model vermediyse null
+    private static double? ReadConfidence(JsonElement root)
+    {
+        if (!root.TryGetProperty("logprobs", out JsonElement logprobs) || logprobs.ValueKind != JsonValueKind.Array || logprobs.GetArrayLength() == 0)
+        {
+            return null;
+        }
+
+        return Read(() => Math.Round(Math.Exp(logprobs.EnumerateArray().Average(token => token.GetProperty("logprob").GetDouble())), 3));
     }
 
     // Cevap metni: output listesindeki "message" öğelerinin "output_text" parçaları

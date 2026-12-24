@@ -21,4 +21,9 @@ public class MeetingNoteSession : CompanyEntity
 
     // Yöneticiye "devam etsin mi?" soruldu, cevap bekleniyor
     public DateTime? ContinueAskedAt { get; set; }
+
+    // Bağlantı uzun süre koptuğu için bir konuşma hiç gelemedi: özetin altında "özet eksik olabilir" yazar
+    public bool HasLostSpeech { get; set; }
+
+
 }

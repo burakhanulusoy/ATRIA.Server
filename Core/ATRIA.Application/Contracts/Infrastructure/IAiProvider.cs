@@ -13,7 +13,7 @@ public interface IAiProvider
     // Anahtar geçerli mi, servis ayakta mı? Ücretsiz; Sistem durumu 5 dakikada bir çağırır.
     Task CheckKeyAsync(string apiKey, CancellationToken cancellationToken = default);
 
-    Task<AiReply<string>> TranscribeAsync(string apiKey, string model, AiTranscriptionRequest request, CancellationToken cancellationToken = default);
+    Task<AiReply<AiTranscript>> TranscribeAsync(string apiKey, string model, AiTranscriptionRequest request, CancellationToken cancellationToken = default);
 
     // Cevap, verilen şemaya uyan JSON metnidir
     Task<AiReply<string>> GenerateAsync(string apiKey, string model, AiGenerationRequest request, CancellationToken cancellationToken = default);
@@ -22,7 +22,11 @@ public interface IAiProvider
 }
 
 // Wav: 16 kHz, tek kanal, 16 bit. Names: katılımcı adları, model duyunca doğru yazsın diye.
-public record AiTranscriptionRequest(byte[] Wav, string Topic, IReadOnlyList<string> Names);
+// WithConfidence: modelin kendine ne kadar güvendiği de istensin mi? Her model desteklemez.
+public record AiTranscriptionRequest(byte[] Wav, string Topic, IReadOnlyList<string> Names, bool WithConfidence = false);
+
+// Confidence: 0 ile 1 arası; istenmediyse ya da model vermediyse boş
+public record AiTranscript(string Text, double? Confidence);
 
 // Instructions: kurallar, Content: işlenecek metin (sadece veri), Schema: cevabın biçimi
 public record AiGenerationRequest(string Instructions, string Content, string SchemaName, JsonObject Schema);

@@ -13,6 +13,8 @@ public static class MeetingNotesTexts
     public const string NeverStarted = "Bu toplantıda not alma başlatılmadı.";
     public const string NoticeChanged = "Bu yazı güncellendi. Sayfayı yenileyip yeni hâlini okuyun.";
 
+    public const string UnreadableAudio = "Ses parçası beklenen biçimde değil.";
+
     public static string LimitReached(DateOnly renewsOn)
     {
         return $"Not alma bu ay kullanılamıyor. Yapay zekâ hakkı {AssistantDates.On(renewsOn)} yenilenir.";

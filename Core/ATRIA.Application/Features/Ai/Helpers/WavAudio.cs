@@ -1,4 +1,5 @@
 ﻿using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 namespace ATRIA.Application.Features.Ai.Helpers;
 
@@ -8,6 +9,19 @@ public static class WavAudio
     private const int HeaderBytes = 44;
     private const int SampleRate = 16000;
     private const int BytesPerSecond = SampleRate * 2;
+
+
+    // Bu kadar saniyelik sesin dosya boyutu
+    public static int ByteCount(int seconds)
+    {
+        return HeaderBytes + seconds * BytesPerSecond;
+    }
+
+    // Ses örnekleri. Biçimi önce ReadSeconds ile kontrol edilmiş olmalı.
+    public static ReadOnlySpan<short> ReadSamples(byte[] wav)
+    {
+        return MemoryMarshal.Cast<byte, short>(wav.AsSpan(HeaderBytes));
+    }
 
     // Beklediğimiz biçimde değilse null
     public static decimal? ReadSeconds(byte[] wav)

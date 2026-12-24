@@ -119,7 +119,7 @@ public static class ServiceRegistration
 
         services.AddScoped<IMeetingNoteStore, MeetingNoteStore>();                 // Not alma: gerçek silme, süren not almalar
 
-
+        services.AddScoped<IMeetingNotePartStore, MeetingNotePartStore>();         // Not alma: konuşma parçaları
 
 
 

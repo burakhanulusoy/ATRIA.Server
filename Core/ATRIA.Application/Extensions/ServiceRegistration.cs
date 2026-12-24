@@ -246,7 +246,9 @@ public static class ServiceRegistration
         services.AddScoped<MeetingNotesStateBuilder>();    // Ekranın verisi, bakan kişiye göre
         services.AddScoped<MeetingNotesContinueJob>();     // 2 saat sonra "devam etsin mi?", 5 dakika sonra durdur
         services.AddScoped<MeetingNotesAiClosedJob>();     // Yapay zekâ kapandı: süren not almaları durdur
-        services.AddScoped<MeetingNotesCleanupJob>();      // Her gece 02:30: 2 yılı geçen onayları sil
+
+        services.AddScoped<MeetingAudioGate>();            // Bu kişinin bu sesi yapay zekâya gidebilir mi? Her parçada sorulur
+        services.AddScoped<MeetingNotesCleanupJob>();      // Her gece 2 yılı geçen onaylar, her saat özeti çıkmayan konuşmalar
 
         return services;
     }

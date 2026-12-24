@@ -4,11 +4,13 @@ using Microsoft.Extensions.Logging;
 
 namespace ATRIA.Application.Features.MeetingNotes.Jobs;
 
-// Hangfire gece işi, her gece 02:30 (Türkiye). Kaydı: Infrastructure/Extensions/RecurringJobRegistration.cs.
-//   1) Kabul ve vazgeçme kayıtları 2 yıl sonra GERÇEKTEN silinir (KVKK).
-//   2) "İstemiyorum" cevapları toplantı bitince silinir; o an silinemediyse burada gider.
-public class MeetingNotesCleanupJob(IMeetingNoteStore store, ILogger<MeetingNotesCleanupJob> logger)
+// Not almanın Hangfire temizlik işleri. Kaydı: Infrastructure/Extensions/RecurringJobRegistration.cs.
+public class MeetingNotesCleanupJob(
+    IMeetingNoteStore store, IMeetingNotePartStore partStore, ILogger<MeetingNotesCleanupJob> logger)
 {
+    // Her gece 02:30 (Türkiye):
+    //   1) Kabul ve vazgeçme kayıtları 2 yıl sonra GERÇEKTEN silinir (KVKK).
+    //   2) "İstemiyorum" cevapları toplantı bitince silinir; o an silinemediyse burada gider.
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         DateTime now = DateTime.UtcNow;
@@ -19,6 +21,17 @@ public class MeetingNotesCleanupJob(IMeetingNoteStore store, ILogger<MeetingNote
         if (consents + declined > 0)
         {
             logger.LogInformation("Saklama temizliği: {Count} not alma cevabı silindi", consents + declined);
+        }
+    }
+
+    // Saatte bir: özeti çıkmamış konuşmalar. Saatlik çalıştığı için 23 saati geçenler silinir, hiçbiri 24 saati aşmaz.
+    public async Task DeleteSpeechAsync(CancellationToken cancellationToken)
+    {
+        int parts = await partStore.DeleteBeforeAsync(DateTime.UtcNow - MeetingNotesLimits.SpeechRetention, cancellationToken);
+
+        if (parts > 0)
+        {
+            logger.LogInformation("Saklama temizliği: {Count} konuşma parçası silindi", parts);
         }
     }
 }
