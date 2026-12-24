@@ -23,6 +23,12 @@ public static class MeetingNotesLimits
     // Toplantı ya da not alma biterken söylenen son cümle bu süre içinde gelirse alınır
     public static readonly TimeSpan LateAudio = TimeSpan.FromMinutes(2);
 
+
+
+    // Özet, son cümleler yola çıksın diye toplantı bittikten bu kadar sonra başlar
+    public static readonly TimeSpan SummaryDelay = TimeSpan.FromSeconds(20);
+
+
     // Bu kadar sürede bitmeyen yazıya çevirme yarım kalmıştır (uygulama o an kapanmış), yeniden denenebilir
     public static readonly TimeSpan AbandonedAfter = TimeSpan.FromMinutes(5);
 

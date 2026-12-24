@@ -27,7 +27,10 @@ public class MeetingNotesCleanupJob(
     // Saatte bir: özeti çıkmamış konuşmalar. Saatlik çalıştığı için 23 saati geçenler silinir, hiçbiri 24 saati aşmaz.
     public async Task DeleteSpeechAsync(CancellationToken cancellationToken)
     {
-        int parts = await partStore.DeleteBeforeAsync(DateTime.UtcNow - MeetingNotesLimits.SpeechRetention, cancellationToken);
+        DateTime createdBefore = DateTime.UtcNow - MeetingNotesLimits.SpeechRetention;
+
+        int parts = await partStore.DeleteBeforeAsync(createdBefore, cancellationToken);
+        await store.FailUnfinishedSummariesBeforeAsync(createdBefore, cancellationToken);
 
         if (parts > 0)
         {

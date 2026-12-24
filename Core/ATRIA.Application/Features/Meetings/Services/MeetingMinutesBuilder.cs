@@ -3,6 +3,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Features.Meetings.Helpers;
 using ATRIA.Application.Features.Meetings.Results;
+using ATRIA.Application.Features.MeetingSummaries.Services;
 using ATRIA.Application.Features.WorkTasks.Helpers;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -14,6 +15,7 @@ namespace ATRIA.Application.Features.Meetings.Services;
 // PDF'te panelde görünmeyen hiçbir şey olmaz.
 public class MeetingMinutesBuilder(
     IMeetingReadService meetingReadService,
+    MeetingSummaryReader summaryReader,
     IMapper mapper)
 {
     // meeting: MeetingHistoryAccess.LoadEndedMeetingAsync'in yüklediği toplantı (departman, açan ve yönetici dahil)
@@ -47,6 +49,7 @@ public class MeetingMinutesBuilder(
             DurationMinutes = MeetingHistoryDates.DurationMinutes(meeting.StartedAt, meeting.EndedAt),
             EndReason = meeting.EndReason,
             ShowsAllTaskEvents = showsAllEvents,
+            Summary = await summaryReader.FindAsync(meeting.Id),
             Participants = BuildParticipants(participants),
             Tasks = tasks.Select(t => BuildTask(t, viewer, showsAllEvents, eventsByTask[t.Id].ToList(), today)).ToList()
         };

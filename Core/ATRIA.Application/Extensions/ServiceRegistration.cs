@@ -15,6 +15,8 @@ using ATRIA.Application.Features.MeetingNotes.Jobs;
 using ATRIA.Application.Features.MeetingNotes.Services;
 using ATRIA.Application.Features.Meetings.Jobs;
 using ATRIA.Application.Features.Meetings.Services;
+using ATRIA.Application.Features.MeetingSummaries.Jobs;
+using ATRIA.Application.Features.MeetingSummaries.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.MyProfile.Services;
 using ATRIA.Application.Features.Office.Jobs;
@@ -249,6 +251,15 @@ public static class ServiceRegistration
 
         services.AddScoped<MeetingAudioGate>();            // Bu kişinin bu sesi yapay zekâya gidebilir mi? Her parçada sorulur
         services.AddScoped<MeetingNotesCleanupJob>();      // Her gece 2 yılı geçen onaylar, her saat özeti çıkmayan konuşmalar
+
+
+        // Toplantı özeti
+        services.AddScoped<MeetingSummarizer>();           // Konuşmadan özet: çıkar, dayanağını kontrol et, yaz
+        services.AddScoped<MeetingSummaryWriter>();        // Özeti kaydeder, katılanlara gönderir, konuşmayı siler
+        services.AddScoped<MeetingSummaryReader>();        // Tutanak ve PDF için
+        services.AddScoped<MeetingSummaryCodec>();         // İçeriğin şifrelenmesi
+        services.AddScoped<MeetingSummaryJob>();           // Toplantı bitince çalışır
+
 
         return services;
     }

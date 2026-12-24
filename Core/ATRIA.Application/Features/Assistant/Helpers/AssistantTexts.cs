@@ -1,4 +1,8 @@
-﻿using ATRIA.Application.Features.Assistant.Models;
+﻿using ATRIA.Application.Constants;
+using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Application.Features.Assistant.Models;
+using ATRIA.Application.Features.Meetings.Helpers;
+using ATRIA.Application.Features.MeetingSummaries.Models;
 using ATRIA.Domain.Entities;
 
 namespace ATRIA.Application.Features.Assistant.Helpers;
@@ -52,6 +56,43 @@ public static class AssistantTexts
 
         return new AssistantContent($"{meeting.Title} kendiliğinden kapandı", text,
             Action: new AssistantAction(AssistantActionKind.OpenMeetingMinutes, "Tutanağı aç", meeting.Id));
+    }
+
+    // ---------- TOPLANTI ÖZETİ ----------
+
+    // ownTasks: bu kişiye düşen görevler. Aynı etiketli satırlar Angular'da tek başlık altında durur.
+    public static AssistantContent MeetingSummaryReady(
+        Meeting meeting, MeetingSummaryContent summary, IReadOnlyList<MeetingMinutesTaskRow> ownTasks)
+    {
+        DateTime startedAt = AppTimeZone.ToTurkeyTime(meeting.StartedAt);
+        int minutes = MeetingHistoryDates.DurationMinutes(meeting.StartedAt, meeting.EndedAt);
+
+        List<AssistantLine> lines =
+        [
+            new AssistantLine($"{AssistantDates.DayName(DateOnly.FromDateTime(startedAt))} {startedAt:HH:mm}, {minutes} dk", "Toplantı"),
+            .. summary.Decisions.Select(d => new AssistantLine(d, "Alınan kararlar")),
+            .. ownTasks.Select(t => new AssistantLine($"{t.Title}, {AssistantDates.DayName(t.DueDate)}", "Sana düşen görev", t.Id))
+        ];
+
+        return new AssistantContent($"{MeetingName(meeting)} özeti", summary.Overview, lines,
+            new AssistantAction(AssistantActionKind.OpenMeetingMinutes, "Özetin tamamı", meeting.Id));
+    }
+
+    public static AssistantContent MeetingSummaryFailed(Meeting meeting)
+    {
+        return new AssistantContent(
+            $"{MeetingName(meeting)} özeti çıkarılamadı",
+            "Yapay zekâ cevap vermedi. 24 saat içinde yeniden deneyebilirsin, sonra konuşma metni silinir.",
+            Action: new AssistantAction(AssistantActionKind.OpenMeetingMinutes, "Tutanağı aç", meeting.Id));
+    }
+
+    // "Sprint Planlama toplantısının"; adında zaten geçiyorsa tekrarlanmaz: "Haftalık ekip toplantısının"
+    private static string MeetingName(Meeting meeting)
+    {
+        bool endsWithMeeting = meeting.Title.EndsWith("toplantı", StringComparison.OrdinalIgnoreCase)
+            || meeting.Title.EndsWith("toplantısı", StringComparison.OrdinalIgnoreCase);
+
+        return endsWithMeeting ? $"{meeting.Title}nın" : $"{meeting.Title} toplantısının";
     }
 
     // ---------- YAPAY ZEKÂ HAKKI (müdüre, tutar yazılmaz) ----------

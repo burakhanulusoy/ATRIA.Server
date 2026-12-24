@@ -85,6 +85,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<AssistantMessage> AssistantMessages { get { return Set<AssistantMessage>(); } }  // Atria Asistan sohbetleri (şifreli)
     public DbSet<MeetingNotePart> MeetingNoteParts { get { return Set<MeetingNotePart>(); } }            // Konuşma parçaları (şifreli, en fazla 24 saat)
 
+    public DbSet<MeetingSummary> MeetingSummaries { get { return Set<MeetingSummary>(); } }   // Toplantı özetleri (şifreli)
+
     public DbSet<MeetingNoteSession> MeetingNoteSessions { get { return Set<MeetingNoteSession>(); } }   // Toplantıda not alma
     public DbSet<MeetingNoteConsent> MeetingNoteConsents { get { return Set<MeetingNoteConsent>(); } }   // Kişilerin kendi sesi için cevapları
 

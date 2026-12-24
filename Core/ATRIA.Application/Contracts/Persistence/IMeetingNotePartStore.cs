@@ -1,4 +1,5 @@
-﻿using ATRIA.Domain.Entities;
+﻿using ATRIA.Application.Contracts.Persistence.Models;
+using ATRIA.Domain.Entities;
 
 namespace ATRIA.Application.Contracts.Persistence;
 
@@ -23,6 +24,12 @@ public interface IMeetingNotePartStore
 
     // Tarayıcıda uzun süre bekleyen konuşma silindi: özet eksik olacak
     Task MarkSpeechLostAsync(Guid meetingId, CancellationToken cancellationToken = default);
+
+    // ---------- Özet ----------
+    // Bütün parçalar, söyleniş sırasıyla
+    Task<IReadOnlyList<MeetingSpeechRow>> GetSpeechAsync(Guid meetingId, CancellationToken cancellationToken = default);
+    Task<bool> HasUnfinishedAsync(Guid meetingId, CancellationToken cancellationToken = default);
+    Task DeleteForMeetingAsync(Guid meetingId, CancellationToken cancellationToken = default);
 
     // Saatlik iş, bütün şirketler
     Task<int> DeleteBeforeAsync(DateTime createdBeforeUtc, CancellationToken cancellationToken = default);

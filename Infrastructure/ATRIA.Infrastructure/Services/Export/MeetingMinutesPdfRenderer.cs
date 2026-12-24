@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Features.Meetings.Results;
+using ATRIA.Application.Features.MeetingSummaries.Results;
 using ATRIA.Domain.Enums;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -11,7 +12,7 @@ namespace ATRIA.Infrastructure.Services.Export;
 
 // Toplantı tutanağının PDF'i (QuestPDF). İçerik panelle aynı: kişi panelde neyi görüyorsa PDF'te de onu görür.
 // Yerleşim (A4 dikey): her sayfada üstte logo + şirket adı, altta oluşturulma zamanı ve sayfa numarası;
-// içerikte başlık, toplantı bilgileri, katılımcılar, görevler (ve yetkiye göre görev olayları).
+// içerikte başlık, toplantı bilgileri, yapay zekâ özeti (varsa), katılımcılar, görevler (ve yetkiye göre görev olayları).
 // Yazı tipi: QuestPDF'in kendi Lato'su (Türkçe karakterleri destekler; sunucuda yazı tipi kurmak gerekmez).
 // Lisans: Community (ServiceRegistration'da ayarlanır).
 public class MeetingMinutesPdfRenderer : IMeetingMinutesPdfRenderer
@@ -105,6 +106,12 @@ public class MeetingMinutesPdfRenderer : IMeetingMinutesPdfRenderer
 
             column.Item().Text(minutes.Title).FontSize(18).Bold();
             column.Item().Element(info => ComposeInfo(info, minutes));
+
+            if (minutes.Summary is not null)
+            {
+                column.Item().Element(summary => ComposeSummary(summary, minutes.Summary));
+            }
+
             column.Item().Element(participants => ComposeParticipants(participants, minutes.Participants));
             column.Item().Element(tasks => ComposeTasks(tasks, minutes));
         });
@@ -170,6 +177,51 @@ public class MeetingMinutesPdfRenderer : IMeetingMinutesPdfRenderer
             text.Span($"{label}: ").FontColor(Muted);
             text.Span(value).SemiBold();
         });
+    }
+
+    // ---------- ÖZET ----------
+    private static void ComposeSummary(IContainer container, MeetingSummaryResult summary)
+    {
+        container.Column(column =>
+        {
+            column.Spacing(6);
+            column.Item().Element(title => ComposeSectionTitle(title, "Toplantı özeti"));
+
+            if (summary.Overview is null || summary.ReadyAt is null)
+            {
+                column.Item().Text(summary.StatusText).FontColor(Muted);
+                return;
+            }
+
+            column.Item().Text($"Atria Asistan hazırladı, {AppTimeZone.ToTurkeyTime(summary.ReadyAt.Value):dd.MM.yyyy HH:mm}").FontSize(8).FontColor(Muted);
+            column.Item().Text(summary.Overview).LineHeight(1.4f);
+            ComposeSummaryList(column, "Alınan kararlar", summary.Decisions);
+            ComposeSummaryList(column, "Konuşulan konular", summary.Topics);
+            ComposeSummaryList(column, "Açık kalan konular", summary.OpenIssues);
+
+            foreach (string warning in summary.Warnings)
+            {
+                column.Item().Text(warning).FontSize(8).Italic().FontColor(Warning);
+            }
+        });
+    }
+
+    private static void ComposeSummaryList(ColumnDescriptor column, string title, IReadOnlyList<string> items)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        column.Item().PaddingTop(4).Text(title).SemiBold();
+        foreach (string item in items)
+        {
+            column.Item().Row(row =>
+            {
+                row.ConstantItem(12).Text("•").FontColor(Navy);
+                row.RelativeItem().Text(item);
+            });
+        }
     }
 
     // ---------- KATILIMCILAR ----------

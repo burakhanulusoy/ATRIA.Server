@@ -95,7 +95,7 @@ public class FakeAiProvider : IAiProvider, IAiTestSwitch
         }
     }
 
-    // Şemaya uyan en basit cevap: metinler hazır yazı, sayılar 0, listeler boş
+    // Şemaya uyan en basit cevap: metinler hazır yazı, sayılar 1, listeler tek öğeli
     private static JsonNode? CreateSample(JsonNode? schema)
     {
         JsonNode? type = schema?["type"];
@@ -111,9 +111,9 @@ public class FakeAiProvider : IAiProvider, IAiTestSwitch
                 }
 
                 return result;
-            case "array": return new JsonArray();
+            case "array": return new JsonArray(CreateSample(schema!["items"]));
             case "boolean": return false;
-            case "integer" or "number": return 0;
+            case "integer" or "number": return 1;
             case "string": return schema!["enum"] is JsonArray values ? values[0]!.DeepClone() : "Test modunda hazır cevap.";
             default: return null;
         }

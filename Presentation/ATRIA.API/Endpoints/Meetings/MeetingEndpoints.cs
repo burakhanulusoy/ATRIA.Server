@@ -402,8 +402,11 @@ public static class MeetingEndpoints
         //           görevler (canlı durum, geç yapıldı) ve görev olayları. Olayların hepsini (red gerekçesi, iptal istekleri)
         //           müdür, İK, departman yöneticisi, açan ve son yönetici görür (showsAllTaskEvents: true); diğerleri
         //           sadece kendi görevlerinin olaylarını. Süren toplantıda 409.
+        // ANGULAR: Tablodaki "Tutanak" bağlantısının açtığı yan panel. SignalR MeetingNotesChanged gelince yeniden iste
+        //          (özet hazır oldu ya da çıkarılamadı).
         // KİM: Toplantıyı geçmişte görebilen herkes (göremeyene 404).
-        // ANGULAR: Tablodaki "Tutanak" bağlantısının açtığı yan panel.
+        // ANGULAR: Tablodaki "Tutanak" bağlantısının açtığı yan panel. SignalR MeetingNotesChanged gelince yeniden iste
+        //          (özet hazır oldu ya da çıkarılamadı).
         meetings.MapGet("/{id:guid}/minutes", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(new GetMeetingMinutesQuery(id), cancellationToken);

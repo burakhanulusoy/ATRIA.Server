@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using ATRIA.Persistence.Context;
@@ -87,6 +88,33 @@ public class MeetingNotePartStore(AppDbContext context) : IMeetingNotePartStore
         await context.MeetingNoteSessions
             .Where(s => s.MeetingId == meetingId && !s.HasLostSpeech)
             .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.HasLostSpeech, true), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MeetingSpeechRow>> GetSpeechAsync(Guid meetingId, CancellationToken cancellationToken = default)
+    {
+        return await context.MeetingNoteParts
+            .Where(p => p.MeetingId == meetingId)
+            .Join(context.Users, p => p.UserId, u => u.Id, (p, u) => new { Part = p, User = u })
+            .OrderBy(x => x.Part.SpokenAt)
+            .Select(x => new MeetingSpeechRow(
+                x.User.FirstName + " " + x.User.LastName,
+                x.Part.SpokenAt,
+                x.Part.Seconds,
+                x.Part.Text,
+                x.Part.IsUnclear,
+                x.Part.Status == MeetingNotePartStatus.Finished))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> HasUnfinishedAsync(Guid meetingId, CancellationToken cancellationToken = default)
+    {
+        return await context.MeetingNoteParts
+            .AnyAsync(p => p.MeetingId == meetingId && p.Status != MeetingNotePartStatus.Finished, cancellationToken);
+    }
+
+    public async Task DeleteForMeetingAsync(Guid meetingId, CancellationToken cancellationToken = default)
+    {
+        await context.MeetingNoteParts.Where(p => p.MeetingId == meetingId).ExecuteDeleteAsync(cancellationToken);
     }
 
     public async Task<int> DeleteBeforeAsync(DateTime createdBeforeUtc, CancellationToken cancellationToken = default)

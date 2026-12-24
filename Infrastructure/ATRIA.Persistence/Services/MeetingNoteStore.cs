@@ -40,6 +40,13 @@ public class MeetingNoteStore(AppDbContext context) : IMeetingNoteStore
             .Where(c => c.CreatedAt < createdBeforeUtc)
             .ExecuteDeleteAsync(cancellationToken);
     }
+    public async Task FailUnfinishedSummariesBeforeAsync(DateTime createdBeforeUtc, CancellationToken cancellationToken = default)
+    {
+        await context.MeetingSummaries
+            .IgnoreQueryFilters([QueryFilterNames.Company])
+            .Where(s => s.Status == MeetingSummaryStatus.Preparing && s.CreatedAt < createdBeforeUtc)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.Status, MeetingSummaryStatus.Failed), cancellationToken);
+    }
 
     private IQueryable<MeetingNoteConsent> Consents()
     {

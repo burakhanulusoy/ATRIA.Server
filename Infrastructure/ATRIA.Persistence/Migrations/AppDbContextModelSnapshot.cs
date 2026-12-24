@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224115246_mig_meeting_note_parts";
+    public override string LastMigrationId => "20261224131845_mig_meeting_summary";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2149,6 +2149,51 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("MeetingParticipants");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.MeetingSummary", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Content")
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<Guid>("MeetingId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("ReadyAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("MeetingId")
+                    .IsUnique();
+
+                b.ToTable("MeetingSummaries");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.Message", b =>
             {
                 b.Property<Guid>("Id")
@@ -3678,6 +3723,23 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Meeting");
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.MeetingSummary", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", "Company")
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("ATRIA.Domain.Entities.Meeting", null)
+                    .WithMany()
+                    .HasForeignKey("MeetingId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Company");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.Message", b =>

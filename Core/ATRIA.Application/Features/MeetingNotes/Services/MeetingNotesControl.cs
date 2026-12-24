@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.Meetings.Services;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -11,6 +12,7 @@ namespace ATRIA.Application.Features.MeetingNotes.Services;
 // meeting: katılımcılarıyla birlikte yüklenmiş olmalı (bildirimler içeridekilere gider).
 public class MeetingNotesControl(
     IRepository<MeetingNoteSession> sessionRepository,
+        IRepository<MeetingSummary> summaryRepository,
     IMeetingNoteStore store,
     MeetingNoteConsents consents,
     IMeetingNotesScheduler scheduler,
@@ -86,7 +88,8 @@ public class MeetingNotesControl(
         await notifications.NotesChangedAsync(meeting, [meeting.OwnerId]);
     }
 
-    // Toplantı bitti (MeetingCloser). Toplantı o an kaydedilmiştir: hata olursa loga yazılır, bitiş geri alınmaz.
+    // Toplantı bitti (MeetingCloser): not alma kapanır, not alındıysa özet hazırlanmaya başlar.
+    // Toplantı o an kaydedilmiştir: hata olursa loga yazılır, bitiş geri alınmaz.
     // Kalan "İstemiyorum" cevaplarını gece işi de siler.
     public async Task CloseAsync(Meeting meeting, CancellationToken cancellationToken)
     {
@@ -101,8 +104,16 @@ public class MeetingNotesControl(
             if (session.IsActive)
             {
                 MarkStopped(session, MeetingNoteStopReason.MeetingEnded);
-                await unitOfWork.SaveChangesAsync(cancellationToken);
             }
+
+            summaryRepository.Add(new MeetingSummary
+            {
+                CompanyId = meeting.CompanyId,
+                MeetingId = meeting.Id,
+                Status = MeetingSummaryStatus.Preparing
+            });
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            scheduler.ScheduleSummary(meeting.CompanyId, meeting.Id, attempt: 1, MeetingNotesLimits.SummaryDelay);
 
             await store.DeleteDeclinedAsync(meeting.Id, cancellationToken);
         }

@@ -14,4 +14,10 @@ public interface IMeetingNoteStore
     // Gece işi, bütün şirketler
     Task<int> DeleteDeclinedBeforeAsync(DateTime createdBeforeUtc, CancellationToken cancellationToken = default);
     Task<int> DeleteConsentsBeforeAsync(DateTime createdBeforeUtc, CancellationToken cancellationToken = default);
+
+
+    // Saatlik iş, bütün şirketler: konuşması silindiği için artık çıkamayacak özetler "hazırlanıyor"da kalmasın
+    Task FailUnfinishedSummariesBeforeAsync(DateTime createdBeforeUtc, CancellationToken cancellationToken = default);
+
+
 }

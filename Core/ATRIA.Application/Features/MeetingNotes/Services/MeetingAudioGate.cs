@@ -14,6 +14,7 @@ namespace ATRIA.Application.Features.MeetingNotes.Services;
 // Aylık hakkın dolması engel değildir: süren toplantının notu sonuna kadar alınır.
 public class MeetingAudioGate(
     IRepository<Meeting> meetingRepository,
+    IRepository<MeetingSummary> summaryRepository,
     MeetingNotesControl control,
     MeetingNoteConsents consents,
     CompanyAiAccess aiAccess,
@@ -36,6 +37,11 @@ public class MeetingAudioGate(
 
         MeetingNoteSession? session = await control.FindAsync(meetingId);
         if (session is null || !IsTakingNotes(session, spokenAt, now))
+        {
+            return null;
+        }
+        // Özet çıktıysa geç gelen cümle artık ona giremez
+        if (!session.IsActive && await summaryRepository.AnyAsync(s => s.MeetingId == meetingId && s.Status != MeetingSummaryStatus.Preparing))
         {
             return null;
         }

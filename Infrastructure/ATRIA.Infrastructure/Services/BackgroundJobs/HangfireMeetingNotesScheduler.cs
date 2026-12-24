@@ -1,5 +1,6 @@
 ﻿using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Features.MeetingNotes.Jobs;
+using ATRIA.Application.Features.MeetingSummaries.Jobs;
 using ATRIA.Domain.Constants;
 using Hangfire;
 
@@ -18,6 +19,11 @@ public class HangfireMeetingNotesScheduler(IBackgroundJobClient backgroundJobCli
     {
         backgroundJobClient.Schedule<MeetingNotesContinueJob>(
             job => job.StopIfNoAnswerAsync(companyId, meetingId, round, CancellationToken.None), MeetingNotesLimits.AnswerWithin);
+    }
+    public void ScheduleSummary(Guid companyId, Guid meetingId, int attempt, TimeSpan delay)
+    {
+        backgroundJobClient.Schedule<MeetingSummaryJob>(
+            job => job.RunAsync(companyId, meetingId, attempt, CancellationToken.None), delay);
     }
 
     public void StopWhereAiIsClosed()

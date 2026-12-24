@@ -1,4 +1,5 @@
-﻿using ATRIA.Domain.Enums;
+﻿using ATRIA.Application.Features.MeetingSummaries.Results;
+using ATRIA.Domain.Enums;
 
 namespace ATRIA.Application.Features.Meetings.Results;
 
@@ -34,6 +35,9 @@ public class MeetingMinutesResult
 
     // true: görevlerin bütün olaylarını görüyor (yönetim). false: sadece kendi görevlerinin olaylarını.
     public bool ShowsAllTaskEvents { get; set; }
+
+    // Yapay zekâ özeti. Boşsa o toplantıda not alma hiç açılmamıştır, ekranda bir şey gösterilmez.
+    public MeetingSummaryResult? Summary { get; set; }
 
     public List<MeetingMinutesParticipantResult> Participants { get; set; } = [];
     public List<MeetingMinutesTaskResult> Tasks { get; set; } = [];
