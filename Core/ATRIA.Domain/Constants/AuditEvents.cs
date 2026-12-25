@@ -12,7 +12,6 @@ public static class AuditEvents
     public static readonly AuditEventDefinition DraftCreated = new("people.draft_created", AuditCategory.People, AuditSeverity.Info, "Kişi taslağı oluşturuldu");
     public static readonly AuditEventDefinition AccountActivated = new("people.account_activated", AuditCategory.People, AuditSeverity.Info, "Hesap açıldı");
     public static readonly AuditEventDefinition WorkInfoChanged = new("people.work_info_changed", AuditCategory.People, AuditSeverity.Info, "İş bilgileri değiştirildi");
-    public static readonly AuditEventDefinition WorkInfoChangedAccountClosed = new("people.work_info_changed", AuditCategory.People, AuditSeverity.Info, "İş bilgileri değiştirildi");
     public static readonly AuditEventDefinition PersonalInfoChanged = new("people.personal_info_changed", AuditCategory.People, AuditSeverity.Info, "Kişisel bilgiler değiştirildi");
     public static readonly AuditEventDefinition PersonDepartmentChanged = new("people.department_changed", AuditCategory.People, AuditSeverity.Info, "Departmanı değiştirildi");
     public static readonly AuditEventDefinition AccountClosed = new("people.account_closed", AuditCategory.People, AuditSeverity.Important, "Hesap kapatıldı");
@@ -35,6 +34,16 @@ public static class AuditEvents
     public static readonly AuditEventDefinition LogoChanged = new("company.logo_changed", AuditCategory.CompanySettings, AuditSeverity.Info, "Şirket logosu değişti");
     public static readonly AuditEventDefinition LogoRemoved = new("company.logo_removed", AuditCategory.CompanySettings, AuditSeverity.Info, "Şirket logosu kaldırıldı");
     public static readonly AuditEventDefinition AuditLogsCleanedUp = new("audit.retention_cleanup", AuditCategory.CompanySettings, AuditSeverity.Info, "Süresi dolan işlem kayıtları silindi");
+
+
+    // Mesajların saklanması: mesajın metni ve sahibi hiçbir kayda yazılmaz
+    public static readonly AuditEventDefinition MessageRetentionChanged = new("company.message_retention_changed", AuditCategory.CompanySettings, AuditSeverity.Important, "Mesaj saklama süresi değiştirildi");
+    public static readonly AuditEventDefinition MessageRetentionChangeCancelled = new("company.message_retention_cancelled", AuditCategory.CompanySettings, AuditSeverity.Info, "Süre değişikliğinden vazgeçildi");
+    public static readonly AuditEventDefinition MessageDeletionPaused = new("company.message_deletion_paused", AuditCategory.CompanySettings, AuditSeverity.Important, "Mesaj silme durduruldu");
+    public static readonly AuditEventDefinition MessageDeletionResumed = new("company.message_deletion_resumed", AuditCategory.CompanySettings, AuditSeverity.Important, "Mesaj silme yeniden açıldı");
+    public static readonly AuditEventDefinition ExpiredMessagesDeleted = new("company.expired_messages_deleted", AuditCategory.CompanySettings, AuditSeverity.Info, "Süresi dolan mesajlar silindi");
+
+
     // Uygulama sahibi şirketi kurdu (O1). Yeni şirketin ilk kaydı; işlemi yapan "Atria" görünür.
     public static readonly AuditEventDefinition CompanyCreated = new("company.created", AuditCategory.CompanySettings, AuditSeverity.Important, "Şirket kuruldu");
     // Uygulama sahibinin şirketler ekranı (O2). Hepsi şirketin içine yazılır; yapan "Atria" (otomatik askıda "Atria (otomatik)").
@@ -151,6 +160,7 @@ public static class AuditEvents
         TemporaryPasswordResent, PhotoChanged, DocumentUploaded, DocumentDeleted,
         DepartmentCreated, DepartmentUpdated, DepartmentDeleted, DepartmentManagerChanged,
         CompanySettingsChanged, LeaveSettingsChanged, ReportSettingsChanged, LogoChanged, LogoRemoved, AuditLogsCleanedUp, CompanyCreated,
+        MessageRetentionChanged, MessageRetentionChangeCancelled, MessageDeletionPaused, MessageDeletionResumed, ExpiredMessagesDeleted,
         CompanyIdentityChanged, CompanySubscriptionChanged, CompanySuspended, CompanyReactivated, ManagerCredentialsResent,
         SupportTicketOpened, SupportTicketsCleanedUp,
         LeaveApproved, LeaveRejected, LeaveCancelled, LeaveShortened, LeaveBalanceAdjusted,

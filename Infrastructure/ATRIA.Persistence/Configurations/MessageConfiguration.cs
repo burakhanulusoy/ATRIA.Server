@@ -20,6 +20,10 @@ public class MessageConfiguration : IEntityTypeConfiguration<Message>
         // En sık sorgu: "bu sohbetin şu sıra numarasından önceki 50 mesajı" -> bu indeks tam olarak bunun için
         builder.HasIndex(m => new { m.ConversationId, m.Sequence });
 
+
+        // Gece işi: "bu şirketin şu tarihten eski mesajları"
+        builder.HasIndex(m => new { m.CompanyId, m.CreatedAt });
+
         builder.HasOne(m => m.Conversation)
             .WithMany(c => c.Messages)
             .HasForeignKey(m => m.ConversationId)

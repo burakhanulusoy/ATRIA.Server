@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224202210_mig_assistant_quota";
+    public override string LastMigrationId => "20261225080338_mig_message_retention";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2413,11 +2413,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CallId");
 
-                b.HasIndex("CompanyId");
-
                 b.HasIndex("ReplyToMessageId");
 
                 b.HasIndex("SenderId");
+
+                b.HasIndex("CompanyId", "CreatedAt");
 
                 b.HasIndex("ConversationId", "Sequence");
 
@@ -2518,6 +2518,57 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("\"IsDeleted\" = false");
 
                 b.ToTable("MessageReactions");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.MessageRetentionPolicy", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("ChangedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ChangedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<Guid>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime?>("PausedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateOnly?>("PendingFrom")
+                    .HasColumnType("date");
+
+                b.Property<int?>("PendingYears")
+                    .HasColumnType("integer");
+
+                b.Property<DateOnly?>("ResumesOn")
+                    .HasColumnType("date");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Years")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId")
+                    .IsUnique();
+
+                b.ToTable("MessageRetentionPolicies");
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.RefreshToken", b =>
@@ -4027,6 +4078,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Message");
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.MessageRetentionPolicy", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("ATRIA.Domain.Entities.RefreshToken", b =>

@@ -85,12 +85,7 @@ public class ActivatePersonHandler(
             return BaseResult<ActivatePersonResult>.Conflict(seatProblem);
         }
 
-        int companySeats = await userReadService.CountSeatHoldersAsync(company.Id, cancellationToken);
-        if (companySeats >= company.UserLimit)
-        {
-            return BaseResult<ActivatePersonResult>.Conflict(
-                $"Şirketinizin kullanıcı sınırına ulaşıldı ({company.UserLimit} kişi). Paketinizi yükseltmek için Atria ile iletişime geçin.");
-        }
+
 
         // ---------- 4) GİRİŞ BİLGİLERİ ----------
         string loginName = await FindAvailableLoginNameAsync(company.Code, user.FirstName, user.LastName);

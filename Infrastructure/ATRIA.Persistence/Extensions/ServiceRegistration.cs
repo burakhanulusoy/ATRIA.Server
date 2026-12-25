@@ -70,6 +70,7 @@ public static class ServiceRegistration
 
         services.AddScoped<IUserReadService, UserReadService>();   // Kullanıcı okuma sorguları (şirket açıkça verilir)
         services.AddScoped<IMessagingReadService, MessagingReadService>();
+        services.AddScoped<IMessageRetentionStore, MessageRetentionStore>();   // Süresi dolan mesajlar: sayma ve gerçek silme
 
         services.AddScoped<ILeaveReadService, LeaveReadService>();          // İzin listeleri ve takvim
         services.AddScoped<IWorkTaskReadService, WorkTaskReadService>();    // Görevlerim listesi, takvimi ve sayıları

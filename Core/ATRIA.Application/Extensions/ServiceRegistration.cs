@@ -19,6 +19,8 @@ using ATRIA.Application.Features.Meetings.Jobs;
 using ATRIA.Application.Features.Meetings.Services;
 using ATRIA.Application.Features.MeetingSummaries.Jobs;
 using ATRIA.Application.Features.MeetingSummaries.Services;
+using ATRIA.Application.Features.MessageRetention.Jobs;
+using ATRIA.Application.Features.MessageRetention.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.MyProfile.Services;
 using ATRIA.Application.Features.Office.Jobs;
@@ -75,6 +77,8 @@ public static class ServiceRegistration
         services.AddValidatorsFromAssembly(assembly);
         // Mesaj sonucu üreticisi (şifre çözme + tepkiler + dosyalar). Birden fazla handler kullanıyor.
         services.AddScoped<MessageResultBuilder>();
+        services.AddScoped<MessageRetentionService>();    // Mesajların saklanma süresi: yükleme, kaydetme, sayım
+        services.AddScoped<MessageRetentionJob>();        // Her gece 03:00: süresi dolan mesajları sil
 
 
         // İzin bakiyesi hesabı. Talep oluşturma, bakiye ekranı ve İK ekranı kullanıyor.

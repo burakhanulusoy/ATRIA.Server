@@ -16,10 +16,12 @@ namespace ATRIA.Domain.Constants;
 //      saklanır; Atria Asistan sohbeti şifreli saklanır, 90 gün sonra silinir.
 //   6: Asistan maddesi eklendi (24 Aralık 2026): Asistan'a yazılanlar ve cevap için gereken toplantı özetleri yurt
 //      dışındaki yapay zekâ servisine (OpenAI) gönderilir; T.C. kimlik, kart ve IBAN numaraları önce gizlenir.
+//   7: mesaj saklama maddesi eklendi (25 Aralık 2026): mesajlar ve dosyaları şirketin belirlediği süre kadar (5-10 yıl)
+//      saklanır, süre dolunca kalıcı silinir; dava ya da resmî inceleme varsa silme geçici olarak durdurulabilir.
 // Metnin kendisi Angular'da; Angular aynı sürüm numarasıyla eşleşen metni gösterir.
 public static class KvkkNotice
 {
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
     // Kişi güncel metni onaylamış mı?
     public static bool IsAcceptedBy(AppUser user)
     {

@@ -115,6 +115,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<Message> Messages { get { return Set<Message>(); } }
     public DbSet<MessageAttachment> MessageAttachments { get { return Set<MessageAttachment>(); } }
     public DbSet<MessageReaction> MessageReactions { get { return Set<MessageReaction>(); } }
+
+    public DbSet<MessageRetentionPolicy> MessageRetentionPolicies { get { return Set<MessageRetentionPolicy>(); } }   // Mesajların saklanma süresi
+
+
+
+
+
     // ---------- GİRİŞ YAPANIN ŞİRKETİ ----------
     // Şirket filtresi bu değeri kullanır. Ahmet ABC'den giriş yaptıysa ABC'nin Id'si, Oğuz Nova'dan girdiyse Nova'nınki.
     // Giriş yapılmadıysa ya da uygulama sahibiyse null.

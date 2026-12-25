@@ -18,6 +18,10 @@ public static class AuditValueFormat
     {
         return $"{value} ay";
     }
+    public static string Years(int value)
+    {
+        return $"{value} yıl";
+    }
 
     public static string Minutes(int value)
     {

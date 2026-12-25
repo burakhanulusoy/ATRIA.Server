@@ -23,6 +23,7 @@ public static class SystemHealthTexts
         new("assistant-messages-nightly", new JobText("Asistan mesajları", "90 günü geçenleri siler")),
         new("meeting-speech-hourly", new JobText("Toplantı konuşmaları", "Özeti çıkmayanları 24 saatte siler")),
         new("meeting-notes-nightly", new JobText("Not alma onayları", "2 yılı geçenleri siler")),
+        new("message-retention-nightly", new JobText("Süresi dolan mesajlar", "Şirketin saklama süresine göre siler")),
         new("public-holidays-yearly", new JobText("Resmî tatiller", "Gelecek yılın tatillerini ekler"))
     ];
 

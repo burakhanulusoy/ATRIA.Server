@@ -4,6 +4,7 @@ using ATRIA.Application.Features.Leaves.Jobs;
 using ATRIA.Application.Features.MeetingMemories.Jobs;
 using ATRIA.Application.Features.MeetingNotes.Jobs;
 using ATRIA.Application.Features.Meetings.Jobs;
+using ATRIA.Application.Features.MessageRetention.Jobs;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Reports.Jobs;
 using ATRIA.Application.Features.Support.Jobs;
@@ -76,6 +77,13 @@ public static class RecurringJobRegistration
             "meeting-notes-nightly",
             job => job.RunAsync(CancellationToken.None),
             "30 2 * * *",
+            options);
+
+        // Her gece 03:00: saklama süresi dolan mesajları ve dosyalarını sil
+        jobs.AddOrUpdate<MessageRetentionJob>(
+            "message-retention-nightly",
+            job => job.RunAsync(CancellationToken.None),
+            "0 3 * * *",
             options);
 
         // Saatte bir: özeti çıkmamış toplantı konuşmalarını 24 saat dolmadan sil

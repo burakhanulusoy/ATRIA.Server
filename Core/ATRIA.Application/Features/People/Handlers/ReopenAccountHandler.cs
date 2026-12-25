@@ -5,6 +5,7 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Extensions;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
+using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Helpers;
 using ATRIA.Application.Features.People.Services;
@@ -25,6 +26,7 @@ public class ReopenAccountHandler(
     IUserReadService userReadService,
     SeatChecker seatChecker,
     TemporaryPasswordSetter temporaryPasswords,
+    TrustedDeviceService trustedDevices,
     IEmailService emailService,
     IAuditLog auditLog,
     IUnitOfWork unitOfWork,
@@ -72,21 +74,35 @@ public class ReopenAccountHandler(
             return BaseResult<string>.Conflict(seatProblem);
         }
 
-        // Kapalı hesabın numarası boşta sayılır, bu arada başka birine verilmiş olabilir
-        if (user.PhoneNumber is not null
-            && await userReadService.IsPhoneNumberTakenAsync(company.Id, user.PhoneNumber, user.Id, cancellationToken))
+        // Kapalı hesabın numarası boşta sayılır, bu arada başka birine verilmiş olabilir: o zaman yeni numara yazılmalı
+        string? phoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? user.PhoneNumber : request.PhoneNumber;
+        if (phoneNumber is null)
         {
-            return BaseResult<string>.Conflict(PhoneNumberMessages.Taken);
+            return BaseResult<string>.Fail(nameof(request.PhoneNumber), PhoneNumberMessages.Required);
+        }
+
+        if (await userReadService.IsPhoneNumberTakenAsync(company.Id, phoneNumber, user.Id, cancellationToken))
+        {
+            return BaseResult<string>.Fail(nameof(request.PhoneNumber), PhoneNumberMessages.Taken, ErrorType.Conflict);
         }
 
         // ---------- AÇ ----------
+        DateTime now = DateTime.UtcNow;
+        bool phoneChanged = phoneNumber != user.PhoneNumber;
+        if (phoneChanged)
+        {
+            user.PhoneNumber = phoneNumber;
+            user.PhoneChangedAt = now;
+        }
+
         user.DepartmentId = department.Id;
         user.Status = AccountStatus.PendingFirstLogin;   // Geçici şifreyle girer, kendi şifresini belirler
         user.SecuredAt = null;
 
         await unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            await auditLog.AddAsync(BuildAuditEntry(user, department, role), cancellationToken);
+            await auditLog.AddAsync(BuildAuditEntry(user, department, role, phoneChanged), cancellationToken);
+            await trustedDevices.RevokeAllAsync(user.Id, now, cancellationToken);   // Kapanmadan önce güvendiği cihazlar geçersiz
 
             // Yöneticiliği hesap kapanırken bitti: Çalışan olarak döner, gerekirse Departmanlar'dan yeniden yönetici seçilir
             if (role == RoleNames.DepartmentManager)
@@ -113,9 +129,22 @@ public class ReopenAccountHandler(
     }
 
     // İK hesabı açıldıysa Kritik (geniş yetki yeniden devreye giriyor)
-    private static AuditEntry BuildAuditEntry(AppUser user, Department department, string? role)
+    private static AuditEntry BuildAuditEntry(AppUser user, Department department, string? role, bool phoneChanged)
     {
-        bool wasDepartmentManager = role == RoleNames.DepartmentManager;
+        string roleText = role == RoleNames.DepartmentManager
+            ? $"{DisplayNames.ForRole(RoleNames.Employee)} (önceden {DisplayNames.ForRole(role)})"
+            : DisplayNames.ForRole(role);
+
+        var details = new List<AuditLogDetail>
+        {
+            new() { Label = "Departman", Value = department.Name },
+            new() { Label = "Rol", Value = roleText }
+        };
+
+        if (phoneChanged)
+        {
+            details.Add(new AuditLogDetail { Label = "Telefon", Value = "Yeni numara yazıldı" });
+        }
 
         return new AuditEntry
         {
@@ -124,17 +153,7 @@ public class ReopenAccountHandler(
             TargetId = user.Id,
             TargetName = user.FullName,
             TargetDetail = department.Name,
-            Details =
-            [
-                new AuditLogDetail { Label = "Departman", Value = department.Name },
-                new AuditLogDetail
-                {
-                    Label = "Rol",
-                    Value = wasDepartmentManager
-                        ? $"{DisplayNames.ForRole(RoleNames.Employee)} (önceden {DisplayNames.ForRole(role)})"
-                        : DisplayNames.ForRole(role)
-                }
-            ],
+            Details = details,
             Severity = role == RoleNames.HumanResources ? AuditSeverity.Critical : null
         };
     }

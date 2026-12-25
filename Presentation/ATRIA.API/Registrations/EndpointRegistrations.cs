@@ -30,6 +30,8 @@ public static class EndpointRegistrations
         app.MapCompanySettingsEndpoints();
         app.MapCompanyAiEndpoints();
 
+        app.MapMessageRetentionEndpoints();
+
         app.MapOfficeEndpoints();
         app.MapMessagingEndpoints();
         app.MapLeaveEndpoints();
