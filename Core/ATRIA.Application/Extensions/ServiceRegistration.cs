@@ -86,6 +86,8 @@ public static class ServiceRegistration
         services.AddScoped<LeaveAdvisor>();               // İzin danışmanı: karar vermeden ve göndermeden önce bilinmesi gerekenler
         services.AddScoped<LeaveNotificationService>();   // Kime hangi e-posta, kime canlı sinyal
 
+        services.AddScoped<DepartingEmployeeLeaves>();    // Hesap kapanınca bekleyen talepler ve başlamamış izinler iptal
+
 
         services.AddScoped<LeaveEntitlementService>();    // Yıllık hak değişikliği (gerekçe, kayıt)
 
@@ -174,6 +176,8 @@ public static class ServiceRegistration
         services.AddScoped<PendingPhoneChangeJob>();       // Müdürün bekleyen numarası 24 saat sonra geçerli olur (Hangfire gecikmeli iş)
 
         services.AddScoped<PersonContactChangeService>();  // Açılmış hesapta telefon ve e-posta değişikliği: güvenlik kaydı ve bilgi e-postaları
+        services.AddScoped<SeatChecker>();                 // Açılacak hesaba yer var mı: departman kapasitesi, şirket sınırı
+        services.AddScoped<TemporaryPasswordSetter>();     // Yeni geçici şifre, kilit açma
         services.AddScoped<EmployeeDocumentsReader>();     // Özlük dosyası listesi: İK'nın kişi sayfası ve Profilim (P9)
 
 

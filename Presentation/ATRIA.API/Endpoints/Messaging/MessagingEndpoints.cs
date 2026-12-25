@@ -66,7 +66,8 @@ public static class MessagingEndpoints
             return response.ToHttpResult();
         });
 
-        // DELETE /api/conversations/{id}/messages/{messageId} : herkesten sil
+        // DELETE /api/conversations/{id}/messages/{messageId} : herkesten sil. Kişi kendi mesajını ilk 24 saatte siler (sonra 409);
+        // kanalda müdür, İK ve departman yöneticisi her zaman silebilir. ANGULAR: süresi geçen kendi mesajında menüden kalkar.
         conversations.MapDelete("/{id:guid}/messages/{messageId:guid}", async (Guid id, Guid messageId, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(new DeleteMessageCommand(id, messageId), cancellationToken);

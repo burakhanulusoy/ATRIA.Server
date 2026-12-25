@@ -12,9 +12,11 @@ public static class AuditEvents
     public static readonly AuditEventDefinition DraftCreated = new("people.draft_created", AuditCategory.People, AuditSeverity.Info, "Kişi taslağı oluşturuldu");
     public static readonly AuditEventDefinition AccountActivated = new("people.account_activated", AuditCategory.People, AuditSeverity.Info, "Hesap açıldı");
     public static readonly AuditEventDefinition WorkInfoChanged = new("people.work_info_changed", AuditCategory.People, AuditSeverity.Info, "İş bilgileri değiştirildi");
+    public static readonly AuditEventDefinition WorkInfoChangedAccountClosed = new("people.work_info_changed", AuditCategory.People, AuditSeverity.Info, "İş bilgileri değiştirildi");
     public static readonly AuditEventDefinition PersonalInfoChanged = new("people.personal_info_changed", AuditCategory.People, AuditSeverity.Info, "Kişisel bilgiler değiştirildi");
     public static readonly AuditEventDefinition PersonDepartmentChanged = new("people.department_changed", AuditCategory.People, AuditSeverity.Info, "Departmanı değiştirildi");
     public static readonly AuditEventDefinition AccountClosed = new("people.account_closed", AuditCategory.People, AuditSeverity.Important, "Hesap kapatıldı");
+    public static readonly AuditEventDefinition AccountReopened = new("people.account_reopened", AuditCategory.People, AuditSeverity.Important, "Hesap yeniden açıldı");
     public static readonly AuditEventDefinition TemporaryPasswordResent = new("people.temporary_password_resent", AuditCategory.People, AuditSeverity.Important, "Geçici şifre yeniden gönderildi");
     public static readonly AuditEventDefinition DocumentUploaded = new("people.document_uploaded", AuditCategory.People, AuditSeverity.Info, "Özlük belgesi yüklendi");
     public static readonly AuditEventDefinition PhotoChanged = new("people.photo_changed", AuditCategory.People, AuditSeverity.Info, "Profil fotoğrafı değiştirildi");
@@ -145,7 +147,7 @@ public static class AuditEvents
     // DİKKAT: Bu liste yukarıdaki alanlardan SONRA yazılmalı; statik alanlar yukarıdan aşağıya sırayla dolar.
     public static readonly IReadOnlyList<AuditEventDefinition> All =
     [
-        DraftCreated, AccountActivated, WorkInfoChanged, PersonalInfoChanged, PersonDepartmentChanged, AccountClosed,
+        DraftCreated, AccountActivated, WorkInfoChanged, PersonalInfoChanged, PersonDepartmentChanged, AccountClosed, AccountReopened,
         TemporaryPasswordResent, PhotoChanged, DocumentUploaded, DocumentDeleted,
         DepartmentCreated, DepartmentUpdated, DepartmentDeleted, DepartmentManagerChanged,
         CompanySettingsChanged, LeaveSettingsChanged, ReportSettingsChanged, LogoChanged, LogoRemoved, AuditLogsCleanedUp, CompanyCreated,

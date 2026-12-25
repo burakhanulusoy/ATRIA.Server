@@ -28,6 +28,10 @@ public class DeleteMessageHandler(
     ICurrentUserService currentUser,
     ILogger<DeleteMessageHandler> logger) : IRequestHandler<DeleteMessageCommand, BaseResult<MessageResult>>
 {
+
+    // Kişi kendi mesajını sadece bu süre içinde herkesten siler: aylar sonra izini kapatamasın
+    private static readonly TimeSpan OwnRemovalWindow = TimeSpan.FromHours(24);
+
     public async Task<BaseResult<MessageResult>> Handle(DeleteMessageCommand request, CancellationToken cancellationToken)
     {
         MessagingViewer? viewer = await MessagingViewer.LoadAsync(userManager, currentUser);
@@ -52,10 +56,17 @@ public class DeleteMessageHandler(
         {
             return BaseResult<MessageResult>.Conflict("Arama notu silinemez.");
         }
+
+
         bool isOwn = message.SenderId == viewer.UserId;
-        if (!isOwn && !await CanModerateAsync(conversation, viewer))
+
+        bool canRemoveOwn = isOwn && DateTime.UtcNow - message.CreatedAt <= OwnRemovalWindow;
+
+        if (!canRemoveOwn && !await CanModerateAsync(conversation, viewer))
         {
-            return BaseResult<MessageResult>.Forbidden("Bu mesajı silme yetkiniz yok.");
+            return isOwn
+                ? BaseResult<MessageResult>.Conflict("Mesajlar gönderildikten sonra 24 saat içinde herkesten silinebilir.")
+                : BaseResult<MessageResult>.Forbidden("Bu mesajı silme yetkiniz yok.");
         }
 
         if (message.RemovedAt is null)
@@ -104,7 +115,7 @@ public class DeleteMessageHandler(
         return BaseResult<MessageResult>.Success(result);
     }
 
-    // Başkasının mesajını kim silebilir?
+    // Başkasının mesajını (ve kendi eski mesajını) kim silebilir?
     // Genel kanal: müdür, İK. Departman kanalı: müdür, İK, o departmanın yöneticisi. Özel sohbet: kimse.
     private async Task<bool> CanModerateAsync(Conversation conversation, MessagingViewer viewer)
     {

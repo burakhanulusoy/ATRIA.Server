@@ -8,6 +8,7 @@ using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Helpers;
 using ATRIA.Application.Features.People.Results;
+using ATRIA.Application.Features.People.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -25,6 +26,7 @@ public class ActivatePersonHandler(
     IRepository<EmployeeProfile> profileRepository,
     IRepository<EmployeeDocument> documentRepository,
     IUserReadService userReadService,
+    SeatChecker seatChecker,
     IEmailService emailService,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser) : IRequestHandler<ActivatePersonCommand, BaseResult<ActivatePersonResult>>
@@ -77,12 +79,10 @@ public class ActivatePersonHandler(
             return BaseResult<ActivatePersonResult>.NotFound("Departman bulunamadı.");
         }
 
-        int departmentSeats = department.Users.Count(u =>
-            u.Status == AccountStatus.Active || u.Status == AccountStatus.PendingFirstLogin);
-        if (departmentSeats >= department.Capacity)
+        string? seatProblem = await seatChecker.FindProblemAsync(company, department, cancellationToken);
+        if (seatProblem is not null)
         {
-            return BaseResult<ActivatePersonResult>.Conflict(
-                $"{department.Name} departmanı dolu ({department.Capacity} kişi). Kapasiteyi Departmanlar sayfasından artırabilirsiniz.");
+            return BaseResult<ActivatePersonResult>.Conflict(seatProblem);
         }
 
         int companySeats = await userReadService.CountSeatHoldersAsync(company.Id, cancellationToken);

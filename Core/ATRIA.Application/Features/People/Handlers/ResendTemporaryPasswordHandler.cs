@@ -1,11 +1,11 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
-using ATRIA.Application.Extensions;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Helpers;
+using ATRIA.Application.Features.People.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -20,6 +20,7 @@ namespace ATRIA.Application.Features.People.Handlers;
 public class ResendTemporaryPasswordHandler(
     UserManager<AppUser> userManager,
     IRepository<Company> companyRepository,
+    TemporaryPasswordSetter temporaryPasswords,
     IEmailService emailService,
     IAuditLog auditLog,
     AuditPersonDescriber personDescriber,
@@ -41,7 +42,6 @@ public class ResendTemporaryPasswordHandler(
             return BaseResult<string>.Forbidden(ManagerAccountMessages.PasswordByPlatform);
         }
 
-
         // İlk girişini yapan kişi kendi şifresini belirlemiştir; ona geçici şifre gönderilmez
         // (unutursa "Şifremi unuttum" akışı kullanılacak). İstisna: hesabı güvenliğe alınmış kişi (kapatılmamışsa).
         bool reopensSecured = user.SecuredAt is not null
@@ -57,9 +57,6 @@ public class ResendTemporaryPasswordHandler(
         {
             return BaseResult<string>.NotFound("Şirket bulunamadı.");
         }
-
-        string temporaryPassword = TemporaryPasswordGenerator.Create();
-
 
         // İşlem kaydı: kilitliyse kilit de açılacak, kayda yazılır. Kayıt şifreyle aynı işlemde yazılır;
         // e-posta gönderilemezse ikisi de geri alınır.
@@ -95,13 +92,8 @@ public class ResendTemporaryPasswordHandler(
                 user.Status = AccountStatus.PendingFirstLogin;
             }
 
-            // Eski şifreyi kaldır, yenisini ekle: eski geçici şifre artık çalışmaz
-            (await userManager.RemovePasswordAsync(user)).EnsureSucceeded();
-            (await userManager.AddPasswordAsync(user, temporaryPassword)).EnsureSucceeded();
-
-            // Yanlış denemelerden dolayı kilitlendiyse kilidi aç, sayacı sıfırla
-            (await userManager.SetLockoutEndDateAsync(user, null)).EnsureSucceeded();
-            (await userManager.ResetAccessFailedCountAsync(user)).EnsureSucceeded();
+            // Eski geçici şifre artık çalışmaz, kilit açılır
+            string temporaryPassword = await temporaryPasswords.SetAsync(user);
 
             // SON İŞ: e-posta. Gönderilemezse eski şifre geçerli kalır (transaction geri alınır).
             var email = new LoginCredentialsEmail(

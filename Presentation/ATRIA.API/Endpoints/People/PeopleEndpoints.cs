@@ -146,7 +146,21 @@ public static class PeopleEndpoints
             return response.ToHttpResult();
         });
 
-        // POST /api/people/{id}/close : hesabı kapat
+        // POST /api/people/{id}/reopen   gövde: { "departmentId": null }
+        // NE YAPAR: Kapatılan hesabı yeniden açar, yeni geçici şifre e-postayla gider. departmentId boşsa eski departmanına döner;
+        //           o departman silindiyse 409, yeni departman seçilmeli. Departman yöneticisiydiyse Çalışan olarak döner.
+        // KİM: Müdür ve İK; İK hesabını sadece müdür.
+        // ANGULAR: Kişiler'de kapalı kişinin menüsünde "Hesabı yeniden aç".
+        // CEVAP: geçici şifrenin gittiği e-posta adresi
+        people.MapPost("/{id:guid}/reopen", async (Guid id, ReopenAccountCommand command, IMediator mediator, CancellationToken cancellationToken) =>
+        {
+            var response = await mediator.Send(command with { UserId = id }, cancellationToken);
+            return response.ToHttpResult();
+        });
+
+
+
+
         // (DELETE değil POST: kayıt silinmiyor, durumu değişiyor)
         people.MapPost("/{id:guid}/close", async (Guid id, IMediator mediator, CancellationToken cancellationToken) =>
         {

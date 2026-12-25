@@ -4,4 +4,6 @@ using MediatR;
 
 namespace ATRIA.Application.Features.People.Commands;
 
-public record CloseAccountCommand(Guid UserId) : IRequest<BaseResult<ManagerVacancyResult>>;
+public record CloseAccountCommand(Guid UserId) : IRequest<BaseResult<CloseAccountResult>>;
+
+

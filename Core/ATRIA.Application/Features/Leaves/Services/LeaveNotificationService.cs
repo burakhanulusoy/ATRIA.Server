@@ -132,6 +132,35 @@ public class LeaveNotificationService(
         }
     }
 
+    // ================= HESAP KAPANDI =================
+    // Kişinin izinleri hesabıyla birlikte iptal oldu: e-posta yok, onaylayanların listesi ve takvimi canlı yenilensin
+    public async Task NotifyAccountClosedAsync(AppUser owner, IReadOnlyList<LeaveRequest> cancelledLeaves)
+    {
+        if (cancelledLeaves.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            LeaveApproverDirectory directory = await approverResolver.LoadAsync(cancelledLeaves[0].CompanyId);
+            List<Guid> approverIds = directory.GetApprovers(LeaveStatus.PendingManager, owner.Id, owner.DepartmentId)
+                .Concat(directory.GetApprovers(LeaveStatus.PendingHumanResources, owner.Id, owner.DepartmentId))
+                .Select(approver => approver.Id)
+                .ToList();
+
+            foreach (LeaveRequest leave in cancelledLeaves)
+            {
+                await SignalAsync(leave, LeaveAction.Cancelled, approverIds);
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Hesabı kapanan kişinin izin sinyali gönderilemedi. Kişi: {UserId}", owner.Id);
+        }
+    }
+
+
     // ================= KISALTMA =================
     public async Task NotifyShortenedAsync(LeaveRequest leave, AppUser owner, LeaveRequestHistory shortening)
     {
