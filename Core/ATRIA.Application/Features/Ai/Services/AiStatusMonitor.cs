@@ -11,12 +11,14 @@ public class AiStatusMonitor
     // Ana model bozulunca bu süre boyunca doğrudan yedeğe gidilir, sonra ana model tekrar denenir
     private static readonly TimeSpan MainRetryDelay = TimeSpan.FromMinutes(5);
 
-    // Aynı sorun için uygulama sahibine en fazla 6 saatte bir e-posta
-    private static readonly TimeSpan EmailGap = TimeSpan.FromHours(6);
+    // Aynı sorun için uygulama sahibine en fazla 6 saatte bir haber
+    private static readonly TimeSpan AlertGap = TimeSpan.FromHours(6);
+
+
 
     private readonly object gate = new();
     private readonly Dictionary<AiJob, JobState> jobs = [];
-    private readonly Dictionary<string, DateTime> emailedAt = [];
+    private readonly Dictionary<string, DateTime> alertedAt = [];
     private AiProblem? connectionProblem;
     private DateTime? lastSuccessAt;
 
@@ -107,22 +109,22 @@ public class AiStatusMonitor
         lock (gate)
         {
             jobs.Clear();
-            emailedAt.Clear();
+            alertedAt.Clear();
             connectionProblem = null;
             lastSuccessAt = now;
         }
     }
 
-    public bool TryTakeEmail(string key, DateTime now)
+    public bool TryTakeAlert(string key, DateTime now)
     {
         lock (gate)
         {
-            if (emailedAt.TryGetValue(key, out DateTime sentAt) && now - sentAt < EmailGap)
+            if (alertedAt.TryGetValue(key, out DateTime sentAt) && now - sentAt < AlertGap)
             {
                 return false;
             }
 
-            emailedAt[key] = now;
+            alertedAt[key] = now;
             return true;
         }
     }

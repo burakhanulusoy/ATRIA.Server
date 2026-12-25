@@ -305,7 +305,7 @@ public class VerificationCodeService(
         }
         string summary = $"Son 10 dakikada {accountCount} farklı hesaba kod istendi";
 
-        await auditLog.AddAndSaveAsync(new AuditEntry
+        AuditLog record = await auditLog.AddAndSaveAsync(new AuditEntry
         {
             Event = AuditEvents.SmsPumpingSuspected,
             TargetType = AuditTargetType.IpAddress,
@@ -320,7 +320,7 @@ public class VerificationCodeService(
             ActorKind = AuditActorKind.System
         }, cancellationToken);
 
-        await alertNotifier.NotifyAsync(AuditEvents.SmsPumpingSuspected, user.CompanyId, summary);   // Uygulama sahibine e-posta (Y2)
+        await alertNotifier.NotifyAsync(AuditEvents.SmsPumpingSuspected, record, summary);// Uygulama sahibine e-posta (Y2)
     }
 
     // Şifremi unuttum (P4) giriş yapılmadan çağrılır: işlemi yapan "Oturum açılmadı" görünür

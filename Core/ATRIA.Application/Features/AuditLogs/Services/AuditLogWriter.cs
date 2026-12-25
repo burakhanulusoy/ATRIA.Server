@@ -24,11 +24,14 @@ public class AuditLogWriter(
         return log;
     }
 
-    public async Task AddAndSaveAsync(AuditEntry entry, CancellationToken cancellationToken = default)
+    public async Task<AuditLog> AddAndSaveAsync(AuditEntry entry, CancellationToken cancellationToken = default)
     {
-        await AddAsync(entry, cancellationToken);
+        AuditLog log = await AddAsync(entry, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        return log;
     }
+
+
 
     private async Task<AuditLog> BuildAsync(AuditEntry entry)
     {

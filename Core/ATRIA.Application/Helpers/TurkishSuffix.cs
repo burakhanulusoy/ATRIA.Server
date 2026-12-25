@@ -2,7 +2,7 @@
 
 namespace ATRIA.Application.Helpers;
 
-// Kişi adlarına gelen ekler. Türkçede ek, son ünlüye göre değişir (ünlü uyumu).
+// Adlara ve saatlere gelen ekler. Türkçede ek, son okunan heceye göre değişir (ünlü uyumu).
 public static class TurkishSuffix
 {
     private const string Vowels = "aeıioöuüAEIİOÖUÜ";
@@ -39,6 +39,23 @@ public static class TurkishSuffix
     {
         string suffix = LastVowel(name) is 'a' or 'ı' or 'o' or 'u' ? "la" : "le";
         return EndsWithVowel(name) ? $"{name}'y{suffix}" : $"{name}'{suffix}";
+    }
+
+    // "10:18'de", "13:00'te", "09:40'ta": ek, saatin okunuşundaki son sayıya göre gelir
+    public static string At(TimeOnly time)
+    {
+        int lastNumber = time.Minute == 0 ? time.Hour : time.Minute;
+        int lastWord = lastNumber % 10 == 0 ? lastNumber : lastNumber % 10;   // 18 -> sekiz, 40 -> kırk
+
+        string suffix = lastWord switch
+        {
+            3 or 4 or 5 => "te",
+            40 => "ta",
+            0 or 6 or 9 or 10 or 30 => "da",
+            _ => "de"
+        };
+
+        return $"{time.ToString("HH:mm", Turkish)}'{suffix}";
     }
 
     private static char LastVowel(string name)

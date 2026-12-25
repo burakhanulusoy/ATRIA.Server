@@ -65,7 +65,7 @@ public class LoginAttemptMonitor(
 
         string summary = $"Son 5 dakikada {activity.EventCount} başarısız giriş, {activity.TargetCount} farklı hesap";
 
-        await auditLog.AddAndSaveAsync(new AuditEntry
+        AuditLog record = await auditLog.AddAndSaveAsync(new AuditEntry
         {
             Event = alert,
             TargetType = AuditTargetType.IpAddress,
@@ -81,6 +81,7 @@ public class LoginAttemptMonitor(
             ActorKind = AuditActorKind.System
         }, cancellationToken);
 
-        await alertNotifier.NotifyAsync(alert, companyId, summary);   // Uygulama sahibine e-posta (Yönetim paneli Y2)
+        await alertNotifier.NotifyAsync(alert, record, summary);
+        // Uygulama sahibine e-posta (Yönetim paneli Y2)
     }
 }

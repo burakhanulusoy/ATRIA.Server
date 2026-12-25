@@ -90,19 +90,19 @@ public class AiClient(
             // Yanlış anahtar ve biten bakiye yedek modelde de aynıdır
             if (fallback is null || failure is AiFailureKind.InvalidKey or AiFailureKind.NoBalance)
             {
-                return Fail<T>(job, models.Main, failure);
+                return await FailAsync<T>(job, models.Main, failure);
             }
         }
 
         (AiReply<T>? fallbackReply, AiFailureKind fallbackFailure) = await TryAsync(call, key, fallback!);
         if (fallbackReply is null)
         {
-            return Fail<T>(job, fallback!, fallbackFailure);
+            return await FailAsync<T>(job, fallback!, fallbackFailure);
         }
 
         await usageWriter.WriteAsync(job, companyId, key, fallback!, isFallback: true, fallbackReply.Usage);
         status.RecordFallbackWorked(job, mainFailed: !skipMain, DateTime.UtcNow);
-        notifier.NotifyFallback(job, models.Main.Name, fallback!.Name);
+        await notifier.NotifyFallbackAsync(job, models.Main.Name, fallback!.Name);
 
         return new AiAnswer<T>(fallbackReply.Value, null);
     }
@@ -134,10 +134,10 @@ public class AiClient(
         }
     }
 
-    private AiAnswer<T> Fail<T>(AiJob job, AiPricedModel model, AiFailureKind failure)
+    private async Task<AiAnswer<T>> FailAsync<T>(AiJob job, AiPricedModel model, AiFailureKind failure)
     {
         status.RecordFailure(job, failure, DateTime.UtcNow);
-        notifier.NotifyFailure(job, model.Name, failure);
+        await notifier.NotifyFailureAsync(job, model.Name, failure);
         return new AiAnswer<T>(default, failure);
     }
 }

@@ -1,6 +1,8 @@
 ﻿using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Features.Notifications.Helpers;
+using ATRIA.Application.Features.Notifications.Services;
 using ATRIA.Application.Features.SystemHealth.Helpers;
 using ATRIA.Application.Options;
 using ATRIA.Domain.Entities;
@@ -12,14 +14,15 @@ using System.Globalization;
 
 namespace ATRIA.Application.Features.SystemHealth.Services;
 
-// Bir kontrol turu: servislere bak → sonucu kaydet → kesinti başladıysa ya da bittiyse uygulama sahibine e-posta.
+// Bir kontrol turu: servislere bak → sonucu kaydet → kesinti başladıysa ya da bittiyse uygulama sahibine bildirim ve e-posta.
 // Çağıranlar: SystemHealthService (5 dakikada bir) ve "Şimdi kontrol et".
 //
 // Singleton, çünkü "üst üste kaç kez cevap vermedi" bilgisi turlar arasında BELLEKTE tutulur. Veritabanına güvenilmez:
 // bozulan veritabanıysa da kesinti fark edilmeli ve e-posta gitmeli. Kaydedilemeyen sonuçlar bellekte bekler,
 // veritabanı dönünce yazılır. Uygulama yeniden başlarsa süren kesintiler veritabanından geri yüklenir.
 //
-// E-posta KUYRUKSUZ gönderilir: Hangfire kuyruğu da aynı veritabanında.
+// E-posta KUYRUKSUZ gönderilir: Hangfire kuyruğu da aynı veritabanında. Bildirim veritabanına yazılır: bozulan veritabanıysa
+// bellekte bekler, veritabanı dönünce gider.
 public class SystemHealthMonitor(
     IServiceScopeFactory scopeFactory,
     ISystemHealthChecker healthChecker,
@@ -40,6 +43,7 @@ public class SystemHealthMonitor(
 
     private readonly List<ServiceHealthSample> unsavedSamples = [];
     private readonly HashSet<ServiceIncident> unsavedIncidents = [];
+    private readonly Queue<ServiceChange> unsentChanges = new();
     private bool openIncidentsLoaded;
     private DateTime lastCheckedAt = DateTime.MinValue;
     private DateTime lastCleanupAt = DateTime.MinValue;
@@ -77,6 +81,7 @@ public class SystemHealthMonitor(
 
             // Önce kayıt, sonra e-posta (ve e-postanın gittiği bilgisi). Buradan sonrası yarıda kesilmez.
             await SaveAsync();
+            await SendNotificationsAsync();
             await SendAlertsAsync();
             await SaveAsync();
             await CleanUpAsync(now);
@@ -112,6 +117,7 @@ public class SystemHealthMonitor(
                     Error = Shorten(outcome.Error)
                 };
                 unsavedIncidents.Add(state.Incident);
+                unsentChanges.Enqueue(new ServiceChange(outcome.Service, state.Incident.StartedAt, null));
                 logger.LogWarning("Servis cevap vermiyor: {Service}. Hata: {Error}", outcome.Service, outcome.Error);
             }
 
@@ -125,8 +131,31 @@ public class SystemHealthMonitor(
         {
             state.Incident!.EndedAt = now;
             unsavedIncidents.Add(state.Incident);
+            unsentChanges.Enqueue(new ServiceChange(outcome.Service, state.Incident.StartedAt, now));
             logger.LogInformation("Servis yeniden çalışıyor: {Service}", outcome.Service);
         }
+    }
+    // ---------- BİLDİRİMLER (uygulama sahibinin zili) ----------
+
+    private async Task SendNotificationsAsync()
+    {
+        // Yazılamayan sıranın başında kalır, sonraki turda yeniden denenir
+        while (unsentChanges.TryPeek(out ServiceChange? change) && await TryNotifyAsync(change))
+        {
+            unsentChanges.Dequeue();
+        }
+    }
+
+    private async Task<bool> TryNotifyAsync(ServiceChange change)
+    {
+        await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
+        OwnerNotificationSender sender = scope.ServiceProvider.GetRequiredService<OwnerNotificationSender>();
+
+        return change.EndedAt is DateTime endedAt
+            ? await sender.SendAsync(NotificationKind.OwnerServiceRecovered,
+                OwnerNotificationTexts.ServiceRecovered(change.Service, endedAt - change.StartedAt))
+            : await sender.SendAsync(NotificationKind.OwnerServiceDown,
+                OwnerNotificationTexts.ServiceDown(change.Service, change.StartedAt));
     }
 
     // ---------- UYARI E-POSTALARI ----------
@@ -300,6 +329,10 @@ public class SystemHealthMonitor(
     {
         return text is { Length: > MaxErrorLength } ? text[..MaxErrorLength] : text;
     }
+
+
+    // Başlayan (EndedAt boş) ya da biten kesinti: bildirimi gönderilene kadar bekler
+    private sealed record ServiceChange(MonitoredService Service, DateTime StartedAt, DateTime? EndedAt);
 
     // Bir servisin turlar arasında bellekte tutulan durumu
     private sealed class ServiceState

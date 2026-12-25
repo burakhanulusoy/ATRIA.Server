@@ -37,6 +37,9 @@ public interface IUserReadService
     // Örnek: GetActiveUsersInRoleAsync(companyId, RoleNames.HumanResources) → şirketin aktif İK çalışanları
     Task<IReadOnlyList<UserContactRow>> GetActiveUsersInRoleAsync(Guid companyId, string roleName, CancellationToken cancellationToken = default);
 
+    // Uygulama sahibinin hesabı (şirketi yok). Zilindeki bildirimlerin alıcısını bulmak için.
+    Task<IReadOnlyList<Guid>> GetAppOwnerIdsAsync(CancellationToken cancellationToken = default);
+
 
     // Cep telefonu şirkette başka bir hesapta kayıtlı mı? Taslaklar sayılır, kapatılmış hesaplar sayılmaz.
     // exceptUserId: güncellenen kişinin kendisi (kendi numarası "başkasında" sayılmasın).

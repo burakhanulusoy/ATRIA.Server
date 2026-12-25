@@ -266,4 +266,20 @@ public class UserReadService(AppDbContext context) : IUserReadService
             .Select(u => new UserContactRow(u.Id, u.FirstName + " " + u.LastName, u.Email ?? string.Empty))
             .ToListAsync(cancellationToken);
     }
+
+
+    public async Task<IReadOnlyList<Guid>> GetAppOwnerIdsAsync(CancellationToken cancellationToken = default)
+    {
+        return await context.Users
+            .Where(u => u.Status == AccountStatus.Active
+                        && context.UserRoles.Any(ur => ur.UserId == u.Id
+                            && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == RoleNames.AppOwner)))
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+
+
+
+
 }

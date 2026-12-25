@@ -4,6 +4,8 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Features.Companies.Helpers;
 using ATRIA.Application.Features.Companies.Services;
+using ATRIA.Application.Features.Notifications.Helpers;
+using ATRIA.Application.Features.Notifications.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -14,13 +16,16 @@ namespace ATRIA.Application.Features.Companies.Jobs;
 // Hangfire gece işi: her gece 01:00 (Türkiye). Kaydı: Infrastructure/Extensions/RecurringJobRegistration.cs.
 // Askıda olmayan her şirket için (SubscriptionRules):
 //   - Ek süre de bittiyse otomatik askıya alır (neden "Abonelik süresi doldu", kayıtta "Atria (otomatik)").
-//   - Bitişe 7 gün (ilk) ya da 1 gün (son) kaldıysa müdürlere e-posta. Gönderildiği şirkete yazılır, tekrar gitmez.
+//   - Bitişe 7 gün (ilk) ya da 1 gün (son) kaldıysa müdürlere e-posta ve bildirim, uygulama sahibine bildirim.
+//     Gönderildiği şirkete yazılır, tekrar gitmez.
 // İş bir gece çalışmazsa ertesi gece kaçanı yapar. İki kez çalışsa da aynı uyarı iki kez gitmez.
 public class CompanySubscriptionJob(
     IRepository<Company> companyRepository,
     ICompanyAdminStore companyAdminStore,
     CompanySuspensionService suspensionService,
     IEmailQueue emailQueue,
+    NotificationSender notifications,
+    OwnerNotificationSender ownerNotifications,
     IUnitOfWork unitOfWork,
     ILogger<CompanySubscriptionJob> logger)
 {
@@ -84,13 +89,19 @@ public class CompanySubscriptionJob(
             _ => $"{daysLeft} gün sonra"
         };
 
+        bool isTrial = company.Plan == SubscriptionPlan.Trial;
+        await ownerNotifications.SendAsync(NotificationKind.OwnerSubscriptionEnding,
+            OwnerNotificationTexts.SubscriptionEnding(company.Name, isTrial, whenText, company.SubscriptionEndDate), company.Id);
+
         foreach (UserContactRow manager in managers)
         {
+            await notifications.SendAsync(company.Id, manager.Id, NotificationKind.SubscriptionEnding,
+                ManagementNotificationTexts.SubscriptionEnding(isTrial, whenText, company.SubscriptionEndDate));
             var email = new SubscriptionExpiringEmail(
                 ToEmail: manager.Email,
                 ToName: manager.FullName,
                 CompanyName: company.Name,
-                IsTrial: company.Plan == SubscriptionPlan.Trial,
+                IsTrial: isTrial,
                 PlanText: DisplayNames.ForSubscriptionPlan(company.Plan),
                 WhenText: whenText,
                 EndDateText: company.SubscriptionEndDate.ToString("d MMMM yyyy", Turkish),

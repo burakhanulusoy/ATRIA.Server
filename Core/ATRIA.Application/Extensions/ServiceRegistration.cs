@@ -93,6 +93,7 @@ public static class ServiceRegistration
         services.AddScoped<LeaveNotificationService>();   // Kime hangi e-posta, kimin ziline ne, kime canlı sinyal
         services.AddScoped<WaitingApprovalsNotifier>();   // Onaylayanın zili: "3 izin talebi onayını bekliyor"
         services.AddScoped<NotificationSender>();         // Zile bildirim yazan tek yer
+        services.AddScoped<OwnerNotificationSender>();    // Uygulama sahibinin zili
         services.AddScoped<PersonNotifier>();             // Departman, ünvan, yöneticilik değişti; ekibe katılan ve ayrılan
         services.AddScoped<NotificationCleanupJob>();     // Her gece 02:15: 90 günü geçen bildirimleri sil
 

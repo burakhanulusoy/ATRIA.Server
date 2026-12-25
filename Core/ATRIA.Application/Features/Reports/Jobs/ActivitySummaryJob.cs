@@ -21,7 +21,6 @@ namespace ATRIA.Application.Features.Reports.Jobs;
 //   3) Saklama süresi dolan işlem kayıtlarını siler; bir şey silindiyse bunu da işlem kaydına yazar.
 // Şirketler bitince şirketsiz işlem kayıtlarını (yanlış şirket koduyla giriş denemesi) sabit 24 aya göre siler.
 // En sonda 7 günden eski doğrulama kodlarını (Profilim P3), süresi 7 günden önce dolmuş güvenlik biletlerini (P4)
-// ve oturum anahtarlarını (refresh token) siler..
 // Tekrar çalışması güvenli: aynı gün yeniden özetlenirse satırlar üzerine yazılır, silinen bir daha silinmez.
 // Sorgular şirketi ELLE alır; şirket kapsamı (IBackgroundCompanyScope) gerekmez.
 public class ActivitySummaryJob(

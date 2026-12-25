@@ -3,6 +3,8 @@ using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Contracts.Realtime;
+using ATRIA.Application.Features.Notifications.Helpers;
+using ATRIA.Application.Features.Notifications.Services;
 using ATRIA.Application.Features.Support.Helpers;
 using ATRIA.Application.Options;
 using ATRIA.Domain.Constants;
@@ -15,9 +17,9 @@ using System.Globalization;
 
 namespace ATRIA.Application.Features.Support.Services;
 
-// Destek talebinde kime hangi e-posta ve canlı sinyal gider. Hepsi talep KAYDEDİLDİKTEN sonra çağrılır;
+// Destek talebinde kime hangi e-posta, bildirim ve canlı sinyal gider. Hepsi talep KAYDEDİLDİKTEN sonra çağrılır;
 // bildirim gönderilemezse yazılan mesaj bozulmaz, hata log'a düşer.
-// E-postada mesajın içeriği YOKTUR. İç notta bu sınıf hiç çağrılmaz.
+// E-postada ve bildirimde mesajın içeriği YOKTUR, sadece başlık. İç notta bu sınıf hiç çağrılmaz.
 // Kararlar: proje notları, "Destek talepleri kararları", D2 (23 Aralık 2026).
 public class SupportNotificationService(
     ISupportNotifier notifier,
@@ -25,6 +27,8 @@ public class SupportNotificationService(
     IUserReadService userReadService,
     UserManager<AppUser> userManager,
     IRepository<Company> companyRepository,
+    NotificationSender notifications,
+    OwnerNotificationSender ownerNotifications,
     IOptions<SystemHealthOptions> healthOptions,
     ILogger<SupportNotificationService> logger)
 {
@@ -36,9 +40,19 @@ public class SupportNotificationService(
     {
         await RunSafelyAsync(ticket, async () =>
         {
+            Company? company = ticket.CompanyId is Guid companyId ? await companyRepository.GetByIdAsync(companyId) : null;
+
+            if (isNew)
+            {
+                bool isUrgent = ticket.Priority == SupportPriority.Urgent;
+                await ownerNotifications.SendAsync(
+                    isUrgent ? NotificationKind.OwnerUrgentSupportTicket : NotificationKind.OwnerSupportTicket,
+                    OwnerNotificationTexts.SupportTicketOpened(company?.Name, ticket.Title, isUrgent), ticket.Id);
+            }
+
             if (isNew || turnChanged)
             {
-                await EmailOwnerAsync(ticket, isNew);
+                EmailOwner(ticket, company, isNew);
             }
 
             await SignalAsync(ticket, cancellationToken);
@@ -50,6 +64,7 @@ public class SupportNotificationService(
     {
         await RunSafelyAsync(ticket, async () =>
         {
+            await NotifyRepliedAsync(ticket, cancellationToken);
             await EmailOpenerAsync(ticket, hasReply: true, isAutomatic: false);
             await SignalAsync(ticket, cancellationToken);
         });
@@ -85,18 +100,37 @@ public class SupportNotificationService(
     {
         await notifier.OwnerTicketChangedAsync(ticket.Id);
 
-        // Giriş yapamayanın talebi şirkete duyurulmaz: müdür onu göremez
+        List<Guid> userIds = await GetCompanyAudienceAsync(ticket, cancellationToken);
+        if (userIds.Count > 0)
+        {
+            await notifier.CompanyTicketChangedAsync(userIds, ticket.Id);
+        }
+    }
+
+    private async Task NotifyRepliedAsync(SupportTicket ticket, CancellationToken cancellationToken)
+    {
+        string number = SupportTexts.Number(ticket.Number, ticket.CreatedAt);
+
+        foreach (Guid userId in await GetCompanyAudienceAsync(ticket, cancellationToken))
+        {
+            await notifications.SendAsync(ticket.CompanyId, userId, NotificationKind.SupportReplied,
+                ManagementNotificationTexts.SupportReplied(number, ticket.Title), ticket.Id);
+        }
+    }
+
+    // Talebi açan ve şirketin müdürü. Giriş yapamayanın talebi şirkete duyurulmaz (müdür onu göremez): boş liste.
+    private async Task<List<Guid>> GetCompanyAudienceAsync(SupportTicket ticket, CancellationToken cancellationToken)
+    {
         if (ticket.OpenedById is not Guid openerId || ticket.CompanyId is not Guid companyId)
         {
-            return;
+            return [];
         }
 
         IReadOnlyList<UserContactRow> managers = await userReadService.GetActiveUsersInRoleAsync(companyId, RoleNames.Manager, cancellationToken);
-        List<Guid> userIds = managers.Select(m => m.Id).Append(openerId).Distinct().ToList();
-        await notifier.CompanyTicketChangedAsync(userIds, ticket.Id);
+        return managers.Select(m => m.Id).Append(openerId).Distinct().ToList();
     }
 
-    private async Task EmailOwnerAsync(SupportTicket ticket, bool isNew)
+    private void EmailOwner(SupportTicket ticket, Company? company, bool isNew)
     {
         string? toEmail = healthOptions.Value.AlertEmail;
         if (string.IsNullOrWhiteSpace(toEmail))
@@ -105,7 +139,6 @@ public class SupportNotificationService(
             return;
         }
 
-        Company? company = ticket.CompanyId is Guid companyId ? await companyRepository.GetByIdAsync(companyId) : null;
         string openerDetail = ticket.OpenedById is null ? "Kimliği doğrulanmadı" : DisplayNames.ForRole(ticket.OpenedByRole);
 
         var email = new SupportWaitingEmail(

@@ -76,6 +76,7 @@
                 .build();
 
             connection.on('SupportTicketChanged', message => log('SupportTicketChanged  ' + JSON.stringify(message)));
+            connection.on('NotificationsChanged', message => log('NotificationsChanged  ' + JSON.stringify(message)));
             connection.onclose(() => log('Bağlantı kapandı'));
 
             try {

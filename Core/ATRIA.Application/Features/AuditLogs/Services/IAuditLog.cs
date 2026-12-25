@@ -12,5 +12,5 @@ public interface IAuditLog
     Task<AuditLog> AddAsync(AuditEntry entry, CancellationToken cancellationToken = default);
     // Sadece OKUYAN işlemler için (belge açma, rapor indirme): ekler ve hemen kaydeder.
     // Kayıt yazılamazsa hata fırlar; çağıran dosyayı ya da linki vermez (KVKK: izi olmayan erişim olmasın).
-    Task AddAndSaveAsync(AuditEntry entry, CancellationToken cancellationToken = default);
+    Task<AuditLog> AddAndSaveAsync(AuditEntry entry, CancellationToken cancellationToken = default);
 }

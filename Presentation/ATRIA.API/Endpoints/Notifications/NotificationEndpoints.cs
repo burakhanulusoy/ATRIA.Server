@@ -34,7 +34,6 @@ public static class NotificationEndpoints
         //          TeamMember... Ofis > departman katı, AccountSecured Kişiler (targetId kişi), SecurityAlert İşlem kaydı (targetId kayıt),
         //          SubscriptionEnding Şirket bilgileri, SupportReplied Destek (targetId talep).
         //          Uygulama sahibinde: Owner...SupportTicket Destek talepleri (targetId talep), OwnerService... Sistem durumu, OwnerSecurityAlert Güvenlik,
-        //          OwnerAiProblem Yapay zekâ ayarları, OwnerAiLimit Yapay zekâ masrafları, OwnerSubscriptionEnding Şirketler (targetId şirket)..
         //          Açılan kayıt 404 ya da 403 dönerse "Bu kayıt artık açılamıyor" yazar.
         notifications.MapGet("", async (bool? unreadOnly, Guid? beforeId, int? take, IMediator mediator, CancellationToken cancellationToken) =>
         {

@@ -53,9 +53,9 @@ public class RefreshTokenCommandHandler(
         if (storedToken.RevokedAt != null)
         {
             int closedSessions = await RevokeAllActiveTokensAsync(storedToken.UserId, now);
-            await AddReuseRecordAsync(storedToken.User, closedSessions, cancellationToken);
+            AuditLog record = await AddReuseRecordAsync(storedToken.User, closedSessions, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            await alertNotifier.NotifyAsync(AuditEvents.RefreshTokenReused, storedToken.User.CompanyId, $"Kapatılan oturum: {closedSessions}");
+            await alertNotifier.NotifyAsync(AuditEvents.RefreshTokenReused, record, $"Kapatılan oturum: {closedSessions}");
             return BaseResult<LoginResult>.Unauthorized(SessionExpiredMessage);
         }
 
@@ -127,9 +127,9 @@ public class RefreshTokenCommandHandler(
     }
 
     // Kullanılmış token'ı getiren kim bilinmiyor (token çalınmış olabilir): işlemi yapan "Oturum açılmadı", hedef hesabın sahibi.
-    private async Task AddReuseRecordAsync(AppUser user, int closedSessions, CancellationToken cancellationToken)
+    private async Task<AuditLog> AddReuseRecordAsync(AppUser user, int closedSessions, CancellationToken cancellationToken)
     {
-        await auditLog.AddAsync(new AuditEntry
+        return await auditLog.AddAsync(new AuditEntry
         {
             Event = AuditEvents.RefreshTokenReused,
             TargetType = AuditTargetType.Person,

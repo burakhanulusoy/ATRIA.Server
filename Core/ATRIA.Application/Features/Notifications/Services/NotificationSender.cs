@@ -13,7 +13,8 @@ namespace ATRIA.Application.Features.Notifications.Services;
 // bildirim yazılamazsa iş geri alınmaz, loga yazılır.
 public class NotificationSender(INotificationStore store, INotificationsNotifier notifier, ILogger<NotificationSender> logger)
 {
-    public async Task SendAsync(Guid? companyId, Guid userId, NotificationKind kind, NotificationContent content, Guid? targetId = null)
+    // Yazılamazsa false döner; çağıranın çoğu buna bakmaz
+    public async Task<bool> SendAsync(Guid? companyId, Guid userId, NotificationKind kind, NotificationContent content, Guid? targetId = null)
     {
         try
         {
@@ -22,10 +23,12 @@ public class NotificationSender(INotificationStore store, INotificationsNotifier
 
             await store.AddAsync(notification);
             await PublishAsync(userId, notification);
+            return true;
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "Bildirim gönderilemedi. Kişi: {UserId}, tür: {Kind}", userId, kind);
+            return false;
         }
     }
 

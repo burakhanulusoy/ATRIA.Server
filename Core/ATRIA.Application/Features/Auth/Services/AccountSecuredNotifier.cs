@@ -4,9 +4,12 @@ using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Contracts.Realtime;
 using ATRIA.Application.Features.AuditLogs.Helpers;
+using ATRIA.Application.Features.Notifications.Helpers;
+using ATRIA.Application.Features.Notifications.Services;
 using ATRIA.Application.Options;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
+using ATRIA.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -17,9 +20,8 @@ namespace ATRIA.Application.Features.Auth.Services;
 
 // "Bu işlemi ben yapmadım" ile hesap güvenliğe alındı: kime haber verilir, ne gider.
 // Alıcılar: şirketin aktif İK'ları ve müdürü. Bildiren İK ise sadece müdüre, bildiren müdür ise sadece İK'lara
-// (kişi kendi bildirimini almaz). Müdürün hesabını uygulama sahibi açtığı için o durumda ona da e-posta gider
-// (SystemHealth:AlertEmail); çalışanlarınki gitmez. Her alıcıya e-posta ve AccountSecured sinyali;
-// bildirim merkezi yapılınca kalıcı bildirim de eklenecek.
+// (kişi kendi bildirimini almaz). Müdürün hesabını uygulama sahibi açtığı için o durumda ona da haber gider
+// (e-posta adresi SystemHealth:AlertEmail); çalışanlarınki gitmez. Her alıcıya e-posta, bildirim ve AccountSecured sinyali.
 // Bildirim kayıttan SONRA çağrılır; hata olursa güvenliğe alma geri alınmaz, hata log'a yazılır.
 // Kararlar: proje notları, "Profilim P8 kararları (18 Aralık 2026)".
 public class AccountSecuredNotifier(
@@ -28,6 +30,8 @@ public class AccountSecuredNotifier(
     IRepository<Company> companyRepository,
     IEmailQueue emailQueue,
     ISessionNotifier sessionNotifier,
+    NotificationSender notifications,
+    OwnerNotificationSender ownerNotifications,
     IOptions<SystemHealthOptions> healthOptions,
     ILogger<AccountSecuredNotifier> logger)
 {
@@ -73,11 +77,14 @@ public class AccountSecuredNotifier(
             foreach (UserContactRow recipient in recipients)
             {
                 EnqueueEmail(recipient.Email, recipient.FullName, companyName, user, report, audience);
+                await notifications.SendAsync(user.CompanyId, recipient.Id, NotificationKind.AccountSecured,
+                                              ManagementNotificationTexts.AccountSecured(user, isManager), user.Id);
             }
 
             if (isManager)
             {
                 EnqueuePlatformEmail(companyName, user, report);
+                await ownerNotifications.SendAsync(NotificationKind.OwnerSecurityAlert, OwnerNotificationTexts.ManagerSecured(companyName));
             }
 
             if (recipients.Count > 0)
