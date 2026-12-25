@@ -5,6 +5,8 @@ using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Contracts.Realtime;
 using ATRIA.Application.Features.Leaves.Helpers;
 using ATRIA.Application.Features.Leaves.Results;
+using ATRIA.Application.Features.Notifications.Models;
+using ATRIA.Application.Features.Notifications.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
@@ -12,7 +14,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ATRIA.Application.Features.Leaves.Services;
 
-// İzin bildirimlerinin TEK yeri: kime, hangi e-posta, kime canlı sinyal.
+// İzin bildirimlerinin TEK yeri: kime hangi e-posta, kimin ziline ne, kime canlı sinyal.
 // Handler'lar sadece "talep açıldı" ya da "karar verildi" der; ayrıntıyı bilmez.
 //
 // Kim ne alır?
@@ -20,6 +22,7 @@ namespace ATRIA.Application.Features.Leaves.Services;
 //   Yönetici onayladı     → İK onaylayıcıları: "Onayınızı bekleyen talep" | çalışan: "Yönetici onayından geçti"
 //   İK onayladı           → çalışan: "İzniniz onaylanmıştır" | departman yöneticisi: "Ekibinizde kesinleşen izin"
 //   Reddedildi (iki adım) → çalışan: "Talebiniz reddedildi" (reddedenin adı, rolü, gerekçe)
+//   Zil: metinler LeaveNotificationTexts'te. Onay bekleyenler tek satırda birleşir (WaitingApprovalsNotifier).
 // Canlı sinyal: talep sahibi + kararı veren + yeni onaylayıcılar (+ İK onayında departman yöneticisi).
 //
 // ÖNEMLİ: Bildirim, kayıt veritabanına yazıldıktan SONRA çağrılır. Bildirimde bir hata olursa
@@ -32,6 +35,8 @@ public class LeaveNotificationService(
     IRepository<LeaveRequestHistory> historyRepository,
     IEmailQueue emailQueue,
     ILeaveNotifier leaveNotifier,
+    NotificationSender notifications,
+    WaitingApprovalsNotifier waitingApprovals,
     ILogger<LeaveNotificationService> logger)
 {
     // ================= TALEP AÇILDI =================
@@ -54,6 +59,8 @@ public class LeaveNotificationService(
         {
             logger.LogError(exception, "İzin talebi bildirimi gönderilemedi. Talep: {LeaveRequestId}", leave.Id);
         }
+
+        await waitingApprovals.RefreshAsync(leave.CompanyId);
     }
 
     // ================= KARAR VERİLDİ (onay ya da ret) =================
@@ -79,7 +86,7 @@ public class LeaveNotificationService(
 
                 case LeaveAction.ManagerRejected:
                 case LeaveAction.HumanResourcesRejected:
-                    OnRejected(leave, owner, decision, companyName);
+                    await OnRejectedAsync(leave, owner, decision, companyName);
                     break;
             }
 
@@ -89,6 +96,8 @@ public class LeaveNotificationService(
         {
             logger.LogError(exception, "İzin kararı bildirimi gönderilemedi. Talep: {LeaveRequestId}", leave.Id);
         }
+
+        await waitingApprovals.RefreshAsync(leave.CompanyId);
     }
 
     // ================= İPTAL =================
@@ -111,6 +120,9 @@ public class LeaveNotificationService(
                 // Çalışan onaylı (başlamamış) iznini iptal etti: onaylayanlara bilgi
                 foreach (UserContactRow approver in await GetPreviousApproversAsync(leave))
                 {
+                    await notifications.SendAsync(leave.CompanyId, approver.Id, NotificationKind.ApprovedLeaveCancelled,
+                        LeaveNotificationTexts.ApprovedLeaveCancelled(leave, owner.FullName), leave.Id);
+
                     LeaveEmail email = BuildEmail(leave, owner, approver, companyName, cancellation);
                     emailQueue.Enqueue(service => service.SendLeaveCancelledToApproversAsync(email, CancellationToken.None));
                     signalUserIds.Add(approver.Id);
@@ -119,6 +131,8 @@ public class LeaveNotificationService(
             else
             {
                 // İK başlamış izni iptal etti: çalışana bilgi, departman yöneticisinin takvimi yenilensin
+                await NotifyOwnerAsync(leave, NotificationKind.LeaveCancelled, LeaveNotificationTexts.Cancelled(leave, cancellation.ActorName));
+
                 LeaveEmail ownerEmail = BuildEmail(leave, owner, ToContact(owner), companyName, cancellation);
                 emailQueue.Enqueue(service => service.SendLeaveCancelledByHumanResourcesAsync(ownerEmail, CancellationToken.None));
                 await AddDepartmentManagerAsync(owner, signalUserIds);
@@ -130,12 +144,17 @@ public class LeaveNotificationService(
         {
             logger.LogError(exception, "İzin iptal bildirimi gönderilemedi. Talep: {LeaveRequestId}", leave.Id);
         }
+
+        await waitingApprovals.RefreshAsync(leave.CompanyId);
     }
 
     // ================= HESAP KAPANDI =================
     // Kişinin izinleri hesabıyla birlikte iptal oldu: e-posta yok, onaylayanların listesi ve takvimi canlı yenilensin
     public async Task NotifyAccountClosedAsync(AppUser owner, IReadOnlyList<LeaveRequest> cancelledLeaves)
     {
+        // Kapanan hesap onaylayansa bekleyen talepler başkasına geçti: izni iptal olmasa da ziller yenilenir
+        await waitingApprovals.RefreshAsync(owner.CompanyId!.Value);
+
         if (cancelledLeaves.Count == 0)
         {
             return;
@@ -160,12 +179,13 @@ public class LeaveNotificationService(
         }
     }
 
-
     // ================= KISALTMA =================
     public async Task NotifyShortenedAsync(LeaveRequest leave, AppUser owner, LeaveRequestHistory shortening)
     {
         try
         {
+            await NotifyOwnerAsync(leave, NotificationKind.LeaveShortened, LeaveNotificationTexts.Shortened(leave));
+
             string companyName = await GetCompanyNameAsync(leave.CompanyId);
 
             // E-postadaki tarihler leave'den gelir: artık yeni (kısaltılmış) tarihler
@@ -189,6 +209,9 @@ public class LeaveNotificationService(
     {
         try
         {
+            await notifications.SendAsync(adjustment.CompanyId, employee.Id, NotificationKind.LeaveBalanceAdjusted,
+                LeaveNotificationTexts.BalanceAdjusted(adjustment, balance.Remaining));
+
             string companyName = await GetCompanyNameAsync(adjustment.CompanyId);
             string sign = adjustment.Days > 0 ? "+" : string.Empty;   // Eksi işaret sayının kendisinde zaten var
 
@@ -217,6 +240,9 @@ public class LeaveNotificationService(
     {
         try
         {
+            await notifications.SendAsync(change.CompanyId, employee.Id, NotificationKind.LeaveEntitlementChanged,
+                LeaveNotificationTexts.EntitlementChanged(change));
+
             string companyName = await GetCompanyNameAsync(change.CompanyId);
 
             var email = new LeaveBalanceEmail(
@@ -242,6 +268,8 @@ public class LeaveNotificationService(
     // ---------- Yönetici onayladı: talep İK'ya geçti ----------
     private async Task OnManagerApprovedAsync(LeaveRequest leave, AppUser owner, LeaveRequestHistory decision, string companyName, HashSet<Guid> signalUserIds)
     {
+        await NotifyOwnerAsync(leave, NotificationKind.LeaveForwarded, LeaveNotificationTexts.Forwarded(leave));
+
         // Talebin durumu artık PendingHumanResources: resolver İK onaylayıcılarını verir
         IReadOnlyList<UserContactRow> approvers = await approverResolver.GetCurrentApproversAsync(leave, owner);
 
@@ -259,6 +287,8 @@ public class LeaveNotificationService(
     // ---------- İK onayladı: izin kesinleşti ----------
     private async Task OnHumanResourcesApprovedAsync(LeaveRequest leave, AppUser owner, LeaveRequestHistory decision, string companyName, HashSet<Guid> signalUserIds)
     {
+        await NotifyOwnerAsync(leave, NotificationKind.LeaveApproved, LeaveNotificationTexts.Approved(leave));
+
         LeaveEmail ownerEmail = BuildEmail(leave, owner, ToContact(owner), companyName, decision);
         emailQueue.Enqueue(service => service.SendLeaveApprovedAsync(ownerEmail, CancellationToken.None));
 
@@ -267,6 +297,13 @@ public class LeaveNotificationService(
 
         if (manager is not null)
         {
+            // Kararı kendisi verdiyse zilinde tekrar söylenmez
+            if (manager.Id != decision.ActorId)
+            {
+                await notifications.SendAsync(leave.CompanyId, manager.Id, NotificationKind.TeamLeaveApproved,
+                    LeaveNotificationTexts.TeamLeaveApproved(leave, owner.FullName), leave.Id);
+            }
+
             LeaveEmail managerEmail = BuildEmail(leave, owner, manager, companyName, decision);
             emailQueue.Enqueue(service => service.SendTeamLeaveApprovedAsync(managerEmail, CancellationToken.None));
             signalUserIds.Add(manager.Id);
@@ -274,13 +311,21 @@ public class LeaveNotificationService(
     }
 
     // ---------- Reddedildi: sadece çalışana ----------
-    private void OnRejected(LeaveRequest leave, AppUser owner, LeaveRequestHistory decision, string companyName)
+    private async Task OnRejectedAsync(LeaveRequest leave, AppUser owner, LeaveRequestHistory decision, string companyName)
     {
+        await NotifyOwnerAsync(leave, NotificationKind.LeaveRejected, LeaveNotificationTexts.Rejected(leave));
+
         LeaveEmail ownerEmail = BuildEmail(leave, owner, ToContact(owner), companyName, decision);
         emailQueue.Enqueue(service => service.SendLeaveRejectedAsync(ownerEmail, CancellationToken.None));
     }
 
     // ================= YARDIMCILAR =================
+
+    // Talep sahibinin ziline: basınca talebin kendisi açılır
+    private async Task NotifyOwnerAsync(LeaveRequest leave, NotificationKind kind, NotificationContent content)
+    {
+        await notifications.SendAsync(leave.CompanyId, leave.UserId, kind, content, leave.Id);
+    }
 
     // Talebi daha önce onaylamış kişiler (geçmişteki onay satırlarından). Hesabı kapanmış olanlara gönderilmez.
     private async Task<List<UserContactRow>> GetPreviousApproversAsync(LeaveRequest leave)

@@ -355,6 +355,9 @@ public class DemoDataService(
             .Where(d => d.ManagerId != null && demo.Contains(d.ManagerId.Value))
             .ExecuteUpdateAsync(setters => setters.SetProperty(d => d.ManagerId, (Guid?)null), cancellationToken);
 
+        await context.Notifications
+            .Where(n => demo.Contains(n.UserId)).ExecuteDeleteAsync(cancellationToken);
+
         // Kullanıcılar ve Identity kayıtları
         await context.UserRoles.Where(r => demo.Contains(r.UserId)).ExecuteDeleteAsync(cancellationToken);
         await context.UserClaims.Where(c => demo.Contains(c.UserId)).ExecuteDeleteAsync(cancellationToken);

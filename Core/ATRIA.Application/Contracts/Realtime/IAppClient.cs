@@ -1,4 +1,5 @@
 ﻿using ATRIA.Application.Features.Messaging.Results;
+using ATRIA.Application.Features.Notifications.Results;
 using ATRIA.Domain.Enums;
 
 namespace ATRIA.Application.Contracts.Realtime;
@@ -119,6 +120,16 @@ public interface IAppClient
     // newMessageTitle doluysa yeni mesaj gelmiştir: sessizde değilse ses çalar ve masaüstü bildirimi çıkar.
     Task AssistantChanged(AssistantChangedMessage message);
 
+
+
+    // ---------- ZİL ----------
+    // (Bildirimin sahibine) Zil değişti. Angular sayıyı newCount yapar. newNotification doluysa yeni bildirim gelmiştir:
+    // panel açıksa en üste eklenir, playSound true ise ses çalar (aynı anda birkaç tane gelirse bir kez). Boşsa panel yenilenir.
+    Task NotificationsChanged(NotificationsChangedMessage message);
+
+
+
+
 }
 
 // Yayın mesajı. Tarayıcıya JSON olarak gider: { "userId": "...", "status": 2 }
@@ -170,3 +181,17 @@ public record SupportTicketChangedMessage(Guid TicketId);   // OwnerHub da aynı
 
 // ---------- ATRIA ASİSTAN ----------
 public record AssistantChangedMessage(int UnreadCount, string? NewMessageTitle, string? NewMessageText);
+
+
+// ---------- ZİL ----------
+public record NotificationsChangedMessage(int NewCount, NotificationResult? NewNotification, bool PlaySound);
+
+
+
+
+
+
+
+
+
+

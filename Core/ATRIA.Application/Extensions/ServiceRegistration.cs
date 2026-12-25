@@ -23,6 +23,7 @@ using ATRIA.Application.Features.MessageRetention.Jobs;
 using ATRIA.Application.Features.MessageRetention.Services;
 using ATRIA.Application.Features.Messaging.Helpers;
 using ATRIA.Application.Features.MyProfile.Services;
+using ATRIA.Application.Features.Notifications.Services;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Office.Services;
 using ATRIA.Application.Features.People.Jobs;
@@ -89,6 +90,11 @@ public static class ServiceRegistration
         services.AddScoped<LeaveHistoryFactory>();        // Geçmiş satırı (işlemi yapanın o anki adı ve rolüyle)
         services.AddScoped<LeaveAdvisor>();               // İzin danışmanı: karar vermeden ve göndermeden önce bilinmesi gerekenler
         services.AddScoped<LeaveNotificationService>();   // Kime hangi e-posta, kime canlı sinyal
+
+        services.AddScoped<LeaveNotificationService>();   // Kime hangi e-posta, kimin ziline ne, kime canlı sinyal
+        services.AddScoped<WaitingApprovalsNotifier>();   // Onaylayanın zili: "3 izin talebi onayını bekliyor"
+        services.AddScoped<NotificationSender>();         // Zile bildirim yazan tek yer
+
 
         services.AddScoped<DepartingEmployeeLeaves>();    // Hesap kapanınca bekleyen talepler ve başlamamış izinler iptal
 

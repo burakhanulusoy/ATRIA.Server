@@ -60,8 +60,9 @@ public static class ProfileEndpoints
             return response.ToHttpResult();
         });
 
-        // PUT /api/profile/notifications   gövde: { "messageSoundEnabled": true, "meetingAlertsEnabled": true, "muteDuringMeetings": true, "desktopNotificationsEnabled": false }
-        // NE YAPAR: Bildirim ayarlarını kaydeder (dördü birlikte). Backend sadece saklar, uygulayan Angular'dır.
+        // PUT /api/profile/notifications   gövde: { "messageSoundEnabled": true, "meetingAlertsEnabled": true, "muteDuringMeetings": true, "desktopNotificationsEnabled": false, "notificationSoundEnabled": true }
+        // NE YAPAR: Bildirim ayarlarını kaydeder (beşi birlikte). Backend sadece saklar, uygulayan Angular'dır.
+        // ANGULAR: "Bildirim sesi" (notificationSoundEnabled) zilin sesidir: "Toplantıdayken sessiz" onu da susturur, Meşgulken hiç çalmaz.
         profile.MapPut("/notifications", async (UpdateNotificationSettingsCommand command, IMediator mediator, CancellationToken cancellationToken) =>
         {
             var response = await mediator.Send(command, cancellationToken);

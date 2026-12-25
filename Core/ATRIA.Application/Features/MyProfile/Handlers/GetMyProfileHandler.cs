@@ -153,7 +153,8 @@ public class GetMyProfileHandler(
             user.MessageSoundEnabled,
             user.MeetingAlertsEnabled,
             user.MuteDuringMeetings,
-            user.DesktopNotificationsEnabled);
+            user.DesktopNotificationsEnabled,
+            user.NotificationSoundEnabled);
     }
 
     // Son 7 günde başkasının (İK ya da müdür) yaptığı telefon / e-posta değişikliği. Kişinin kendi değişikliği bant çıkarmaz.

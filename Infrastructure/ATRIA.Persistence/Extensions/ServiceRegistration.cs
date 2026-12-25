@@ -117,6 +117,8 @@ public static class ServiceRegistration
         services.AddScoped<IMorningSummaryStore, MorningSummaryStore>();           // Sabah özetinin alıcıları ve biten belgeler
         services.AddScoped<IAssistantMessageStore, AssistantMessageStore>();       // Atria Asistan sohbetleri
 
+        services.AddScoped<INotificationStore, NotificationStore>();               // Zildeki bildirimler
+
         services.AddScoped<IAssistantQuestionCounter, AssistantQuestionCounter>(); // Kişi başı günlük soru sayacı
         services.AddScoped<IAssistantRatingStore, AssistantRatingStore>();         // Cevaplara verilen 👍 ve 👎
 

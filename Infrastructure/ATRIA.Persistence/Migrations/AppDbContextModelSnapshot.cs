@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225080338_mig_message_retention";
+    public override string LastMigrationId => "20261225085449_mig_notifications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -603,6 +603,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("NormalizedUserName")
                     .HasMaxLength(256)
                     .HasColumnType("character varying(256)");
+
+                b.Property<bool>("NotificationSoundEnabled")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true);
+
+                b.Property<DateTime?>("NotificationsSeenAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTime?>("PasswordChangedAt")
                     .HasColumnType("timestamp with time zone");
@@ -2571,6 +2579,72 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("MessageRetentionPolicies");
             });
 
+        modelBuilder.Entity("ATRIA.Domain.Entities.Notification", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("CompanyId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<int?>("ItemCount")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.Property<DateTime?>("ReadAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime>("SentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("TargetId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CompanyId");
+
+                b.HasIndex("SentAt");
+
+                b.HasIndex("UserId", "Kind")
+                    .IsUnique()
+                    .HasFilter("\"ItemCount\" IS NOT NULL");
+
+                b.HasIndex("UserId", "SentAt");
+
+                b.ToTable("Notifications");
+            });
+
         modelBuilder.Entity("ATRIA.Domain.Entities.RefreshToken", b =>
             {
                 b.Property<Guid>("Id")
@@ -4085,6 +4159,20 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("ATRIA.Domain.Entities.Company", null)
                     .WithMany()
                     .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("ATRIA.Domain.Entities.Notification", b =>
+            {
+                b.HasOne("ATRIA.Domain.Entities.Company", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("ATRIA.Domain.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });

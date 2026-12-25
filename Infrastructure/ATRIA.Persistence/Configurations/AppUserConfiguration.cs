@@ -59,6 +59,7 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(u => u.MeetingAlertsEnabled).HasDefaultValue(true).HasSentinel(true);
         builder.Property(u => u.MuteDuringMeetings).HasDefaultValue(true).HasSentinel(true);
         builder.Property(u => u.DesktopNotificationsEnabled).HasDefaultValue(true).HasSentinel(true);
+        builder.Property(u => u.NotificationSoundEnabled).HasDefaultValue(true).HasSentinel(true);
 
 
         // Masa: bir grubun bir masasında en fazla bir kişi oturur.

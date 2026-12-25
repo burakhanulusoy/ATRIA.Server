@@ -82,8 +82,12 @@ public class AppUser : IdentityUser<Guid>, IAuditableEntity
     // (masaüstü bildirimi için tarayıcı ayrıca her cihazda izin ister). Hepsi varsayılan açık.
     public bool MessageSoundEnabled { get; set; } = true;          // Özel mesaj ve bahsedilmede kısa ses
     public bool MeetingAlertsEnabled { get; set; } = true;         // Toplantı daveti ve görev onayı isteğinde ses ve bildirim
-    public bool MuteDuringMeetings { get; set; } = true;           // Toplantıdayken mesaj sesleri kapalı
+    public bool MuteDuringMeetings { get; set; } = true;           // Toplantıdayken mesaj ve bildirim sesleri kapalı
     public bool DesktopNotificationsEnabled { get; set; } = true;  // Sekme arka plandayken de bildirim
+    public bool NotificationSoundEnabled { get; set; } = true;     // Zile önemli bildirim gelince kısa ses
+
+    // Bildirim panelini en son açtığı an (UTC): zildeki sayı bundan sonra gelenleri sayar
+    public DateTime? NotificationsSeenAt { get; set; }
 
 
     public bool AssistantMuted { get; set; }   // Atria Asistan sohbeti sessizde: mesaj gelir, ses ve bildirim olmaz

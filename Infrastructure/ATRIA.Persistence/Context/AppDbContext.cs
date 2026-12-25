@@ -117,7 +117,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<MessageReaction> MessageReactions { get { return Set<MessageReaction>(); } }
 
     public DbSet<MessageRetentionPolicy> MessageRetentionPolicies { get { return Set<MessageRetentionPolicy>(); } }   // Mesajların saklanma süresi
-
+    public DbSet<Notification> Notifications { get { return Set<Notification>(); } }   // Zildeki bildirimler
 
 
 

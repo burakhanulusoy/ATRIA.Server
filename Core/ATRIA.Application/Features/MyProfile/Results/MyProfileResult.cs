@@ -56,12 +56,13 @@ public record ProfileWorkResult(
     DateOnly? ContractEndDate,
     int? AnnualLeaveDays);
 
-// Bildirimler bölümü: dört anahtar
+// Bildirimler bölümü: beş anahtar
 public record ProfileNotificationSettings(
     bool MessageSoundEnabled,
     bool MeetingAlertsEnabled,
     bool MuteDuringMeetings,
-    bool DesktopNotificationsEnabled);
+    bool DesktopNotificationsEnabled,
+    bool NotificationSoundEnabled);
 
 // "KVKK aydınlatma metnini 14 Şubat 2024, 09:12'de onayladın"
 public record ProfileKvkkResult(

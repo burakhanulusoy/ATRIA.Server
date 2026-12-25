@@ -92,6 +92,7 @@ try
     builder.Services.AddSingleton<ISessionNotifier, SessionNotifier>();   // Oturumların değişti (şifre değişti, hesap kapandı)
     builder.Services.AddSingleton<ISupportNotifier, SupportNotifier>();   // Destek talebi değişti (şirket tarafı ve uygulama sahibi)
     builder.Services.AddSingleton<IAssistantNotifier, AssistantNotifier>();   // Atria Asistan sohbeti değişti
+    builder.Services.AddSingleton<INotificationsNotifier, NotificationsNotifier>();   // Zil: yeni bildirim, sayı
     builder.Services.AddSingleton<HangfireDashboardSessions>();   // Hangfire paneli: uygulama sahibinin bileti ve 30 dakikalık çerezi
     builder.Services.AddHostedService<ActivitySessionService>(); // Raporlar: açılışta ve kapanışta açık aktiflik oturumlarını kapatır
 

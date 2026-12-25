@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace ATRIA.Application.Features.MyProfile.Handlers;
 
-// Profilim > Bildirimler: dört anahtarı kaydeder. Backend sadece saklar, uygulayan Angular'dır; işlem kaydına girmez.
+// Profilim > Bildirimler: beş anahtarı kaydeder. Backend sadece saklar, uygulayan Angular'dır; işlem kaydına girmez.
 // Kararlar: proje notları, "Profilim P9 kararları (19 Aralık 2026)".
 public class UpdateNotificationSettingsHandler(
     UserManager<AppUser> userManager,
@@ -22,11 +22,12 @@ public class UpdateNotificationSettingsHandler(
             return BaseResult<ProfileNotificationSettings>.Unauthorized("Oturumun sona erdi. Lütfen tekrar giriş yap.");
         }
 
-        // Validator dördünün de dolu olduğunu garanti eder
+        // Validator beşinin de dolu olduğunu garanti eder
         user.MessageSoundEnabled = request.MessageSoundEnabled!.Value;
         user.MeetingAlertsEnabled = request.MeetingAlertsEnabled!.Value;
         user.MuteDuringMeetings = request.MuteDuringMeetings!.Value;
         user.DesktopNotificationsEnabled = request.DesktopNotificationsEnabled!.Value;
+        user.NotificationSoundEnabled = request.NotificationSoundEnabled!.Value;
 
         IdentityResult saved = await userManager.UpdateAsync(user);
         if (!saved.Succeeded)
@@ -38,6 +39,7 @@ public class UpdateNotificationSettingsHandler(
             user.MessageSoundEnabled,
             user.MeetingAlertsEnabled,
             user.MuteDuringMeetings,
-            user.DesktopNotificationsEnabled));
+            user.DesktopNotificationsEnabled,
+            user.NotificationSoundEnabled));
     }
 }
