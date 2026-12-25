@@ -23,6 +23,8 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
+    builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);   // Cevapta "Server: Kestrel" yazmasın
+
     // Hata kaydı en başta: sonraki kayıtların uyarıları da loga düşsün
     builder.AddLogging();
 
@@ -113,6 +115,8 @@ try
 
     // 0) Proxy başlıklarını en başta işle: bundan sonraki her adım (hata yakalayıcı, işlem kaydı) gerçek IP'yi görsün.
     app.UseForwardedHeaders();
+
+    app.UseMiddleware<SecurityHeadersMiddleware>();   // Tarayıcının güvenlik başlıkları, hata cevaplarında da
 
     // 0b) İstek kodu, sonra istek satırı. İkisi de hata yakalayıcıdan ÖNCE durur: istek satırı 500'ü görür,
     //     hata satırı ve kullanıcının gördüğü mesaj aynı kodu taşır.

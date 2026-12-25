@@ -9,6 +9,7 @@ using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Helpers;
+using ATRIA.Application.Features.People.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -27,6 +28,7 @@ public class UpdateWorkInfoHandler(
     ICurrentUserService currentUser,
     IMapper mapper,
     LeaveEntitlementService entitlementService,
+    PersonNotifier personNotifier,
     LeaveNotificationService leaveNotifications) : IRequestHandler<UpdateWorkInfoCommand, BaseResult<bool>>
 {
     public async Task<BaseResult<bool>> Handle(UpdateWorkInfoCommand request, CancellationToken cancellationToken)
@@ -172,6 +174,11 @@ public class UpdateWorkInfoHandler(
         if (entitlementChange is not null)
         {
             await leaveNotifications.NotifyEntitlementChangedAsync(user, entitlementChange);
+        }
+
+        if (!isDraft && user.Title != before.Title)
+        {
+            await personNotifier.TitleChangedAsync(user);
         }
 
         return BaseResult<bool>.Success(true);

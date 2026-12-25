@@ -35,4 +35,21 @@ public class SecurityTokenStore(AppDbContext context) : ISecurityTokenStore
             .Where(t => t.ExpiresAt < beforeUtc)
             .ExecuteDeleteAsync(cancellationToken);
     }
+
+
+    public async Task<int> DeleteExpiredRefreshTokensAsync(DateTime beforeUtc, CancellationToken cancellationToken = default)
+    {
+        return await context.RefreshTokens
+            .IgnoreQueryFilters()
+            .Where(t => t.ExpiresAt < beforeUtc)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+
+
+
+
+
+
+
 }

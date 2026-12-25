@@ -8,6 +8,7 @@ using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Results;
+using ATRIA.Application.Features.People.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -24,6 +25,7 @@ public class CloseAccountHandler(
     IRepository<RefreshToken> refreshTokenRepository,
     DepartingEmployeeLeaves departingLeaves,
     LeaveNotificationService leaveNotifications,
+    PersonNotifier personNotifier,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser) : IRequestHandler<CloseAccountCommand, BaseResult<CloseAccountResult>>
 {
@@ -123,7 +125,10 @@ public class CloseAccountHandler(
 
         // Açık erişim token'ları bir sonraki istekte düşer (damga kontrolü), açık sekmeler haberdar olur (Profilim P5)
         await sessionTerminator.AfterStampChangedAsync(user.Id);
+
         await leaveNotifications.NotifyAccountClosedAsync(user, cancelledLeaves);
+
+        await personNotifier.AccountClosedAsync(user, department);
 
         return BaseResult<CloseAccountResult>.Success(
             new CloseAccountResult(wasManager, wasManager ? department!.Name : null, cancelledLeaves.Count));

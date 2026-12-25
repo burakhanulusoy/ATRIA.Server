@@ -7,7 +7,7 @@ namespace ATRIA.API.Endpoints.Notifications;
 
 // Zil (onaylı NotificationsPanel, NotificationStates, NotificationList ve OwnerNotifications tasarımları).
 // KİM: Giriş yapan herkes (uygulama sahibi dahil), sadece KENDİ bildirimleri. Hiçbir uçta kişi Id'si alınmaz.
-// Canlı: SignalR NotificationsChanged { newCount, newNotification, playSound }.
+// Canlı: SignalR NotificationsChanged { newCount, newNotification, playSound }; uygulama sahibine /hubs/owner'dan.
 public static class NotificationEndpoints
 {
     public static void MapNotificationEndpoints(this IEndpointRouteBuilder app)
@@ -29,7 +29,12 @@ public static class NotificationEndpoints
         // NE YAPAR: Bildirimler, en yeni üstte (varsayılan 30). unreadCount: "Okunmamış" sekmesindeki sayı.
         // ANGULAR: Panel açılınca parametresiz; aşağı kaydırınca beforeId = ekrandaki en eski bildirimin id'si.
         //          Basınca açılan yer kind'a göre: Leave... İzinlerim'de targetId'deki talep (hak ve bakiyede targetId boş),
-        //          LeaveApprovalsWaiting İzin onayları, ApprovedLeaveCancelled ve TeamLeaveApproved İzin onayları > Takvim.
+        //          LeaveApprovalsWaiting ve BecameDepartmentManager İzin onayları, ApprovedLeaveCancelled ve TeamLeaveApproved İzin onayları > Takvim,
+        //          DepartmentChanged ve TitleChanged Profilim, Password..., Phone... ve EmailChanged Profilim > Güvenlik, MeetingInvitationMissed Toplantılar,
+        //          TeamMember... Ofis > departman katı, AccountSecured Kişiler (targetId kişi), SecurityAlert İşlem kaydı (targetId kayıt),
+        //          SubscriptionEnding Şirket bilgileri, SupportReplied Destek (targetId talep).
+        //          Uygulama sahibinde: Owner...SupportTicket Destek talepleri (targetId talep), OwnerService... Sistem durumu, OwnerSecurityAlert Güvenlik,
+        //          OwnerAiProblem Yapay zekâ ayarları, OwnerAiLimit Yapay zekâ masrafları, OwnerSubscriptionEnding Şirketler (targetId şirket)..
         //          Açılan kayıt 404 ya da 403 dönerse "Bu kayıt artık açılamıyor" yazar.
         notifications.MapGet("", async (bool? unreadOnly, Guid? beforeId, int? take, IMediator mediator, CancellationToken cancellationToken) =>
         {

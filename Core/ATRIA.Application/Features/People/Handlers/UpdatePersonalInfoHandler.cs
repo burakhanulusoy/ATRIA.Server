@@ -114,9 +114,9 @@ public class UpdatePersonalInfoHandler(
         }
 
         // Telefon ve e-posta: güvenlik kayıtları eklenir, PhoneChangedAt ve EmailChangedAt dolar (hepsi aşağıdaki kayıtla birlikte)
-        ContactChangeEmails contactEmails = isOpenedAccount
-            ? await contactChangeService.PrepareAsync(user, previousEmail, previousPhoneNumber, cancellationToken)
-            : ContactChangeEmails.None;
+        ContactChangeNotices contactNotices = isOpenedAccount
+                                             ? await contactChangeService.PrepareAsync(user, previousEmail, previousPhoneNumber, cancellationToken)
+                                             : ContactChangeNotices.None;
 
         // 6) Kaydet. UpdateAsync kullanıcıyı doğrular, NormalizedEmail'i günceller ve SaveChanges çağırır.
         // Profil de AYNI DbContext'te takip edildiği için aynı SaveChanges'te kaydedilir: ikisi birlikte kaydedilir ya da hiçbiri.
@@ -126,8 +126,8 @@ public class UpdatePersonalInfoHandler(
             return BaseResult<bool>.Fail(result.Errors);
         }
 
-        // 7) Bilgi e-postaları kayıttan SONRA kuyruğa girer: kayıt başarısızsa e-posta gitmez
-        contactChangeService.EnqueueEmails(contactEmails);
+        // 7) Bilgi e-postaları ve bildirimler kayıttan SONRA: kayıt başarısızsa gitmez
+        await contactChangeService.NotifyAsync(user, contactNotices);
 
         return BaseResult<bool>.Success(true);
     }

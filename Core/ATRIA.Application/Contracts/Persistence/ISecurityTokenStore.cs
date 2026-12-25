@@ -17,4 +17,12 @@ public interface ISecurityTokenStore
 
     // Gece temizliği: süresi beforeUtc'den önce dolmuş biletleri GERÇEKTEN siler
     Task<int> DeleteExpiredBeforeAsync(DateTime beforeUtc, CancellationToken cancellationToken = default);
+
+
+    // Gece temizliği: süresi beforeUtc'den önce dolmuş oturum anahtarlarını (refresh token) GERÇEKTEN siler
+    Task<int> DeleteExpiredRefreshTokensAsync(DateTime beforeUtc, CancellationToken cancellationToken = default);
+
+
+
+
 }

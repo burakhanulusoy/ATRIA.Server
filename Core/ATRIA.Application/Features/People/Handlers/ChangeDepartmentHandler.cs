@@ -8,6 +8,7 @@ using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.People.Commands;
 using ATRIA.Application.Features.People.Results;
+using ATRIA.Application.Features.People.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -21,6 +22,7 @@ public class ChangeDepartmentHandler(
     IAuditLog auditLog,
     IRepository<Department> departmentRepository,
     IUnitOfWork unitOfWork,
+    PersonNotifier personNotifier,
     ICurrentUserService currentUser) : IRequestHandler<ChangeDepartmentCommand, BaseResult<ManagerVacancyResult>>
 {
     public async Task<BaseResult<ManagerVacancyResult>> Handle(ChangeDepartmentCommand request, CancellationToken cancellationToken)
@@ -94,6 +96,9 @@ public class ChangeDepartmentHandler(
             // Kullanıcıyı kaydeder; takip edilen eski departmandaki ManagerId değişikliği de aynı SaveChanges'te kaydedilir
             (await userManager.UpdateAsync(user)).EnsureSucceeded();
         }, cancellationToken);
+
+        await personNotifier.DepartmentChangedAsync(user, oldDepartment, newDepartment);
+
 
         return BaseResult<ManagerVacancyResult>.Success(new ManagerVacancyResult(wasManager, wasManager ? oldDepartment!.Name : null));
     }

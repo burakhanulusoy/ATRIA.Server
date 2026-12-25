@@ -27,6 +27,7 @@ public class ReopenAccountHandler(
     SeatChecker seatChecker,
     TemporaryPasswordSetter temporaryPasswords,
     TrustedDeviceService trustedDevices,
+    PersonNotifier personNotifier,
     IEmailService emailService,
     IAuditLog auditLog,
     IUnitOfWork unitOfWork,
@@ -124,6 +125,8 @@ public class ReopenAccountHandler(
 
             await emailService.SendAccountCreatedAsync(email, cancellationToken);
         }, cancellationToken);
+
+        await personNotifier.JoinedAsync(user, department);
 
         return BaseResult<string>.Success(user.Email!);
     }

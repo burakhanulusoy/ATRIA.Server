@@ -114,6 +114,12 @@ public class NotificationStore(AppDbContext context) : INotificationStore
             .ExecuteUpdateAsync(setters => setters.SetProperty(n => n.ReadAt, (DateTime?)nowUtc), cancellationToken);
     }
 
+    public async Task<int> DeleteOlderThanAsync(DateTime sentBeforeUtc, CancellationToken cancellationToken = default)
+    {
+        return await context.Notifications.Where(n => n.SentAt < sentBeforeUtc).ExecuteDeleteAsync(cancellationToken);
+    }
+
+
     private IQueryable<Notification> OwnedBy(Guid userId)
     {
         return context.Notifications.Where(n => n.UserId == userId);

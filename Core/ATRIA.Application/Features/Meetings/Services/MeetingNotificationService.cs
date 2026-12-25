@@ -1,6 +1,9 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
+using ATRIA.Application.Contracts.Persistence.Models;
 using ATRIA.Application.Contracts.Realtime;
 using ATRIA.Application.Features.Meetings.Results;
+using ATRIA.Application.Features.Notifications.Helpers;
+using ATRIA.Application.Features.Notifications.Services;
 using ATRIA.Application.Features.Office.Services;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -18,7 +21,9 @@ public class MeetingNotificationService(
     IMeetingNotifier notifier,
     IRepository<MeetingParticipant> participantRepository,
     IRepository<Department> departmentRepository,
-        PresenceService presenceService,
+    IUserReadService userReadService,
+    PresenceService presenceService,
+    NotificationSender notifications,
     ILogger<MeetingNotificationService> logger)
 {
     public async Task MeetingsChangedAsync(Meeting meeting, IReadOnlyCollection<Guid>? alsoNotify = null)
@@ -118,6 +123,37 @@ public class MeetingNotificationService(
         catch (Exception exception)
         {
             logger.LogError(exception, "Toplantı bitti bildirimi gönderilemedi. Toplantı: {MeetingId}", meeting.Id);
+        }
+    }
+
+    // Toplantı bitti, daveti hiç cevaplamamış kişilerin ziline (meeting.Participants yüklü olmalı)
+    public async Task InvitationsMissedAsync(Meeting meeting)
+    {
+        try
+        {
+            List<MeetingParticipant> missed = meeting.Participants
+                .Where(p => p.Status == MeetingParticipantStatus.Invited)
+                .ToList();
+
+            if (missed.Count == 0)
+            {
+                return;
+            }
+
+            List<Guid> inviterIds = missed.Select(p => p.InvitedById ?? meeting.OwnerId).Distinct().ToList();
+            IReadOnlyList<UserCardRow> inviters = await userReadService.GetUserCardsAsync(meeting.CompanyId, inviterIds);
+            Dictionary<Guid, string> names = inviters.ToDictionary(i => i.Id, i => $"{i.FirstName} {i.LastName}");
+
+            foreach (MeetingParticipant participant in missed)
+            {
+                string inviterName = names.GetValueOrDefault(participant.InvitedById ?? meeting.OwnerId, "Toplantı yöneticisi");
+                await notifications.SendAsync(meeting.CompanyId, participant.UserId, NotificationKind.MeetingInvitationMissed,
+                    PersonNotificationTexts.MissedInvitation(meeting.Title, inviterName), meeting.Id);
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Kaçırılan davet bildirimi gönderilemedi. Toplantı: {MeetingId}", meeting.Id);
         }
     }
 

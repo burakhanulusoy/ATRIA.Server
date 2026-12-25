@@ -7,6 +7,7 @@ using ATRIA.Application.Features.AuditLogs.Helpers;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Departments.Commands;
+using ATRIA.Application.Features.People.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -20,6 +21,7 @@ public class ChangeDepartmentManagerCommandHandler(
     UserManager<AppUser> userManager,
     IUnitOfWork unitOfWork,
     IAuditLog auditLog,
+    PersonNotifier personNotifier,
     ICurrentUserService currentUser)
     : IRequestHandler<ChangeDepartmentManagerCommand, BaseResult<object>>
 {
@@ -90,6 +92,8 @@ public class ChangeDepartmentManagerCommandHandler(
             departmentRepository.Update(department);
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
+
+        await personNotifier.ManagerChangedAsync(newManager, department);
 
         return BaseResult<object>.Success();
     }

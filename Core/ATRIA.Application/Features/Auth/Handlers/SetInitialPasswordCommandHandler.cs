@@ -6,6 +6,7 @@ using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Commands;
 using ATRIA.Application.Features.Auth.Helpers;
 using ATRIA.Application.Features.Auth.Results;
+using ATRIA.Application.Features.Leaves.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -20,6 +21,7 @@ public class SetInitialPasswordCommandHandler(
     IJwtService jwtService,
     IRepository<Company> companyRepository,
     IImageStorage imageStorage,
+    WaitingApprovalsNotifier waitingApprovals,
     IAuditLog auditLog)
     : IRequestHandler<SetInitialPasswordCommand, BaseResult<LoginResult>>
 {
@@ -89,6 +91,13 @@ public class SetInitialPasswordCommandHandler(
         // UpdateSecurityStampAsync: kullanıcının "güvenlik damgasını" yeniler ve kullanıcıyı KAYDEDER
         // (PasswordHash ve Status da bu kayıtla yazılır). Identity'de şifre değişince damganın yenilenmesi kuraldır.
         await userManager.UpdateSecurityStampAsync(user);
+
+        // İlk girişini yapan kişi artık izin onaylayabilir: bekleyen talepler onun ziline geçer
+        if (user.CompanyId is Guid companyId)
+        {
+            await waitingApprovals.RefreshAsync(companyId);
+        }
+
 
         // 7) Artık her şey tamam: "setupRequired" işareti OLMAYAN tam token.
         LoginResult result = await LoginResultBuilder.BuildAsync(user, userManager, jwtService, companyRepository, imageStorage);

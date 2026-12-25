@@ -8,6 +8,8 @@ using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Commands;
 using ATRIA.Application.Features.Auth.Helpers;
 using ATRIA.Application.Features.Auth.Services;
+using ATRIA.Application.Features.Notifications.Helpers;
+using ATRIA.Application.Features.Notifications.Services;
 using ATRIA.Application.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
@@ -32,6 +34,7 @@ public class CompletePasswordResetHandler(
     IRepository<Company> companyRepository,
     IAuditLog auditLog,
     IEmailQueue emailQueue,
+    NotificationSender notifications,
     IRequestContext requestContext) : IRequestHandler<CompletePasswordResetCommand, BaseResult<bool>>
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -109,7 +112,11 @@ public class CompletePasswordResetHandler(
         // Eski erişim token'ları bir sonraki istekte düşer, açık sekmeler haberdar olur
         await sessionTerminator.AfterStampChangedAsync(user.Id);
 
-        // 5) Bilgi e-postası kayıttan SONRA kuyruğa girer: kayıt başarısızsa e-posta gitmez
+        // 5) Bildirim ve bilgi e-postası kayıttan SONRA: kayıt başarısızsa ikisi de gitmez
+        await notifications.SendAsync(user.CompanyId, user.Id, NotificationKind.PasswordChanged, PersonNotificationTexts.PasswordChanged(user));
+
+
+
         if (!string.IsNullOrWhiteSpace(user.Email))
         {
             PasswordChangedEmail email = await BuildEmailAsync(user, user.Email, now, reportLink);

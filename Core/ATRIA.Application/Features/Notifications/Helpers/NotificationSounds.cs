@@ -12,6 +12,15 @@ public static class NotificationSounds
             or NotificationKind.LeaveRejected
             or NotificationKind.LeaveCancelled
             or NotificationKind.LeaveShortened
-            or NotificationKind.LeaveApprovalsWaiting;
+            or NotificationKind.LeaveApprovalsWaiting
+            or NotificationKind.PasswordChanged
+            or NotificationKind.PhoneChanged
+            or NotificationKind.PhoneChangeScheduled
+            or NotificationKind.EmailChanged
+            or NotificationKind.AccountSecured
+            or NotificationKind.SecurityAlert
+            or NotificationKind.OwnerUrgentSupportTicket
+            or NotificationKind.OwnerServiceDown
+            or NotificationKind.OwnerSecurityAlert;
     }
 }

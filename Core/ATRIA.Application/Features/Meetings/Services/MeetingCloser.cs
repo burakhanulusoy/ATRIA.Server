@@ -67,6 +67,7 @@ public class MeetingCloser(
 
         await notes.CloseAsync(meeting, cancellationToken);
         await notifications.MeetingEndedAsync(meeting);
+        await notifications.InvitationsMissedAsync(meeting);
         await notifications.MeetingsChangedAsync(meeting);
         await notifications.PresenceChangedAsync(meeting.CompanyId, disconnectedIds);
         if (cancelledTaskCount > 0)

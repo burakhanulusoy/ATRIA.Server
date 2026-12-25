@@ -4,6 +4,8 @@ using ATRIA.Application.Features.AuditLogs.Helpers;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Services;
+using ATRIA.Application.Features.Notifications.Helpers;
+using ATRIA.Application.Features.Notifications.Services;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
@@ -21,6 +23,7 @@ public class PendingPhoneChangeJob(
     UserManager<AppUser> userManager,
     IUserReadService userReadService,
     TrustedDeviceService trustedDevices,
+    NotificationSender notifications,
     IAuditLog auditLog)
 {
     public async Task RunAsync(Guid userId, CancellationToken cancellationToken)
@@ -69,5 +72,12 @@ public class PendingPhoneChangeJob(
 
         // Numara, güvenilen cihazlar ve kayıt aynı kayıtla yazılır
         (await userManager.UpdateAsync(user)).EnsureSucceeded();
+
+
+        if (blockedReason is null)
+        {
+            await notifications.SendAsync(companyId, user.Id, NotificationKind.PhoneChanged, PersonNotificationTexts.ScheduledPhoneApplied());
+        }
+
     }
 }

@@ -28,4 +28,9 @@ public interface INotificationStore
     // Bildirim bu kişinin değilse false
     Task<bool> MarkReadAsync(Guid userId, Guid notificationId, DateTime nowUtc, CancellationToken cancellationToken = default);
     Task MarkAllReadAsync(Guid userId, DateTime nowUtc, CancellationToken cancellationToken = default);
+
+
+    // Gece temizliği: GERÇEKTEN siler, silinen sayısını döner
+    Task<int> DeleteOlderThanAsync(DateTime sentBeforeUtc, CancellationToken cancellationToken = default);
+
 }

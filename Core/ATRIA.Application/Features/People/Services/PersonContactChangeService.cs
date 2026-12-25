@@ -5,6 +5,9 @@ using ATRIA.Application.Features.AuditLogs.Helpers;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
 using ATRIA.Application.Features.Auth.Services;
+using ATRIA.Application.Features.Notifications.Helpers;
+using ATRIA.Application.Features.Notifications.Models;
+using ATRIA.Application.Features.Notifications.Services;
 using ATRIA.Application.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
@@ -18,9 +21,9 @@ namespace ATRIA.Application.Features.People.Services;
 // Taslakta çağrılmaz: orada bu iki alan sıradan kişisel bilgidir (people.personal_info_changed).
 //
 // Kullanım (UpdatePersonalInfoHandler):
-//   1) PrepareAsync: zaman alanlarını doldurur, güvenlik kayıtlarını EKLER (kaydetmez) ve e-postaları hazırlar
+//   1) PrepareAsync: zaman alanlarını doldurur, güvenlik kayıtlarını EKLER (kaydetmez), e-postaları ve bildirimleri hazırlar
 //   2) handler kaydeder (UpdateAsync)
-//   3) EnqueueEmails: e-postalar kayıttan SONRA kuyruğa girer; kayıt başarısızsa e-posta gitmez
+//   3) NotifyAsync: e-postalar ve bildirimler kayıttan SONRA gider; kayıt başarısızsa hiçbiri gitmez
 //
 // Kişinin kendi adresine giden iki e-postada (telefon değişti, eski adrese "e-posta değişti") "Bu işlemi ben yapmadım"
 // bağlantısı var (P8); bilet de 1. adımda eklenir, handler'ın kaydıyla yazılır. Yeni adrese gidende bağlantı yok.
@@ -38,7 +41,8 @@ public class PersonContactChangeService(
     SuspiciousActivityLinks reportLinks,
     TrustedDeviceService trustedDevices,
     IAccountJobScheduler jobScheduler,
-    IEmailQueue emailQueue)
+    IEmailQueue emailQueue,
+    NotificationSender notifications)
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
@@ -47,7 +51,7 @@ public class PersonContactChangeService(
     private const string EmailSentNote = "Gönderildi";
     private const string EmailSentToBothNote = "Eski ve yeni adrese gönderildi";
 
-    public async Task<ContactChangeEmails> PrepareAsync(
+    public async Task<ContactChangeNotices> PrepareAsync(
         AppUser user, string? previousEmail, string? previousPhoneNumber, CancellationToken cancellationToken)
     {
         bool phoneChanged = user.PhoneNumber != previousPhoneNumber;
@@ -69,13 +73,15 @@ public class PersonContactChangeService(
 
         if (!phoneChanged && !emailChanged)
         {
-            return ContactChangeEmails.None;
+            return ContactChangeNotices.None;
         }
 
         DateTime now = DateTime.UtcNow;
-        Guid? pendingPhoneUserId = null;
+        bool isSelf = currentUser.UserId == user.Id;
+        bool hasPendingPhone = false;
         ChangeContext context = await GetContextAsync(user, now, cancellationToken);
         var emails = new List<(ContactEmailKind Kind, ContactChangedEmail Email)>();
+        var bellNotices = new List<(NotificationKind Kind, NotificationContent Content)>();
 
         if (phoneChanged && isProtectedManager)
         {
@@ -86,7 +92,8 @@ public class PersonContactChangeService(
             user.PhoneNumber = previousPhoneNumber;
             user.PendingPhoneNumber = newPhoneNumber;
             user.PendingPhoneEffectiveAt = effectiveAt;
-            pendingPhoneUserId = user.Id;
+            hasPendingPhone = true;
+            bellNotices.Add((NotificationKind.PhoneChangeScheduled, PersonNotificationTexts.PhoneChangeScheduled(context.ActorName)));
 
             await auditLog.AddAsync(BuildEntry(AuditEvents.PhoneChangeScheduled, "Telefon", previousPhoneNumber, newPhoneNumber,
                 user, context, EmailSentNote), cancellationToken);
@@ -104,6 +111,9 @@ public class PersonContactChangeService(
         {
             user.PhoneChangedAt = now;
             user.ClearPendingPhone();
+            bellNotices.Add((NotificationKind.PhoneChanged, isSelf
+                ? PersonNotificationTexts.PhoneChanged(user)
+                : PersonNotificationTexts.PhoneChangedBy(context.ActorName)));
 
             await trustedDevices.RevokeAllAsync(user.Id, now, cancellationToken);   // Numarayı başkası değiştirdi: her cihazda kod yeniden sorulur
 
@@ -119,6 +129,10 @@ public class PersonContactChangeService(
         if (emailChanged)
         {
             user.EmailChangedAt = now;
+            bellNotices.Add((NotificationKind.EmailChanged, isSelf
+                ? PersonNotificationTexts.EmailChanged(user)
+                : PersonNotificationTexts.EmailChangedBy(context.ActorName, isProtectedManager)));
+
             await auditLog.AddAsync(BuildEntry(AuditEvents.EmailChanged, "E-posta", previousEmail, user.Email,
                 user, context, EmailSentToBothNote, isProtectedManager ? AuditSeverity.Critical : null), cancellationToken);
 
@@ -132,18 +146,28 @@ public class PersonContactChangeService(
             emails.Add((ContactEmailKind.EmailAdded, BuildEmail(user.Email!, user, context, maskedEmail, reportLink: null)));
         }
 
-        return new ContactChangeEmails(emails, pendingPhoneUserId);
+        return new ContactChangeNotices(emails, bellNotices, hasPendingPhone);
     }
 
-    // Hazırlanan e-postaları kuyruğa bırakır, bekleyen numaranın işini zamanlar. Sadece değişiklik KAYDEDİLDİKTEN sonra çağrılır.
-    public void EnqueueEmails(ContactChangeEmails emails)
+    // Hazırlananları gönderir, bekleyen numaranın işini zamanlar. Sadece değişiklik KAYDEDİLDİKTEN sonra çağrılır.
+    public async Task NotifyAsync(AppUser user, ContactChangeNotices notices)
     {
-        if (emails.PendingPhoneUserId is Guid userId)
+        if (notices.HasPendingPhone)
         {
-            jobScheduler.SchedulePendingPhoneChange(userId, ManagerPhoneDelay);
+            jobScheduler.SchedulePendingPhoneChange(user.Id, ManagerPhoneDelay);
         }
 
-        foreach (var (kind, email) in emails.Items)
+        EnqueueEmails(notices.Emails);
+
+        foreach (var (kind, content) in notices.BellNotices)
+        {
+            await notifications.SendAsync(user.CompanyId, user.Id, kind, content);
+        }
+    }
+
+    private void EnqueueEmails(IReadOnlyList<(ContactEmailKind Kind, ContactChangedEmail Email)> emails)
+    {
+        foreach (var (kind, email) in emails)
         {
             // Expression içindeki değer yerel değişkenden okunur; Hangfire onu JSON olarak saklar
             ContactChangedEmail data = email;
@@ -223,22 +247,26 @@ public class PersonContactChangeService(
     private sealed record ChangeContext(string ActorName, string ActorRole, string CompanyName, string ChangedAtText, string? PersonDetail);
 }
 
-// Kaydedildikten sonra gidecek bilgi e-postaları. Handler içini bilmez, sadece EnqueueEmails'e geri verir.
-public sealed class ContactChangeEmails
+// Kaydedildikten sonra gidecek e-postalar ve bildirimler. Handler içini bilmez, sadece NotifyAsync'e geri verir.
+public sealed class ContactChangeNotices
 {
-    public static readonly ContactChangeEmails None = new([]);
+    public static readonly ContactChangeNotices None = new([], [], hasPendingPhone: false);
 
-    internal ContactChangeEmails(
-        IReadOnlyList<(ContactEmailKind Kind, ContactChangedEmail Email)> items, Guid? pendingPhoneUserId = null)
+    internal ContactChangeNotices(
+        IReadOnlyList<(ContactEmailKind Kind, ContactChangedEmail Email)> emails,
+        IReadOnlyList<(NotificationKind Kind, NotificationContent Content)> bellNotices,
+        bool hasPendingPhone)
     {
-        Items = items;
-        PendingPhoneUserId = pendingPhoneUserId;
+        Emails = emails;
+        BellNotices = bellNotices;
+        HasPendingPhone = hasPendingPhone;
     }
 
-    internal IReadOnlyList<(ContactEmailKind Kind, ContactChangedEmail Email)> Items { get; }
+    internal IReadOnlyList<(ContactEmailKind Kind, ContactChangedEmail Email)> Emails { get; }
+    internal IReadOnlyList<(NotificationKind Kind, NotificationContent Content)> BellNotices { get; }
 
-    // Doluysa bu kişinin yeni numarası 24 saat sonra geçerli olacak (müdür koruması)
-    internal Guid? PendingPhoneUserId { get; }
+    // Yeni numara 24 saat sonra geçerli olacak (müdür koruması)
+    internal bool HasPendingPhone { get; }
 }
 
 internal enum ContactEmailKind

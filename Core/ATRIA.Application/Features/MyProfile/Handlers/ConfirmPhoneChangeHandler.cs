@@ -9,6 +9,8 @@ using ATRIA.Application.Features.Auth.Services;
 using ATRIA.Application.Features.MyProfile.Commands;
 using ATRIA.Application.Features.MyProfile.Helpers;
 using ATRIA.Application.Features.MyProfile.Services;
+using ATRIA.Application.Features.Notifications.Helpers;
+using ATRIA.Application.Features.Notifications.Services;
 using ATRIA.Application.Features.Verification.Models;
 using ATRIA.Application.Features.Verification.Services;
 using ATRIA.Application.Helpers;
@@ -38,6 +40,7 @@ public class ConfirmPhoneChangeHandler(
     IAuditLog auditLog,
     AuditPersonDescriber personDescriber,
     IEmailQueue emailQueue,
+    NotificationSender notifications,
     IRequestContext requestContext) : IRequestHandler<ConfirmPhoneChangeCommand, BaseResult<bool>>
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -110,7 +113,11 @@ public class ConfirmPhoneChangeHandler(
             return BaseResult<bool>.Fail(saved.Errors);
         }
 
-        // 4) Kayıtlı adrese bilgi e-postası (yeni numara maskeli)
+        // 4) Bildirim ve kayıtlı adrese bilgi e-postası (yeni numara maskeli)
+        await notifications.SendAsync(user.CompanyId, user.Id, NotificationKind.PhoneChanged, PersonNotificationTexts.PhoneChanged(user));
+
+
+
         if (!string.IsNullOrWhiteSpace(user.Email))
         {
             SelfContactChangedEmail email = await BuildEmailAsync(user, user.Email, ContactMask.Phone(newPhoneNumber), now, reportLink);

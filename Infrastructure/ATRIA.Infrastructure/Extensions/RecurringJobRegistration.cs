@@ -5,6 +5,7 @@ using ATRIA.Application.Features.MeetingMemories.Jobs;
 using ATRIA.Application.Features.MeetingNotes.Jobs;
 using ATRIA.Application.Features.Meetings.Jobs;
 using ATRIA.Application.Features.MessageRetention.Jobs;
+using ATRIA.Application.Features.Notifications.Jobs;
 using ATRIA.Application.Features.Office.Jobs;
 using ATRIA.Application.Features.Reports.Jobs;
 using ATRIA.Application.Features.Support.Jobs;
@@ -69,6 +70,15 @@ public static class RecurringJobRegistration
             "assistant-messages-nightly",
             job => job.RunAsync(CancellationToken.None),
             "0 2 * * *",
+            options);
+
+
+
+        // Her gece 02:15: 90 günü geçen bildirimleri sil
+        jobs.AddOrUpdate<NotificationCleanupJob>(
+            "notifications-nightly",
+            job => job.RunAsync(CancellationToken.None),
+            "15 2 * * *",
             options);
 
 

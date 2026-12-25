@@ -20,7 +20,8 @@ namespace ATRIA.Application.Features.Reports.Jobs;
 //   2) Saklama süresi dolan ham kayıtları ve özetleri GERÇEKTEN siler (şirketin rapor ayarları; KVKK).
 //   3) Saklama süresi dolan işlem kayıtlarını siler; bir şey silindiyse bunu da işlem kaydına yazar.
 // Şirketler bitince şirketsiz işlem kayıtlarını (yanlış şirket koduyla giriş denemesi) sabit 24 aya göre siler.
-// En sonda 7 günden eski doğrulama kodlarını (Profilim P3) ve süresi 7 günden önce dolmuş güvenlik biletlerini (P4) siler.
+// En sonda 7 günden eski doğrulama kodlarını (Profilim P3), süresi 7 günden önce dolmuş güvenlik biletlerini (P4)
+// ve oturum anahtarlarını (refresh token) siler..
 // Tekrar çalışması güvenli: aynı gün yeniden özetlenirse satırlar üzerine yazılır, silinen bir daha silinmez.
 // Sorgular şirketi ELLE alır; şirket kapsamı (IBackgroundCompanyScope) gerekmez.
 public class ActivitySummaryJob(
@@ -112,6 +113,23 @@ public class ActivitySummaryJob(
             failedCount++;
             logger.LogError(exception, "Eski güvenlik biletleri silinemedi.");
         }
+
+        // Oturum anahtarları: süresi 7 günden önce dolmuş olanlar (süresi dolan zaten kullanılamaz)
+        try
+        {
+            DateTime sessionsBeforeUtc = DateTime.UtcNow.AddDays(-VerificationRules.RetentionDays);
+            int sessions = await securityTokenStore.DeleteExpiredRefreshTokensAsync(sessionsBeforeUtc, cancellationToken);
+            if (sessions > 0)
+            {
+                logger.LogInformation("Saklama temizliği: {Count} oturum anahtarı silindi", sessions);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            failedCount++;
+            logger.LogError(exception, "Eski oturum anahtarları silinemedi.");
+        }
+
 
         // Güvenilen cihazlar: süresi 7 günden önce dolmuş ya da kaldırılmış olanlar
         try

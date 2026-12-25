@@ -27,6 +27,7 @@ public class ActivatePersonHandler(
     IRepository<EmployeeDocument> documentRepository,
     IUserReadService userReadService,
     SeatChecker seatChecker,
+    PersonNotifier personNotifier,
     IEmailService emailService,
     IUnitOfWork unitOfWork,
     ICurrentUserService currentUser) : IRequestHandler<ActivatePersonCommand, BaseResult<ActivatePersonResult>>
@@ -126,6 +127,8 @@ public class ActivatePersonHandler(
 
             await emailService.SendAccountCreatedAsync(email, cancellationToken);
         }, cancellationToken);
+
+        await personNotifier.JoinedAsync(user, department);
 
         return BaseResult<ActivatePersonResult>.Success(new ActivatePersonResult(user.Id, loginName, user.Email!));
     }
