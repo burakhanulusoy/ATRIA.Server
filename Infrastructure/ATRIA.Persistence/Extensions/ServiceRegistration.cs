@@ -94,6 +94,7 @@ public static class ServiceRegistration
 
         services.AddScoped<IDemoDataService, DemoDataService>();            // SADECE GELİŞTİRME: örnek veri (/api/dev/demo-activity)
         services.AddScoped<LoadTestMessageWriter>();                        // SADECE GELİŞTİRME: yük testi verisi (/api/dev/load-test)
+        services.AddScoped<LoadTestActivityWriter>();
         services.AddScoped<ILoadTestDataService, LoadTestDataService>();
 
 

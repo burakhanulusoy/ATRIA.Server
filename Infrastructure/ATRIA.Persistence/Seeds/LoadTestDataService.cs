@@ -26,6 +26,7 @@ public class LoadTestDataService(
     AppDbContext context,
     UserManager<AppUser> userManager,
     LoadTestMessageWriter messageWriter,
+    LoadTestActivityWriter activityWriter,
     ILogger<LoadTestDataService> logger) : ILoadTestDataService
 {
     private const int CompanyCount = 100;
@@ -98,6 +99,38 @@ public class LoadTestDataService(
 
         return new LoadTestDataResult(CompanyCount, peopleCount, conversations.Count, MessageCount, (int)stopwatch.Elapsed.TotalSeconds);
     }
+
+
+    // ---------- İŞ VERİSİ (2. parça) ----------
+
+    public async Task<bool> HasActivityAsync(CancellationToken cancellationToken = default)
+    {
+        return await context.Meetings.IgnoreQueryFilters([QueryFilterNames.Company]).AnyAsync(cancellationToken);
+    }
+
+    public async Task<LoadTestActivityResult> AddActivityAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsLoadTestDatabase())
+        {
+            throw new InvalidOperationException($"Yük testi verisi sadece '{LoadTestMode.DatabaseName}' veritabanına yazılır.");
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        context.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
+
+        List<LoadTestTableResult> tables;
+        await using (IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(cancellationToken))
+        {
+            tables = await activityWriter.WriteAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        await context.Database.ExecuteSqlRawAsync("VACUUM ANALYZE", cancellationToken);
+        return new LoadTestActivityResult(tables, (int)stopwatch.Elapsed.TotalSeconds);
+    }
+
+
+
 
     // ---------- ŞİRKET ----------
 
