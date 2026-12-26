@@ -1,10 +1,14 @@
-﻿using ATRIA.Application.Contracts.Persistence;
+﻿using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Domain.Entities;
 using ATRIA.Persistence.Context;
 using ATRIA.Persistence.Interceptors;
 using ATRIA.Persistence.Repositories;
+using ATRIA.Persistence.Security;
 using ATRIA.Persistence.Seeds;
 using ATRIA.Persistence.Services;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +37,18 @@ public static class ServiceRegistration
                        sp.GetRequiredService<SlowQueryInterceptor>());
 
         });
+
+        // ---------- ORTAK ANAHTAR (ASP.NET Data Protection) ----------
+        // Hangfire panelinin bileti ve çerezi bununla mühürlenir. Anahtar API'nin bilgisayarında değil veritabanında durur:
+        // birden çok API birbirinin mührünü tanır, sunucu ya da Docker yenilenince anahtar kaybolmaz.
+        // SetApplicationName: bütün API'lerde aynı olmalı; değişirse eski mühürler geçersiz olur.
+        services.AddDataProtection()
+            .SetApplicationName("Atria")
+            .PersistKeysToDbContext<AppDbContext>();
+
+        // Anahtar tabloya şifreli yazılır (IMessageEncryptor Infrastructure'da kayıtlı)
+        services.AddOptions<KeyManagementOptions>()
+            .Configure<IMessageEncryptor>((options, encryptor) => options.XmlEncryptor = new DataProtectionKeyEncryptor(encryptor));
 
 
         // ---------- REPOSITORY VE UNITOFWORK ----------

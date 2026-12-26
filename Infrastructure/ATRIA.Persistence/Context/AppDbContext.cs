@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Entities.Common;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,7 @@ namespace ATRIA.Persistence.Context;
 // ": IdentityDbContext<...>(options)" → options'ı üst sınıfa iletir; EF ayarlarını oradan okur.
 // =====================================================================================
 public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserService currentUser)
-    : IdentityDbContext<AppUser, AppRole, Guid>(options)
+      : IdentityDbContext<AppUser, AppRole, Guid>(options), IDataProtectionKeyContext
 {
     // ---------- TABLOLAR ----------
     // _context.Companies, _context.Departments diye kullanırız.
@@ -120,6 +121,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<Notification> Notifications { get { return Set<Notification>(); } }   // Zildeki bildirimler
 
 
+    // ASP.NET'in ortak anahtarı (şifreli). Tabloyu ASP.NET kendisi okur ve yazar; bizim kodumuz dokunmaz.
+    public DbSet<DataProtectionKey> DataProtectionKeys { get { return Set<DataProtectionKey>(); } }
 
 
     // ---------- GİRİŞ YAPANIN ŞİRKETİ ----------

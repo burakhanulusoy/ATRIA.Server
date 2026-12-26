@@ -26,9 +26,11 @@ public class AppHub(
 
         await Groups.AddToGroupAsync(Context.ConnectionId, CompanyGroup(companyId));
 
+        DateTime activeSince = ActiveSince();
         bool cameOnline = await presenceStore.AddConnectionAsync(companyId, userId, Context.ConnectionId);
         if (cameOnline)
         {
+            await RecordActiveAsync(companyId, userId, activeSince);
 
             PresenceStatus status = await GetEffectiveStatusAsync(userId);
             await Clients.Group(CompanyGroup(companyId)).PresenceChanged(new PresenceChangedMessage(userId, status));
@@ -44,6 +46,7 @@ public class AppHub(
         bool wentOffline = await presenceStore.RemoveConnectionAsync(userId, Context.ConnectionId);
         if (wentOffline)
         {
+            await activityRecorder.RecordAsync(companyId, userId, ActivityState.Offline);
 
             // Çoğu zaman Çevrimdışı; bugün izinliyse İzinli kalır (izinli kişi çevrimdışıyken de İzinli görünür)
             PresenceStatus status = await GetEffectiveStatusAsync(userId);
@@ -59,10 +62,13 @@ public class AppHub(
     {
         var (userId, companyId) = GetIdentity();
 
+        DateTime activeSince = ActiveSince();
+
         // Uzaktaydıysa geri döndü: eski durumunu (örneğin Meşgul) şirkete duyur
         bool cameBack = await presenceStore.RecordActivityAsync(userId);
         if (cameBack)
         {
+            await RecordActiveAsync(companyId, userId, activeSince);
 
             PresenceStatus status = await GetEffectiveStatusAsync(userId);
             await Clients.Group(CompanyGroup(companyId)).PresenceChanged(new PresenceChangedMessage(userId, status));
@@ -74,7 +80,18 @@ public class AppHub(
         return $"company:{companyId}";
     }
 
-    // Bağlı kişinin ekrandaki durumu: seçtiği durum (veritabanı) + canlı bilgi (bellek) -> PresenceRules
+    // Rapora yazılacak "aktif" anı. Kişi belleğe işlenmeden ÖNCE okunur: hiç hareket etmezse "uzakta" kaydı bellekteki son
+    // hareket anıyla yazılır (AwayDetectionService). "Aktif" ondan sonra görünseydi rapor kişiyi uzakta değil aktif sayardı.
+    private static DateTime ActiveSince()
+    {
+        return DateTime.UtcNow.AddMilliseconds(-1);
+    }
+
+    private async Task RecordActiveAsync(Guid companyId, Guid userId, DateTime activeSince)
+    {
+        await activityRecorder.RecordManyAsync([new ActivityChange(companyId, userId, ActivityState.Active, activeSince)]);
+    }
+
     // Kişinin ekrandaki durumu: izin + seçtiği durum (veritabanı) + canlı bilgi (bellek). Hesap PresenceService'te.
     // CancellationToken.None: ayrılma anında bağlantının kendi token'ı zaten iptal edilmiş olur.
     private async Task<PresenceStatus> GetEffectiveStatusAsync(Guid userId)

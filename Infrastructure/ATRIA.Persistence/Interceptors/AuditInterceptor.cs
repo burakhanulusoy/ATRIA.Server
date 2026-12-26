@@ -11,8 +11,8 @@ namespace ATRIA.Persistence.Interceptors;
 // Böylece hiçbir handler'da "CreatedAt = ..." yazmayı unutma ihtimali kalmaz; kural tek yerde.
 public class AuditInterceptor : SaveChangesInterceptor
 {
-    // Sadece async sürümü eziyoruz (override). EF Core 11'de senkron SaveChanges zaten hata verdiği için
-    // senkron sürüm (SavingChanges) hiç çağrılmaz.
+    // Sadece async sürümü eziyoruz (override): bizim kodumuz hep SaveChangesAsync kullanır. Senkron SaveChanges'i sadece
+    // ASP.NET kullanır, ortak anahtar tablosu için (DataProtectionKeys); o tabloya bu kurallar uygulanmaz.
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,
