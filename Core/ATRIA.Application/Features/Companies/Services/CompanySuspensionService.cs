@@ -64,7 +64,7 @@ public class CompanySuspensionService(
             userIds = await companyAdminStore.EndAllSessionsAsync(company.Id, nowUtc, cancellationToken);
         }, cancellationToken);
 
-        // Bu sunucudaki damga önbelleği(1 dk) beklenmesin; yazısını Damga önbelleğinin(1 dk) dolması beklenmesin;
+        // Damga önbelleğinin (1 dk) dolması beklenmesin; açık ekranlar "oturumun sona erdi"ye düşsün
         foreach (Guid userId in userIds)
         {
             await stampValidator.ForgetAsync(userId);

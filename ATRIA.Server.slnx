@@ -9,5 +9,6 @@
   </Folder>
   <Folder Name="/Presentation/">
     <Project Path="Presentation/ATRIA.API/ATRIA.API.csproj" />
+    <Project Path="Presentation/ATRIA.Gateway/ATRIA.Gateway.csproj" Id="c5bc4a54-5b70-4016-9d82-01b24f98ebf9" />
   </Folder>
 </Solution>

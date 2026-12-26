@@ -6,7 +6,7 @@ using MediatR;
 
 namespace ATRIA.Application.Features.SystemHealth.Handlers;
 
-// "Şimdi kontrol et": bütün servislere bakar (en fazla 10 saniye), güncel sayfayı döner.dakika da bir (bütün API'lerin toplamı).
+// "Şimdi kontrol et": bütün servislere bakar (en fazla 10 saniye), güncel sayfayı döner. Dakikada bir (bütün API'lerin toplamı).
 public class CheckSystemHealthCommandHandler(SystemHealthMonitor monitor, SystemHealthReportBuilder reportBuilder)
     : IRequestHandler<CheckSystemHealthCommand, BaseResult<SystemHealthResult>>
 {
