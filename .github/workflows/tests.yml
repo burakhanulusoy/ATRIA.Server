@@ -1,0 +1,43 @@
+# Atria'nın otomatik testleri. GitHub kendi bilgisayarında projeyi derler ve bütün testleri çalıştırır.
+# Burada hiç şifre yok: testler anahtarlarını kendileri üretir, veritabanlarını Docker'da geçici olarak açar.
+name: tests
+
+# Ne zaman: master'a her gönderimde, her pull request'te ve Actions sayfasındaki düğmeyle
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+# Bu iş repoyu sadece okuyabilir
+permissions:
+  contents: read
+
+# Aynı dala yeni commit gelirse eskisinin testleri yarıda kesilir
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20   # Bir test takılırsa makine boşuna beklemesin
+
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v7
+
+      - name: .NET 11'i kur
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      # Adımlar sırayla çalışır, biri kalırsa sonrakiler hiç başlamaz
+      - name: Derle
+        run: dotnet build ATRIA.Server.slnx --configuration Release
+
+      - name: Kural testleri
+        run: dotnet test Tests/ATRIA.UnitTests/ATRIA.UnitTests.csproj --configuration Release --no-build
+
+      - name: Gerçek sistem testleri (PostgreSQL ve Redis)
+        run: dotnet test Tests/ATRIA.IntegrationTests/ATRIA.IntegrationTests.csproj --configuration Release --no-build
