@@ -36,10 +36,10 @@ public class SetMyStatusHandler(
         }
 
         // 2) Durum seçmek de bir hareket: Uzakta'ysa geri döndü say
-        UserPresence presence = await presenceStore.GetUserPresenceAsync(user.Id);
+        UserPresence presence = await presenceStore.GetUserPresenceAsync(user.CompanyId.Value, user.Id);
         if (presence.IsOnline)
         {
-            await presenceStore.RecordActivityAsync(user.Id);
+            await presenceStore.RecordActivityAsync(user.CompanyId.Value, user.Id);
         }
 
         // Toplantıdaysa da öyle: seçim kaydedilir, toplantıdan çıkınca görünür

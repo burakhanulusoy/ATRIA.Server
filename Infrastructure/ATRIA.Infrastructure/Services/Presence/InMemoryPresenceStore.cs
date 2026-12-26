@@ -2,7 +2,9 @@
 
 namespace ATRIA.Infrastructure.Services.Presence;
 
-// IPresenceStore'un BELLEK sürümü. Tek sunucuda tam doğru çalışır. Singleton.
+// IPresenceStore'un BELLEK sürümü. Singleton. İki yerde kullanılır:
+//   - Redis kapalıysa tek başına (tek API'de tam doğru çalışır).
+//   - Redis açıksa RedisPresenceStore'un içinde: "bana bağlı olanlar" listesi ve Redis'e ulaşılamadığında yedek.
 // Kilit (lock): aynı anda birçok bağlantı/hareket gelebilir; her işlem kilit içinde, kısa ve tek parça.
 public class InMemoryPresenceStore : IPresenceStore
 {
@@ -30,7 +32,7 @@ public class InMemoryPresenceStore : IPresenceStore
         }
     }
 
-    public Task<bool> RemoveConnectionAsync(Guid userId, string connectionId)
+    public Task<bool> RemoveConnectionAsync(Guid companyId, Guid userId, string connectionId)
     {
         lock (gate)
         {
@@ -51,7 +53,7 @@ public class InMemoryPresenceStore : IPresenceStore
         }
     }
 
-    public Task<bool> RecordActivityAsync(Guid userId)
+    public Task<bool> RecordActivityAsync(Guid companyId, Guid userId)
     {
         lock (gate)
         {
@@ -68,30 +70,6 @@ public class InMemoryPresenceStore : IPresenceStore
         }
     }
 
-    public Task<IReadOnlyList<IdleUser>> MarkIdleUsersAsAwayAsync(IReadOnlyDictionary<Guid, TimeSpan> idleForByCompany, TimeSpan defaultIdleFor)
-    {
-        lock (gate)
-        {
-            DateTime now = DateTime.UtcNow;
-            var newlyAway = new List<IdleUser>();
-
-            foreach (var (userId, entry) in users)
-            {
-                // Her kişi kendi şirketinin süresiyle ölçülür
-                TimeSpan idleFor = idleForByCompany.GetValueOrDefault(entry.CompanyId, defaultIdleFor);
-
-                // Zaten uzaktaysa tekrar yayın yapılmaz
-                if (!entry.IsAway && entry.LastActivityAt < now - idleFor)
-                {
-                    entry.IsAway = true;
-                    newlyAway.Add(new IdleUser(userId, entry.CompanyId, entry.LastActivityAt));
-                }
-            }
-
-            return Task.FromResult<IReadOnlyList<IdleUser>>(newlyAway);
-        }
-    }
-
     public Task<IReadOnlyDictionary<Guid, bool>> GetOnlineUsersAsync(Guid companyId)
     {
         lock (gate)
@@ -105,7 +83,7 @@ public class InMemoryPresenceStore : IPresenceStore
         }
     }
 
-    public Task<UserPresence> GetUserPresenceAsync(Guid userId)
+    public Task<UserPresence> GetUserPresenceAsync(Guid companyId, Guid userId)
     {
         lock (gate)
         {
@@ -118,15 +96,88 @@ public class InMemoryPresenceStore : IPresenceStore
         }
     }
 
-    public Task<IReadOnlyList<OnlineUser>> GetAllOnlineUsersAsync()
+    // Tek API'de tazelenecek ortak defter yok
+    public Task RefreshAsync()
+    {
+        return Task.CompletedTask;
+    }
+
+    // Tek API'de "düşen" olmaz: API çökerse bu bellek de gider, açık oturumları ActivitySessionService kapatır
+    public Task<PresenceSweep> SweepAsync(IReadOnlyDictionary<Guid, TimeSpan> idleForByCompany, TimeSpan defaultIdleFor)
     {
         lock (gate)
         {
-            IReadOnlyList<OnlineUser> online = users
+            DateTime now = DateTime.UtcNow;
+            var newlyAway = new List<LapsedUser>();
+
+            foreach (var (userId, entry) in users)
+            {
+                // Her kişi kendi şirketinin süresiyle ölçülür
+                TimeSpan idleFor = idleForByCompany.GetValueOrDefault(entry.CompanyId, defaultIdleFor);
+
+                // Zaten uzaktaysa tekrar yayın yapılmaz
+                if (!entry.IsAway && entry.LastActivityAt < now - idleFor)
+                {
+                    entry.IsAway = true;
+                    newlyAway.Add(new LapsedUser(userId, entry.CompanyId, entry.LastActivityAt));
+                }
+            }
+
+            return Task.FromResult(new PresenceSweep(newlyAway, []));
+        }
+    }
+
+    public Task<IReadOnlyList<OnlineUser>> RemoveAllConnectionsAsync()
+    {
+        lock (gate)
+        {
+            IReadOnlyList<OnlineUser> removed = users
                 .Select(pair => new OnlineUser(pair.Key, pair.Value.CompanyId))
                 .ToList();
 
-            return Task.FromResult(online);
+            users.Clear();
+            return Task.FromResult(removed);
+        }
+    }
+
+    public Task<IReadOnlySet<Guid>?> TryGetOnlineUserIdsAsync(IReadOnlyCollection<Guid> companyIds)
+    {
+        lock (gate)
+        {
+            IReadOnlySet<Guid> online = users
+                .Where(pair => companyIds.Contains(pair.Value.CompanyId))
+                .Select(pair => pair.Key)
+                .ToHashSet();
+
+            return Task.FromResult<IReadOnlySet<Guid>?>(online);
+        }
+    }
+
+    // ---------- Sadece RedisPresenceStore kullanır ----------
+
+    // Bu API'ye bağlı herkes (ortak defteri tazelemek için)
+    public IReadOnlyList<LocalPresence> GetSnapshot()
+    {
+        lock (gate)
+        {
+            return users
+                .Select(pair => new LocalPresence(pair.Key, pair.Value.CompanyId, pair.Value.LastActivityAt, pair.Value.IsAway))
+                .ToList();
+        }
+    }
+
+    // Uzakta kararı ortak defterde verildi: buradaki kopya da aynısını bilsin
+    public void MarkAway(IEnumerable<Guid> userIds)
+    {
+        lock (gate)
+        {
+            foreach (Guid userId in userIds)
+            {
+                if (users.TryGetValue(userId, out UserConnections? entry))
+                {
+                    entry.IsAway = true;
+                }
+            }
         }
     }
 
@@ -138,3 +189,5 @@ public class InMemoryPresenceStore : IPresenceStore
         public bool IsAway { get; set; }
     }
 }
+
+public record LocalPresence(Guid UserId, Guid CompanyId, DateTime LastActivityAt, bool IsAway);

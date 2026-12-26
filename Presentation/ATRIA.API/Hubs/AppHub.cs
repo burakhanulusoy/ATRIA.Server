@@ -43,7 +43,7 @@ public class AppHub(
     {
         var (userId, companyId) = GetIdentity();
 
-        bool wentOffline = await presenceStore.RemoveConnectionAsync(userId, Context.ConnectionId);
+        bool wentOffline = await presenceStore.RemoveConnectionAsync(companyId, userId, Context.ConnectionId);
         if (wentOffline)
         {
             await activityRecorder.RecordAsync(companyId, userId, ActivityState.Offline);
@@ -65,7 +65,7 @@ public class AppHub(
         DateTime activeSince = ActiveSince();
 
         // Uzaktaydıysa geri döndü: eski durumunu (örneğin Meşgul) şirkete duyur
-        bool cameBack = await presenceStore.RecordActivityAsync(userId);
+        bool cameBack = await presenceStore.RecordActivityAsync(companyId, userId);
         if (cameBack)
         {
             await RecordActiveAsync(companyId, userId, activeSince);

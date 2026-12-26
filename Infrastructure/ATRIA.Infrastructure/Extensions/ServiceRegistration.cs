@@ -12,7 +12,6 @@ using ATRIA.Infrastructure.Services.Email;
 using ATRIA.Infrastructure.Services.Encryption;
 using ATRIA.Infrastructure.Services.Export;
 using ATRIA.Infrastructure.Services.Jwt;
-using ATRIA.Infrastructure.Services.Presence;
 using ATRIA.Infrastructure.Services.Storage;
 using Azure.Storage.Blobs;
 using Hangfire;
@@ -150,9 +149,7 @@ public static class ServiceRegistration
 
 
         // ---------- CANLI DURUM ----------
-        // Singleton: bağlantı bilgisi uygulama çalıştığı sürece tek yerde tutulmalı
-        services.AddSingleton<IPresenceStore, InMemoryPresenceStore>();
-        services.Configure<PresenceOptions>(configuration.GetSection(PresenceOptions.SectionName));
+        services.AddPresence(configuration);
 
         // ---------- MESAJ ŞİFRELEME ----------
         services.Configure<MessageEncryptionOptions>(configuration.GetSection(MessageEncryptionOptions.SectionName));

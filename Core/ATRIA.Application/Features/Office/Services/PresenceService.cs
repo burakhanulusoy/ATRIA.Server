@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace ATRIA.Application.Features.Office.Services;
 
 // Ekrandaki durumun hesaplandığı ve ofise duyurulduğu yer.
-// Beş bilgiyi birleştirir: bugün izinli mi, toplantıda mı, görüşmede mi (veritabanı), bağlı mı / uzakta mı (bellek),
+// Beş bilgiyi birleştirir: bugün izinli mi, toplantıda mı, görüşmede mi (veritabanı), bağlı mı / uzakta mı (IPresenceStore),
 // kendi seçtiği durum (veritabanı).
 // Kural sırası PresenceRules'ta; burası sadece bilgileri toplar.
 //
@@ -51,13 +51,15 @@ public class PresenceService(
     {
         AppUser? user = await userManager.FindByIdAsync(userId.ToString());
         PresenceStatus chosen = user?.ChosenStatus ?? PresenceStatus.Available;
-        UserPresence presence = await presenceStore.GetUserPresenceAsync(userId);
+        UserPresence presence = new(false, false);
 
         bool isOnLeave = false;
         bool isInMeeting = false;
         bool isInCall = false;
         if (user?.CompanyId is not null)
         {
+            presence = await presenceStore.GetUserPresenceAsync(user.CompanyId.Value, userId);
+
             IReadOnlySet<Guid> onLeave = await GetUsersOnLeaveTodayAsync(user.CompanyId.Value, [userId], cancellationToken);
             isOnLeave = onLeave.Contains(userId);
 

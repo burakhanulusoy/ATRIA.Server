@@ -9,7 +9,12 @@ using Microsoft.Extensions.Options;
 
 namespace ATRIA.API.BackgroundServices;
 
-// API çalıştığı sürece arka planda dönen görev: her 30 saniyede hareketsiz kişileri "Uzakta" yapar.
+// API çalıştığı sürece arka planda dönen görev. Her 30 saniyede:
+//   1) Bu API'ye bağlı kişileri ortak defterde tazeler (Redis; "hâlâ buradalar").
+//   2) Hareketsiz kişileri "Uzakta" yapar.
+//   3) API'si çöktüğü için kaydı tazelenmeyen kişileri "çıktı" yapar; anı, son görüldükleri andır.
+// İki API de bu turu yapar ama her değişikliği sadece biri alır (PresenceScripts.Sweep): iki kez yazılmaz, iki kez duyurulmaz.
+//
 // BackgroundService: .NET'in "uygulamayla birlikte başlayan, uygulamayla birlikte duran" görev sınıfı.
 // Singleton olarak çalışır; bu yüzden sadece singleton servisler alır (presence store ve scope factory singleton).
 // Veritabanına bakan servisler scoped; bu yüzden her tur için bir kapsam açılır.
@@ -37,28 +42,33 @@ public class AwayDetectionService(
         {
             try
             {
+                await presenceStore.RefreshAsync();   // Önce tazele: aşağıda bir şey yavaşlasa da kişiler düşmesin
+
                 await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
                 IServiceProvider services = scope.ServiceProvider;
 
                 (IReadOnlyDictionary<Guid, TimeSpan> byCompany, TimeSpan defaultAwayAfter) = await GetAwayThresholdsAsync(services, stoppingToken);
-                IReadOnlyList<IdleUser> idleUsers = await presenceStore.MarkIdleUsersAsAwayAsync(byCompany, defaultAwayAfter);
+                PresenceSweep sweep = await presenceStore.SweepAsync(byCompany, defaultAwayAfter);
 
-                if (idleUsers.Count == 0)
+                List<LapsedUser> changedUsers = [.. sweep.Idle, .. sweep.Dropped];
+                if (changedUsers.Count == 0)
                 {
                     continue;
                 }
 
                 // Rapor kaydı (hata olursa ActivityRecorder kayda yazar, yayın yine yapılır)
                 ActivityRecorder activityRecorder = services.GetRequiredService<ActivityRecorder>();
-                List<ActivityChange> changes = idleUsers
-                    .Select(u => new ActivityChange(u.CompanyId, u.UserId, ActivityState.Away, u.IdleSince))
-                    .ToList();
+                List<ActivityChange> changes =
+                [
+                    .. sweep.Idle.Select(u => new ActivityChange(u.CompanyId, u.UserId, ActivityState.Away, u.Since)),
+                    .. sweep.Dropped.Select(u => new ActivityChange(u.CompanyId, u.UserId, ActivityState.Offline, u.Since))
+                ];
                 await activityRecorder.RecordManyAsync(changes, stoppingToken);
 
-                // Şirket şirket yayınla. Çoğu kişi "Uzakta" görünür; bugün izinli olan "İzinli" kalır.
+                // Şirket şirket yayınla. Uzaklaşan "Uzakta", düşen "Çevrimdışı" görünür; bugün izinli olan "İzinli" kalır.
                 PresenceService presenceService = services.GetRequiredService<PresenceService>();
 
-                foreach (IGrouping<Guid, IdleUser> company in idleUsers.GroupBy(u => u.CompanyId))
+                foreach (IGrouping<Guid, LapsedUser> company in changedUsers.GroupBy(u => u.CompanyId))
                 {
                     List<Guid> userIds = company.Select(u => u.UserId).ToList();
                     await presenceService.BroadcastAsync(company.Key, userIds, stoppingToken);

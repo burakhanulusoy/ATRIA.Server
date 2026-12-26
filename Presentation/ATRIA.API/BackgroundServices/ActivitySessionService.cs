@@ -5,14 +5,14 @@ using ATRIA.Domain.Enums;
 
 namespace ATRIA.API.BackgroundServices;
 
-// Sunucu açılırken ve kapanırken aktiflik oturumlarını kapatır (raporlar yanlış uzun "çevrimiçi" göstermesin).
+// Bu API açılırken ve kapanırken aktiflik oturumlarını kapatır (raporlar yanlış uzun "çevrimiçi" göstermesin).
 //
-// Kapanış (düzgün durdurma, örneğin yeni sürüm yükleme): o an bağlı herkese "çıktı" yazılır.
-//   Kestrel bu servisten ÖNCE durur; bağlantısı düzgün kapanan kişiye AppHub zaten "çıktı" yazmıştır ve
-//   bellekten silinmiştir. Burada sadece hâlâ bellekte görünenler kalır.
-// Açılış (çökme sonrası): son kaydı "çıktı" olmayan herkese açılış anıyla "çıktı" yazılır. Sunucunun ne zaman
-//   çöktüğü bilinmediği için kapalı kalınan süre çevrimiçi sayılır (15 Aralık 2026 kararı; çökme nadir).
-//   Açılış, Kestrel bağlantı kabul etmeden önce çalışır: yeni "aktif" kayıtlarıyla karışmaz.
+// Kapanış (düzgün durdurma, örneğin yeni sürüm yükleme): SADECE bu API'ye bağlı olan ve başka API'de açık sekmesi
+//   olmayan kişilere "çıktı" yazılır. Kestrel bu servisten ÖNCE durur; bağlantısı düzgün kapanan kişiye AppHub zaten
+//   "çıktı" yazmıştır. Burada sadece geride kalanlar olur.
+// Açılış: son kaydı "çıktı" olmayan ama hiçbir API'de çevrimiçi görünmeyen kişilere açılış anıyla "çıktı" yazılır.
+//   Bütün API'ler kapalıyken geçen süre çevrimiçi sayılır (15 Aralık 2026 kararı; çökme nadir).
+// API çalışırken BAŞKA bir API çökerse: AwayDetectionService 2 dakika içinde fark eder.
 public class ActivitySessionService(
     IPresenceStore presenceStore,
     IServiceScopeFactory scopeFactory,
@@ -32,8 +32,18 @@ public class ActivitySessionService(
                 return;
             }
 
+            List<Guid> companyIds = openSessions.Select(s => s.CompanyId).Distinct().ToList();
+            IReadOnlySet<Guid>? onlineUserIds = await presenceStore.TryGetOnlineUserIdsAsync(companyIds);
+            if (onlineUserIds is null)
+            {
+                // Kimin başka API'de çevrimiçi olduğu bilinmiyor: yanlışlıkla "çıktı" yazmaktansa dokunma
+                logger.LogWarning("Redis'e ulaşılamadığı için açık aktiflik oturumlarına bakılamadı, sonraki açılışta bakılacak.");
+                return;
+            }
+
             DateTime now = DateTime.UtcNow;
             List<ActivityChange> changes = openSessions
+                .Where(s => !onlineUserIds.Contains(s.UserId))
                 .Select(s => new ActivityChange(s.CompanyId, s.UserId, ActivityState.Offline, now))
                 .ToList();
 
@@ -51,8 +61,8 @@ public class ActivitySessionService(
     {
         try
         {
-            IReadOnlyList<OnlineUser> onlineUsers = await presenceStore.GetAllOnlineUsersAsync();
-            if (onlineUsers.Count == 0)
+            IReadOnlyList<OnlineUser> wentOffline = await presenceStore.RemoveAllConnectionsAsync();
+            if (wentOffline.Count == 0)
             {
                 return;
             }
@@ -61,7 +71,7 @@ public class ActivitySessionService(
             ActivityRecorder activityRecorder = scope.ServiceProvider.GetRequiredService<ActivityRecorder>();
 
             DateTime now = DateTime.UtcNow;
-            List<ActivityChange> changes = onlineUsers
+            List<ActivityChange> changes = wentOffline
                 .Select(u => new ActivityChange(u.CompanyId, u.UserId, ActivityState.Offline, now))
                 .ToList();
 

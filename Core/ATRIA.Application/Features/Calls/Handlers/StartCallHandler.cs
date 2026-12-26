@@ -117,7 +117,7 @@ public class StartCallHandler(
             return $"{callee.FirstName} bugün izinli.";
         }
 
-        UserPresence presence = await presenceStore.GetUserPresenceAsync(callee.Id);
+        UserPresence presence = await presenceStore.GetUserPresenceAsync(companyId, callee.Id);
         if (!presence.IsOnline)
         {
             return $"{callee.FirstName} şu an çevrimiçi değil.";
