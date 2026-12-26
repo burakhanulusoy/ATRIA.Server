@@ -35,7 +35,8 @@ public static class LoadTestRegistrations
             ["ConnectionStrings:PostgreSql"] = loadTestConnection.ConnectionString,
             ["EmailOptions:SendingDisabled"] = "true",
             ["Sms:Provider"] = "Log",
-            ["Ai:Provider"] = "Fake"
+            ["Ai:Provider"] = "Fake",
+            ["Redis:Endpoint"] = ""   // Asıl veritabanıyla çalışan API'nin sinyalleriyle karışmasın
         });
     }
 

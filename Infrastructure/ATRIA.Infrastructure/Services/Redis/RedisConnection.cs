@@ -43,6 +43,21 @@ public class RedisConnection(IOptions<RedisConnectionOptions> options, ILogger<R
         }
     }
 
+
+
+    // Canlı sinyaller (SignalR) için: yayın hattı gerçekten açıksa bağlantıyı verir, kapalıysa beklemeden hata verir.
+    // SignalR bağlantıyı alınca kanallara bir kez abone olur. Kapalı bağlantı verilseydi abonelik kurulamaz, Redis gelse de
+    // bir daha denenmezdi; hata alınca bağlantıyı sonraki sinyalde yeniden ister.
+    public async Task<IConnectionMultiplexer> GetForSignalsAsync()
+    {
+        IConnectionMultiplexer current = await GetAsync();
+        await current.GetSubscriber().PingAsync();
+        return current;
+    }
+
+
+
+
     public async ValueTask DisposeAsync()
     {
         if (connection is not null)

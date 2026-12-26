@@ -12,7 +12,6 @@ using ATRIA.Persistence.Extensions;
 using ATRIA.Persistence.Seeds;
 using Hangfire;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.SignalR;
 using Scalar.AspNetCore;
 using Serilog;
 using System.Text.Json.Serialization;
@@ -49,7 +48,7 @@ try
     builder.Services.AddSelfHealth();   // Sistem durumu (Y1): API ve SignalR kontrolü, 5 dakikalık görev
 
     // SignalR servisleri (hub'lar, bağlantı yönetimi). Süzgeç: açık bağlantıdaki her çağrıda oturum damgası kontrolü (Profilim P5).
-    builder.Services.AddSignalR(options => options.AddFilter<SessionStampHubFilter>());
+    builder.Services.AddRealtime(builder.Configuration);   // Canlı sinyaller (SignalR): Redis açıksa bütün API'lere dağılır
 
     // JSON'da enum'lar metin olarak okunur ve yazılır: "Annual", "PendingManager".
     // Sayı göndermek de çalışmaya devam eder ("type": 1).
