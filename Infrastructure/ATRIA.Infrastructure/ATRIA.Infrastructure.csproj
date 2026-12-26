@@ -28,6 +28,7 @@
 	  <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
 	  <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
 	  <PackageReference Include="QuestPDF" Version="2026.9.2" />
+	  <PackageReference Include="StackExchange.Redis" Version="3.6.0" />
 	</ItemGroup>
 
 	<!-- E-posta logosu DLL'in İÇİNE gömülür (Embedded Resource).

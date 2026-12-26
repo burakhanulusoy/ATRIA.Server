@@ -1,7 +1,7 @@
 ﻿namespace ATRIA.Domain.Enums;
 
 // Sistem durumu ekranında izlenen servisler (uygulama sahibi, Y1). Sıra ekrandaki sıradır.
-// Veritabanında METİN olarak durur: araya yeni servis eklemek (Redis) eski kayıtları bozmaz.
+// Veritabanında METİN olarak durur: araya yeni servis eklemek eski kayıtları bozmaz.
 public enum MonitoredService
 {
     Api = 1,              // Kendi API'miz (Kestrel)
@@ -13,5 +13,6 @@ public enum MonitoredService
     Email = 7,            // SMTP
     Sms = 8,              // TurkeySMS
     Realtime = 9,         // SignalR
-    OpenAi = 10           // Yapay zekâ
+    Redis = 10,           // API'lerin ortak belleği
+    OpenAi = 11           // Yapay zekâ
 }

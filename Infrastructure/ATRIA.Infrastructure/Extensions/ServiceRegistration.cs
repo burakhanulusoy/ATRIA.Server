@@ -200,6 +200,9 @@ public static class ServiceRegistration
         // Bilgisayardaki LiveKit (Docker) ya da LiveKit Cloud: LiveKit:UseCloud seçer (LiveKitServiceRegistration).
         services.AddLiveKit(configuration);
 
+        // ---------- REDIS (birden çok API'nin ortak belleği) ----------
+        services.AddRedis(configuration);
+
         // ---------- SİSTEM DURUMU (Yönetim paneli Y1) ----------
         services.AddSystemHealth(configuration);
 

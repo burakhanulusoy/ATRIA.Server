@@ -34,7 +34,8 @@ public static class SystemHealthRules
     {
         return service switch
         {
-            MonitoredService.Api or MonitoredService.Database or MonitoredService.BackgroundJobs or MonitoredService.Realtime => TimeSpan.FromSeconds(1),
+            MonitoredService.Api or MonitoredService.Database or MonitoredService.BackgroundJobs
+                                 or MonitoredService.Realtime or MonitoredService.Redis => TimeSpan.FromSeconds(1),
             _ => TimeSpan.FromSeconds(3)
         };
     }

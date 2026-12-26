@@ -1,0 +1,27 @@
+# Atria - Redis (API'lerin ortak belleği), geliştirme bilgisayarında çalışır.
+# Çalıştırma (bu klasörde):  docker compose up -d
+# Deneme:                    docker exec atria-redis redis-cli ping   (cevap: PONG)
+# Durdurma:                  docker compose down   (içindekiler silinir; sadece geçici bilgi olduğu için sorun değil)
+#
+# Parola .env dosyasından gelir (.env.example'ı kopyala). .env GitHub'a GİTMEZ (.gitignore).
+services:
+  redis:
+    image: redis:8
+    container_name: atria-redis
+    command:
+      - redis-server
+      - --requirepass          # Parolasız kimse bağlanamaz
+      - ${REDIS_PASSWORD:?.env dosyasında REDIS_PASSWORD yok}
+      - --save                 # Diske yedek yazma: içindeki her şey geçici
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory            # En fazla bu kadar bellek kullanır
+      - 256mb
+    environment:
+      # Kabın içindeki redis-cli parolayı buradan okur; deneme komutunda parola yazmak gerekmez
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports:
+      # 127.0.0.1: sadece bu bilgisayardan açılır, ağdaki başka cihazlar ulaşamaz
+      - "127.0.0.1:6379:6379"
+    restart: unless-stopped

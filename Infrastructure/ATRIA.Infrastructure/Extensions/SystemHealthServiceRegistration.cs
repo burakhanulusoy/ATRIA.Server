@@ -12,7 +12,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 namespace ATRIA.Infrastructure.Extensions;
 
 // Sistem durumunun kaydı (Y1). API ve SignalR kontrolleri API projesinde eklenir (SelfHealthRegistrations).
-// Yeni servis (Redis) eklemek: MonitoredService'e değer, SystemHealthTexts'e metin, buraya bir AddServiceCheck satırı.
+// Yeni servis  eklemek: MonitoredService'e değer, SystemHealthTexts'e metin, buraya bir AddServiceCheck satırı.
 // Kararlar: proje notları, "Atria Yönetim paneli kararları (22 Aralık 2026)".
 public static class SystemHealthServiceRegistration
 {
@@ -37,6 +37,7 @@ public static class SystemHealthServiceRegistration
             .AddServiceCheck<AzureBlobHealthCheck>(MonitoredService.Photos)
             .AddServiceCheck<SmtpHealthCheck>(MonitoredService.Email)
             .AddServiceCheck<SmsHealthCheck>(MonitoredService.Sms)
+            .AddServiceCheck<RedisHealthCheck>(MonitoredService.Redis)
             .AddServiceCheck<OpenAiHealthCheck>(MonitoredService.OpenAi);
 
         return services;
