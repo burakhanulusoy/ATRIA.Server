@@ -20,6 +20,7 @@ public static class ServiceRegistration
     {
         // Interceptor durum (state) tutmuyor; uygulama boyunca tek bir tane yeterli (Singleton).
         services.AddSingleton<AuditInterceptor>();
+        services.AddSingleton<SlowQueryInterceptor>();   // Yarım saniyeden uzun süren sorguyu loga yazar
 
         // (sp, options): sp = servis sağlayıcı. Interceptor'ı "new" ile değil DI'dan alıyoruz;
         // ileride interceptor'a bir servis lazım olursa (örn. işlemi yapan kullanıcı) buraya dokunmadan eklenebilir.
@@ -27,6 +28,11 @@ public static class ServiceRegistration
         {
             options.UseNpgsql(configuration.GetConnectionString("PostgreSql"));
             options.AddInterceptors(sp.GetRequiredService<AuditInterceptor>());
+
+            options.AddInterceptors(
+                       sp.GetRequiredService<AuditInterceptor>(),
+                       sp.GetRequiredService<SlowQueryInterceptor>());
+
         });
 
 

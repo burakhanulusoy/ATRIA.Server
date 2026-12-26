@@ -134,7 +134,7 @@ public class CompanyAdminStore(AppDbContext context) : ICompanyAdminStore
         // 2) Güvenlik damgaları: herkese AYRI yeni damga (gen_random_uuid her satırda yeniden üretilir).
         //    Elindeki access token'ın damga özeti artık tutmaz; SessionStampValidator en geç 1 dakikada oturumu düşürür.
         //    Identity damgayı metin olarak tutar; biçimi önemli değil, yeter ki değişsin.
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE \"Users\" SET \"SecurityStamp\" = replace(upper(gen_random_uuid()::text), '-', '') WHERE \"CompanyId\" = {companyId}",
             cancellationToken);
 

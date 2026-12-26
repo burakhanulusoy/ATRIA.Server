@@ -82,6 +82,5 @@ public class LoginAttemptMonitor(
         }, cancellationToken);
 
         await alertNotifier.NotifyAsync(alert, record, summary);
-        // Uygulama sahibine e-posta (Yönetim paneli Y2)
     }
 }

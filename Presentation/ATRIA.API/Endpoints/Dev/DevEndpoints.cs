@@ -12,7 +12,9 @@ using ATRIA.Application.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
+using ATRIA.Persistence.Context;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace ATRIA.API.Endpoints.Dev;
 
@@ -33,6 +35,22 @@ public static class DevEndpoints
         {
             throw new InvalidOperationException("Deneme hatası (POST /api/dev/error-test).");
         });
+
+
+
+
+        // POST /api/dev/slow-query   (gövde yok)
+        // NE YAPAR: Veritabanını bilerek 1 saniye bekletir; Seq'e düşen "Yavaş sorgu" kaydını denemek için. Veriye dokunmaz.
+        //           AppDbContext'i doğrudan kullanan tek uç: denenen şey EF Core'un kendisi, araya servis koymaya değmez.
+        // KİM: Şirketteki herhangi biri.
+        dev.MapPost("/slow-query", async (AppDbContext context, CancellationToken cancellationToken) =>
+        {
+            double seconds = 1;
+            await context.Database.ExecuteSqlAsync($"SELECT pg_sleep({seconds})", cancellationToken);
+            return BaseResult<string>.Success("Yavaş sorgu çalıştı. Seq'te \"Yavaş sorgu\" diye ara.").ToHttpResult();
+        });
+
+
 
 
         // POST /api/dev/demo-activity
