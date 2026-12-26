@@ -124,7 +124,9 @@ public class CompanyReportBuilder(
 
         int? Average(Func<ReportDayResult, int> selector)
         {
-            return weight > 0 ? (int)Math.Round(completedDays.Sum(selector) / weight) : null;
+
+            return weight > 0 ? (int)Math.Round(completedDays.Sum(d => (long)selector(d)) / weight) : null;
+
         }
 
         return new DepartmentComparisonResult

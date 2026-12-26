@@ -38,43 +38,59 @@ public class MessagingReadService(AppDbContext context) : IMessagingReadService
             ? null
             : new MessageCallRow(m.Call.CallerId, m.Call.Outcome!.Value, m.Call.DurationSeconds));
 
+
+    // Sorgu mesajlardan değil SOHBETLERDEN başlar: her sohbet için (ConversationId, Sequence) indeksinin sadece sonuna bakılır.
+    // Mesajlardan başlayıp gruplamak (GroupBy) o sohbetlerin bütün mesajlarını okur (yük testinde 1-2 saniye, 26 Aralık 2026).
     public async Task<IReadOnlyDictionary<Guid, long>> GetLatestSequencesAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken = default)
     {
-        // SQL: SELECT "ConversationId", MAX("Sequence") ... GROUP BY "ConversationId"
-        Dictionary<Guid, long> latest = await context.Messages
-            .Where(m => conversationIds.Contains(m.ConversationId))
-            .GroupBy(m => m.ConversationId)
-            .Select(g => new { ConversationId = g.Key, MaxSequence = g.Max(m => m.Sequence) })
-            .ToDictionaryAsync(x => x.ConversationId, x => x.MaxSequence, cancellationToken);
+        // SQL: SELECT c."Id", (SELECT MAX("Sequence") FROM "Messages" WHERE "ConversationId" = c."Id") FROM "Conversations" c
+        var rows = await context.Conversations
+            .Where(c => conversationIds.Contains(c.Id))
+            .Select(c => new { ConversationId = c.Id, MaxSequence = c.Messages.Max(m => (long?)m.Sequence) })
+            .ToListAsync(cancellationToken);
 
-        return latest;
+        // Hiç mesajı olmayan sohbet sonuçta yer almaz
+        return rows
+            .Where(r => r.MaxSequence is not null)
+            .ToDictionary(r => r.ConversationId, r => r.MaxSequence!.Value);
     }
 
     public async Task<IReadOnlyList<LastMessageRow>> GetLastMessagesAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken = default)
     {
-        // Her sohbetin en büyük sıra numaralı mesajı. EF bunu PostgreSQL'de tek sorguya çevirir.
-        List<LastMessageRow> rows = await context.Messages
-            .Where(m => conversationIds.Contains(m.ConversationId))
-            .GroupBy(m => m.ConversationId)
-            .Select(g => g
+        // 1) Her sohbetin son mesajının Id'si. Sadece Id seçilir: birden çok alan seçilirse EF bunu bütün mesajları
+        //    numaralayan bir sorguya (ROW_NUMBER) çevirir ve hız kaybolur.
+        List<Guid?> lastMessageIds = await context.Conversations
+            .Where(c => conversationIds.Contains(c.Id))
+            .Select(c => c.Messages
                 .OrderByDescending(m => m.Sequence)
-                .Select(m => new LastMessageRow(
-                    m.ConversationId,
-                    m.Sequence,
-                    m.Sender != null ? m.Sender.FirstName : null,
-                    m.Content,
-                    m.IsEncrypted,
-                    m.RemovedAt != null,
-                    m.Kind,
-                                        m.CreatedAt,
-                    m.Call == null
-                        ? null
-                        : new MessageCallRow(m.Call.CallerId, m.Call.Outcome!.Value, m.Call.DurationSeconds)))
-                .First())
+                .Select(m => (Guid?)m.Id)
+                .FirstOrDefault())
             .ToListAsync(cancellationToken);
 
-        return rows;
+        List<Guid> messageIds = lastMessageIds.OfType<Guid>().ToList();   // Mesajı olmayan sohbet boş gelir
+        if (messageIds.Count == 0)
+        {
+            return [];
+        }
+
+        // 2) Sadece o mesajların içeriği (sohbet başına bir satır)
+        return await context.Messages
+            .Where(m => messageIds.Contains(m.Id))
+            .Select(m => new LastMessageRow(
+                m.ConversationId,
+                m.Sequence,
+                m.Sender != null ? m.Sender.FirstName : null,
+                m.Content,
+                m.IsEncrypted,
+                m.RemovedAt != null,
+                m.Kind,
+                m.CreatedAt,
+                m.Call == null
+                    ? null
+                    : new MessageCallRow(m.Call.CallerId, m.Call.Outcome!.Value, m.Call.DurationSeconds)))
+            .ToListAsync(cancellationToken);
     }
+
 
     public async Task<IReadOnlyDictionary<Guid, int>> GetUnreadCountsAsync(Guid userId, IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken = default)
     {

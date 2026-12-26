@@ -107,7 +107,7 @@ internal static class ReportPdfParts
     }
 
     // 30 sn -> "0 dk", 2700 -> "45 dk", 28800 -> "8 sa", 31500 -> "8 sa 45 dk"
-    public static string Duration(int seconds)
+    public static string Duration(long seconds)
     {
         int totalMinutes = (int)Math.Round(seconds / 60.0);
         int hours = totalMinutes / 60;

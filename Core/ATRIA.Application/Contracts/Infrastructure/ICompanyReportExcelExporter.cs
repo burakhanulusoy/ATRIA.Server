@@ -27,12 +27,12 @@ public record CompanyReportPersonExcelRow(
     string Title,
     bool IsClosed,                 // Kapatılmış hesap: "Ayrıldı" işareti (sadece müdürün dosyasında)
     decimal ExpectedWorkDays,
-    int PlannedSeconds,
-    int OnlineSeconds,
-    int ActiveSeconds,             // Toplantı ve görüşme dahil
-    int MeetingSeconds,
-    int CallSeconds,
-    int AwaySeconds,
+    long PlannedSeconds,
+    long OnlineSeconds,
+    long ActiveSeconds,            // Toplantı ve görüşme dahil
+    long MeetingSeconds,
+    long CallSeconds,
+    long AwaySeconds,
     int? AverageActiveSeconds,     // Günlük ortalama (tamamlanmış günler); gün yoksa boş
     int MeetingCount,
     int CallCount,

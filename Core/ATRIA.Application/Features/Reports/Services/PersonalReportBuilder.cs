@@ -79,12 +79,12 @@ public class PersonalReportBuilder(
 
         var totals = new ReportTotalsResult
         {
-            PlannedWorkSeconds = counted.Sum(d => d.PlannedWorkSeconds),
-            OnlineSeconds = counted.Sum(d => d.OnlineSeconds),
-            ActiveSeconds = counted.Sum(d => d.ActiveSeconds),
-            AwaySeconds = counted.Sum(d => d.AwaySeconds),
-            MeetingSeconds = counted.Sum(d => d.MeetingSeconds),
-            CallSeconds = counted.Sum(d => d.CallSeconds),
+            PlannedWorkSeconds = counted.Sum(d => (long)d.PlannedWorkSeconds),
+            OnlineSeconds = counted.Sum(d => (long)d.OnlineSeconds),
+            ActiveSeconds = counted.Sum(d => (long)d.ActiveSeconds),
+            AwaySeconds = counted.Sum(d => (long)d.AwaySeconds),
+            MeetingSeconds = counted.Sum(d => (long)d.MeetingSeconds),
+            CallSeconds = counted.Sum(d => (long)d.CallSeconds),
             ExpectedWorkDays = counted.Sum(d => ActivityPeriod.WeightOf(d.Kind))
         };
 
@@ -93,9 +93,9 @@ public class PersonalReportBuilder(
         decimal completedWeight = completedDays.Sum(d => ActivityPeriod.WeightOf(d.Kind));
         if (completedWeight > 0)
         {
-            totals.AverageOnlineSeconds = (int)Math.Round(completedDays.Sum(d => d.OnlineSeconds) / completedWeight);
-            totals.AverageActiveSeconds = (int)Math.Round(completedDays.Sum(d => d.ActiveSeconds) / completedWeight);
-            totals.AverageAwaySeconds = (int)Math.Round(completedDays.Sum(d => d.AwaySeconds) / completedWeight);
+            totals.AverageOnlineSeconds = (int)Math.Round(completedDays.Sum(d => (long)d.OnlineSeconds) / completedWeight);
+            totals.AverageActiveSeconds = (int)Math.Round(completedDays.Sum(d => (long)d.ActiveSeconds) / completedWeight);
+            totals.AverageAwaySeconds = (int)Math.Round(completedDays.Sum(d => (long)d.AwaySeconds) / completedWeight);
         }
 
         return totals;

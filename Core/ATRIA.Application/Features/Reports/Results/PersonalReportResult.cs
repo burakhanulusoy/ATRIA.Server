@@ -32,12 +32,14 @@ public class PersonalReportResult
 
 public class ReportTotalsResult
 {
-    public int PlannedWorkSeconds { get; set; }
-    public int OnlineSeconds { get; set; }     // Aktif + uzakta
-    public int ActiveSeconds { get; set; }     // Toplantı ve görüşme dahil
-    public int AwaySeconds { get; set; }
-    public int MeetingSeconds { get; set; }
-    public int CallSeconds { get; set; }
+
+    // long: şirket raporu bütün kişileri birlikte toplar; 500 kişinin bir yılı int'e sığmaz (3 milyar saniyeden fazla)
+    public long PlannedWorkSeconds { get; set; }
+    public long OnlineSeconds { get; set; }     // Aktif + uzakta
+    public long ActiveSeconds { get; set; }     // Toplantı ve görüşme dahil
+    public long AwaySeconds { get; set; }
+    public long MeetingSeconds { get; set; }
+    public long CallSeconds { get; set; }
 
     // Çalışılması gereken gün sayısı: tam iş günü 1, arife ya da yarım gün izin 0,5 (kayıt yok günleri hariç)
     public decimal ExpectedWorkDays { get; set; }

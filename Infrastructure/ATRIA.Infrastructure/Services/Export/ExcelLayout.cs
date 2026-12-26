@@ -172,7 +172,7 @@ internal static class ExcelLayout
     }
 
     // Süre hücresi: Excel'de GERÇEK süre (toplanabilir, ortalaması alınabilir), görünüm "42:30" (saat 24'ü aşabilir)
-    public static void SetDuration(IXLCell cell, int? seconds)
+    public static void SetDuration(IXLCell cell, long? seconds)
     {
         if (seconds is null)
         {
