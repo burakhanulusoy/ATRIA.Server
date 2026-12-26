@@ -120,7 +120,8 @@ public class LeaveBalanceService(
     }
 
     // Bakiye hesabı (tek kişi ve toplu aynı yerden). requests ve adjustments zincirin ilk yılından istenen yıla kadar.
-    private static LeaveBalanceResult Calculate(
+    // internal: testler veritabanı olmadan doğrudan çağırabilsin (ATRIA.UnitTests).
+    internal static LeaveBalanceResult Calculate(
         Company company,
         int year,
         int firstYear,

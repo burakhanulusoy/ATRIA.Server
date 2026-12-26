@@ -17,6 +17,11 @@
     <ProjectReference Include="..\ATRIA.Domain\ATRIA.Domain.csproj" />
   </ItemGroup>
 
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="ATRIA.UnitTests" />
+	</ItemGroup>
+
   <ItemGroup>
     <Folder Include="Features\Reports\Validators\" />
   </ItemGroup>

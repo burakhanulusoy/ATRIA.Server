@@ -11,4 +11,7 @@
     <Project Path="Presentation/ATRIA.API/ATRIA.API.csproj" />
     <Project Path="Presentation/ATRIA.Gateway/ATRIA.Gateway.csproj" Id="c5bc4a54-5b70-4016-9d82-01b24f98ebf9" />
   </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/ATRIA.UnitTests/ATRIA.UnitTests.csproj" Id="725aa796-f8f2-4bee-a05b-9cbfaf5b39f4" />
+  </Folder>
 </Solution>
