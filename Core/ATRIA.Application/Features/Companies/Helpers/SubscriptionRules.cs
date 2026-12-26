@@ -9,7 +9,7 @@ public static class SubscriptionRules
     public const int TrialDays = 30;          // Deneme paketi: kurulduğu gün + 30 gün
     public const int FirstWarningDays = 7;    // Bitişe 7 gün kala ilk e-posta
     public const int LastWarningDays = 1;     // Bitişe 1 gün kala son e-posta
-    public const int GraceDays = 7;           // Bitişten sonraki ek süre
+    public const int GraceDays = 6;           // Bitişten sonraki ek süre
     public const int StaleSetupDays = 3;      // Bu kadar gündür Kurulumda olan şirket "dikkat isteyen"
     public const int SeatWarningPercent = 90; // Koltukların yüzde 90'ı doluysa "dikkat isteyen"
 
