@@ -1,4 +1,6 @@
 ﻿using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Features.Messaging.Helpers;
+using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
 using ATRIA.IntegrationTests.Setup;
@@ -13,7 +15,7 @@ using Testcontainers.Redis;
 
 namespace ATRIA.IntegrationTests.Setup;
 
-// Testlerin ortamı: Docker'da geçici PostgreSQL ve Redis, üstünde Atria'nın kendisi. Docker Desktop açık olmalı.
+// Testlerin ortamı: Docker'da geçici PostgreSQL ve Redis, üstünde Atria'nın iki kopyası (canlıdaki gibi). Docker Desktop açık olmalı.
 // Kapların kapısını (port) Docker seçer; bilgisayardaki PostgreSQL ve Redis ile karışmaz, atria_db'ye hiç dokunulmaz.
 public sealed class AtriaFixture : IAsyncLifetime
 {
@@ -21,11 +23,19 @@ public sealed class AtriaFixture : IAsyncLifetime
     private readonly RedisContainer redis = new RedisBuilder("redis:8").Build();
 
     private AtriaApi? api;
+    private AtriaApi? secondApi;
     private int lastCompanyNumber;
+    private int lastOwnerNumber;
 
     public AtriaApi Api
     {
         get { return api ?? throw new InvalidOperationException("Test ortamı henüz hazır değil."); }
+    }
+
+    // Aynı veritabanına ve Redis'e bağlı ikinci kopya (TwoApisTests)
+    public AtriaApi SecondApi
+    {
+        get { return secondApi ?? throw new InvalidOperationException("Test ortamı henüz hazır değil."); }
     }
 
     public async ValueTask InitializeAsync()
@@ -33,12 +43,24 @@ public sealed class AtriaFixture : IAsyncLifetime
         await Task.WhenAll(postgres.StartAsync(), redis.StartAsync());
         await CreateTablesAsync();
 
-        api = new AtriaApi(TestSettings.Create(postgres.GetConnectionString(), redis.GetConnectionString()));
+        // İki API aynı ayarlarla açılır: birinin verdiği token'ı diğeri de tanımalı
+        IReadOnlyDictionary<string, string> settings =
+            TestSettings.Create(postgres.GetConnectionString(), redis.GetConnectionString());
+
+        api = new AtriaApi(settings);
         api.StartServer();
+
+        secondApi = new AtriaApi(settings);
+        secondApi.StartServer();
     }
 
     public async ValueTask DisposeAsync()
     {
+        if (secondApi is not null)
+        {
+            await secondApi.DisposeAsync();
+        }
+
         if (api is not null)
         {
             await api.DisposeAsync();
@@ -62,12 +84,37 @@ public sealed class AtriaFixture : IAsyncLifetime
             UserLimit = 50
         };
 
+        // Her şirketin duyuru kanalı vardır (panelden şirket kurulurken de açılır)
+        var channel = new Conversation
+        {
+            CompanyId = company.Id,
+            Type = ConversationType.CompanyChannel,
+            Name = ChannelNames.General,
+            Description = ChannelNames.GeneralDescription
+        };
+
         await using AsyncServiceScope scope = Api.Services.CreateAsyncScope();
         AppDbContext context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         context.Companies.Add(company);
+        context.Conversations.Add(channel);
         await context.SaveChangesAsync();
 
-        return new TestCompany(Api, company);
+        return new TestCompany(Api, company, channel.Id);
+    }
+
+    // Uygulama sahibi: hiçbir şirkete bağlı değildir
+    public Task<TestPerson> AddOwnerAsync()
+    {
+        int number = Interlocked.Increment(ref lastOwnerNumber);
+        return TestPeople.CreateAsync(Api, company: null, RoleNames.AppOwner, $"sahip{number}");
+    }
+
+    // Kişinin giriş yapmış tarayıcısı
+    public async Task<Visitor> LogInAsync(TestPerson person)
+    {
+        var visitor = new Visitor(Api);
+        await visitor.LogInAsync(person);
+        return visitor;
     }
 
     // Boş veritabanına bütün migration'lar uygulanır. API açılırken rolleri yazdığı için tablolar ondan ÖNCE hazır olmalı.

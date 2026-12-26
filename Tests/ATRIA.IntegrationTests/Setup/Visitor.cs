@@ -21,12 +21,18 @@ public sealed class Visitor
     private static int lastAddress;
 
     private readonly AtriaApi api;
+    private readonly string address;
     private readonly HttpClient client;
 
     // passesBotCheck: false ise istekte Turnstile token'ı olmaz (tarayıcı kullanmayan bir bot gibi)
-    public Visitor(AtriaApi api, bool passesBotCheck = true)
+    public Visitor(AtriaApi api, bool passesBotCheck = true) : this(api, NextAddress(), passesBotCheck)
+    {
+    }
+
+    private Visitor(AtriaApi api, string address, bool passesBotCheck)
     {
         this.api = api;
+        this.address = address;
 
         // https: canlıdaki gibi; http ile gelen istek https'e yönlendirilirdi
         client = api.CreateClient(new WebApplicationFactoryClientOptions
@@ -35,11 +41,19 @@ public sealed class Visitor
             AllowAutoRedirect = false
         });
 
-        client.DefaultRequestHeaders.Add("X-Forwarded-For", NextAddress());   // Canlıda bunu yönlendirici (ATRIA.Gateway) yazar
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", address);   // Canlıda bunu yönlendirici (ATRIA.Gateway) yazar
         if (passesBotCheck)
         {
             client.DefaultRequestHeaders.Add("X-Turnstile-Token", "insan");
         }
+    }
+
+    // Aynı kişi, aynı IP ve token; ama yönlendirici isteği bu kez diğer API'ye verdi
+    public Visitor MoveTo(AtriaApi otherApi)
+    {
+        var moved = new Visitor(otherApi, address, passesBotCheck: true);
+        moved.client.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+        return moved;
     }
 
     // Bundan sonraki istekler bu token'la gider
@@ -53,6 +67,12 @@ public sealed class Visitor
     {
         using HttpResponseMessage response = await client.GetAsync(path);
         return response.StatusCode;
+    }
+
+    public async Task<ApiResponse<T>> GetAsync<T>(string path)
+    {
+        using HttpResponseMessage response = await client.GetAsync(path);
+        return await ReadAsync<T>(response);
     }
 
     public async Task<ApiResponse<T>> PostAsync<T>(string path, object? body = null)
