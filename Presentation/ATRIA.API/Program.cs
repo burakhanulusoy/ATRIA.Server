@@ -4,6 +4,7 @@ using ATRIA.API.Hubs;
 using ATRIA.API.Middlewares;
 using ATRIA.API.Registrations;
 using ATRIA.API.Security;
+using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Realtime;
 using ATRIA.Application.Extensions;
 using ATRIA.Infrastructure.Extensions;
@@ -27,6 +28,13 @@ try
 
     // Hata kaydı en başta: sonraki kayıtların uyarıları da loga düşsün
     builder.AddLogging();
+
+
+
+    // "yuk-testi" profili: ayrı veritabanı. Bağlantı cümlesini okuyan servislerden önce durmalı.
+    builder.AddLoadTestMode();
+
+
 
     // ================= SERVİSLER (DI'a kayıt) =================
 
@@ -102,13 +110,20 @@ try
     var app = builder.Build();
 
     // ================= BAŞLANGIÇ VERİLERİ =================
+
+    await app.PrepareLoadTestDatabaseAsync();   // Sadece "yuk-testi" profilinde: veritabanını kurar
+
     // Roller her ortamda, test verisi (ABC Yazılım + kullanıcılar) sadece geliştirmede.
     await DatabaseSeeder.SeedAsync(app.Services, app.Configuration, app.Environment.IsDevelopment());
 
 
     // ================= ZAMANLANMIŞ İŞLER (Hangfire) =================
     // Gece 00:00 durum yayını ve 1 Aralık tatil ekleme. Liste: Infrastructure/Extensions/RecurringJobRegistration.cs
-    app.Services.RegisterRecurringJobs();
+    // Yük testi modunda kaydedilmez.
+    if (!app.Configuration.GetValue<bool>(LoadTestMode.EnabledKey))
+    {
+        app.Services.RegisterRecurringJobs();
+    }
 
     // ================= İSTEK HATTI (yukarıdan aşağı çalışır, SIRA ÖNEMLİ) =================
 

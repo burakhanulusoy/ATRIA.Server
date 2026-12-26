@@ -1,6 +1,7 @@
 ﻿using Amazon;
 using Amazon.Runtime;
 using Amazon.S3;
+using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Application.Options;
 using ATRIA.Infrastructure.Options;
@@ -179,7 +180,11 @@ public static class ServiceRegistration
                 new PostgreSqlStorageOptions { SchemaName = "hangfire" }));
 
         // İşçi: uygulamanın içinde arka planda çalışır, kuyruktaki işleri alıp yürütür.
-        services.AddHangfireServer();
+        // Yük testi modunda işçi yok: sahte 5.000 kişi için gece işleri çalışmasın, e-posta kuyruğu işlenmesin.
+        if (!configuration.GetValue<bool>(LoadTestMode.EnabledKey))
+        {
+            services.AddHangfireServer();
+        }
 
         // Handler'ların kullandığı kuyruk. Scoped: IBackgroundJobClient'ı kullanır, durum tutmaz.
         services.AddScoped<IEmailQueue, HangfireEmailQueue>();

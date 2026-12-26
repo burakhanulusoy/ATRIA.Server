@@ -12,4 +12,9 @@ public class EmailOptions
     public string SenderEmail { get; set; } = string.Empty;
     public string SenderName { get; set; } = string.Empty;    // "Atria"
     public string AppUrl { get; set; } = string.Empty;        // E-postadaki giriş düğmesinin adresi
+    public bool SendingDisabled { get; set; }                 // Yük testi modu açar: hiçbir e-posta gitmez
+
+
+
+
 }

@@ -32,6 +32,11 @@ public class SmtpEmailService(IOptions<EmailOptions> emailOptions) : IEmailServi
     {
         EmailOptions options = emailOptions.Value;
 
+        if (options.SendingDisabled)
+        {
+            return;
+        }
+
         // 1) E-postayı oluştur
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(options.SenderName, options.SenderEmail));   // Gelen kutusunda "Atria" görünür

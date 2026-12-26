@@ -27,7 +27,6 @@ public static class ServiceRegistration
         services.AddDbContext<AppDbContext>((sp, options) =>
         {
             options.UseNpgsql(configuration.GetConnectionString("PostgreSql"));
-            options.AddInterceptors(sp.GetRequiredService<AuditInterceptor>());
 
             options.AddInterceptors(
                        sp.GetRequiredService<AuditInterceptor>(),
@@ -94,6 +93,12 @@ public static class ServiceRegistration
 
 
         services.AddScoped<IDemoDataService, DemoDataService>();            // SADECE GELİŞTİRME: örnek veri (/api/dev/demo-activity)
+        services.AddScoped<LoadTestMessageWriter>();                        // SADECE GELİŞTİRME: yük testi verisi (/api/dev/load-test)
+        services.AddScoped<ILoadTestDataService, LoadTestDataService>();
+
+
+
+
 
         services.AddScoped<IAuditLogStore, AuditLogStore>();                // İşlem kaydı: sadece ekleme ve okuma
 
