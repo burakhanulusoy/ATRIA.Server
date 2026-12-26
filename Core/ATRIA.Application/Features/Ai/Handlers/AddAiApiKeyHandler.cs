@@ -85,8 +85,8 @@ public class AddAiApiKeyHandler(
             return BaseResult<AiKeyCheckResult>.Fail(sent.Errors!.First().ErrorMessage);
         }
 
-        pendingKeys.Set(user.Id, new PendingAiKey(
-            key.Id!.Value, name, value[^4..], encryptor.Encrypt(value, key.Id.Value), DateTime.UtcNow + PendingAiKeys.Lifetime));
+        await pendingKeys.SetAsync(user.Id, new PendingAiKey(
+      key.Id!.Value, name, value[^4..], encryptor.Encrypt(value, key.Id.Value)));
 
         return BaseResult<AiKeyCheckResult>.Success(new AiKeyCheckResult(true, "Anahtar çalışıyor, dört modele de erişebiliyor.", results, sent.Data));
     }

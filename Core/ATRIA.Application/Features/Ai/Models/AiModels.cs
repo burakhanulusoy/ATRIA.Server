@@ -34,7 +34,7 @@ public record AiAnswer<T>(T? Value, AiFailureKind? Failure)
 }
 
 // SMS kodu beklenen yeni anahtar. Veritabanına kod doğrulanınca yazılır.
-public record PendingAiKey(Guid Id, string Name, string LastFour, string EncryptedValue, DateTime ExpiresAt);
+public record PendingAiKey(Guid Id, string Name, string LastFour, string EncryptedValue);
 
 // Süren bir sorun: ne ve ne zamandan beri (UTC)
 public record AiProblem(AiFailureKind Kind, DateTime Since);

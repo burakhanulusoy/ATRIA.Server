@@ -1,6 +1,5 @@
 ﻿using ATRIA.Application.Contracts.Infrastructure;
 using ATRIA.Infrastructure.Services.Redis;
-using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 
 namespace ATRIA.Infrastructure.Services.Presence;
@@ -10,10 +9,7 @@ namespace ATRIA.Infrastructure.Services.Presence;
 //
 // - Kayıtlar 90 saniye geçerli, her API kendi kişilerini 30 saniyede bir tazeler. API çökerse kişileri kendiliğinden düşer.
 // - Redis'e ulaşılamazsa hata verilmez, API kendi belleğindekiyle cevap verir. Redis gelince ilk tazelemede defter yeniden dolar.
-public class RedisPresenceStore(
-    RedisConnection redis,
-    InMemoryPresenceStore local,
-    ILogger<RedisPresenceStore> logger) : IPresenceStore
+public class RedisPresenceStore(RedisConnection redis, InMemoryPresenceStore local) : IPresenceStore
 {
     private static readonly RedisKey CompaniesKey = "atria:presence:companies";
 
@@ -82,6 +78,7 @@ public class RedisPresenceStore(
     // İki API de bu turu yapar; betik tek parça çalıştığı için her değişikliği sadece biri alır (PresenceScripts.Sweep)
     public async Task<PresenceSweep> SweepAsync(IReadOnlyDictionary<Guid, TimeSpan> idleForByCompany, TimeSpan defaultIdleFor)
     {
+
         IReadOnlyList<Guid>? companyIds = await TryGetCompaniesAsync();
         if (companyIds is null)
         {
@@ -168,7 +165,7 @@ public class RedisPresenceStore(
 
     private async Task<IReadOnlyList<Guid>?> TryGetCompaniesAsync()
     {
-        RedisValue[]? companyIds = await TryAsync(database => database.SetMembersAsync(CompaniesKey));
+        (_, RedisValue[]? companyIds) = await redis.TryRunAsync(database => database.SetMembersAsync(CompaniesKey));
         return companyIds?.Select(id => Guid.Parse(id.ToString())).ToList();
     }
 
@@ -176,29 +173,12 @@ public class RedisPresenceStore(
     private async Task<RedisResult?> RunAsync(string script, Guid companyId, params RedisValue[] arguments)
     {
         RedisKey[] keys = [$"atria:presence:{Text(companyId)}", CompaniesKey];
-        return await TryAsync(database => database.ScriptEvaluateAsync(script, keys, arguments));
+        (_, RedisResult? result) = await redis.TryRunAsync(database => database.ScriptEvaluateAsync(script, keys, arguments));
+
+        return result;
     }
 
-    private async Task<T?> TryAsync<T>(Func<IDatabase, Task<T>> action) where T : class
-    {
-        try
-        {
-            IConnectionMultiplexer connection = await redis.GetAsync();
-            return await action(connection.GetDatabase());
-        }
-        catch (RedisServerException exception)
-        {
-            // Redis açık ama işlemi reddetti (ör. bellek dolu): beklenmez, görünür olsun
-            logger.LogError(exception, "Çevrimiçi bilgisi Redis'e yazılamadı.");
-            return null;
-        }
-        catch (Exception exception) when (exception is RedisException or TimeoutException)
-        {
-            // Kesintiyi RedisConnection ve Sistem durumu zaten bildirir; burada her işlem için uyarı yazılmaz
-            logger.LogDebug(exception, "Redis'e ulaşılamadı, API kendi belleğiyle devam ediyor.");
-            return null;
-        }
-    }
+
 
     private static string Text(Guid id)
     {

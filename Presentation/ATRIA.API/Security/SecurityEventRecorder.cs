@@ -2,10 +2,10 @@
 using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Application.Features.AuditLogs.Models;
 using ATRIA.Application.Features.AuditLogs.Services;
+using ATRIA.Application.Helpers;
 using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace ATRIA.API.Security;
 
@@ -16,7 +16,7 @@ namespace ATRIA.API.Security;
 // bizim SaveChanges'imiz onları da yazmasın. Kayıt yazılamazsa cevap bozulmaz; hata sadece log'a düşer.
 public class SecurityEventRecorder(
     IServiceScopeFactory scopeFactory,
-    IMemoryCache memoryCache,
+    ISharedStore store,
     ILogger<SecurityEventRecorder> logger)
 {
     // Geçersiz token ve istek sınırı kayıtları aynı IP için bu sürede bir kez yazılır (veritabanı kayıt seline karşı).
@@ -25,7 +25,7 @@ public class SecurityEventRecorder(
     // Token var ama doğrulanamadı (imza, biçim, başka uygulama). Kim olduğu bilinmez: şirketsiz yazılır.
     public async Task RecordInvalidTokenAsync(HttpContext httpContext, string reason)
     {
-        if (!TryTakeSlot(httpContext, "invalid-token"))
+        if (!await TryTakeSlotAsync(httpContext, "invalid-token"))
         {
             return;
         }
@@ -55,7 +55,7 @@ public class SecurityEventRecorder(
     // girişte şirket kodu biliniyorsa (LoginRequestPeek) o şirkete yazılır, müdürün "IP durumu"nda görünsün (işlem kaydı 5).
     public async Task RecordRateLimitedAsync(HttpContext httpContext, string policyName, string? companyCode = null)
     {
-        if (!TryTakeSlot(httpContext, $"rate-limited:{policyName}"))
+        if (!await TryTakeSlotAsync(httpContext, $"rate-limited:{policyName}"))
         {
             return;
         }
@@ -78,7 +78,7 @@ public class SecurityEventRecorder(
     // Aynı IP için dakikada bir kez (bot saldırısında kayıt seli olmasın).
     public async Task RecordBotCheckFailedAsync(HttpContext httpContext, string? companyCode, TurnstileVerdict verdict)
     {
-        if (!TryTakeSlot(httpContext, "bot-check"))
+        if (!await TryTakeSlotAsync(httpContext, "bot-check"))
         {
             return;
         }
@@ -118,17 +118,11 @@ public class SecurityEventRecorder(
         }
     }
 
-    // Bu IP için bu olay son 1 dakikada yazıldıysa false. Bellekte IP başına küçük bir giriş, 1 dakika sonra kendiliğinden silinir.
-    private bool TryTakeSlot(HttpContext httpContext, string kind)
+    // Bu IP için bu olay son 1 dakikada HERHANGİ bir API'de yazıldıysa false. İşaret 1 dakika sonra kendiliğinden silinir.
+    private async Task<bool> TryTakeSlotAsync(HttpContext httpContext, string kind)
     {
-        string key = $"security-audit:{kind}:{httpContext.Connection.RemoteIpAddress}";
-        if (memoryCache.TryGetValue(key, out _))
-        {
-            return false;
-        }
-
-        memoryCache.Set(key, true, RepeatWindow);
-        return true;
+        string address = AddressKey.Create(httpContext.Connection.RemoteIpAddress);
+        return await store.TryTakeAsync($"security-audit:{kind}:{address}", RepeatWindow);
     }
 
     // "GET /api/people/{id}": kayıtta id'li adres değil kalıp yazılır (hangi işlem denendiyse o görünsün).

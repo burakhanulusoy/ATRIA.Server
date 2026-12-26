@@ -46,8 +46,7 @@ public static class ServiceRegistration
         services.AddScoped<IJwtService, JwtService>();
 
 
-        // Token'daki damga özeti güncel mi (her istek ve her hub çağrısı). Güncel özet kişi başına 1 dakika bellekte.
-        services.AddMemoryCache();
+        // Token'daki damga özeti güncel mi (her istek ve her hub çağrısı). Güncel özet kişi başına 1 dakika ortak bellekte.
         services.AddScoped<ISessionStampValidator, SessionStampValidator>();
 
         // ---------- JWT DOĞRULAMA ----------

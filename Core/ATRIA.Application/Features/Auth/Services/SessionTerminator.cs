@@ -33,7 +33,7 @@ public class SessionTerminator(
     // Damga KAYDEDİLDİKTEN sonra çağrılır
     public async Task AfterStampChangedAsync(Guid userId)
     {
-        stampValidator.Forget(userId);
+        await stampValidator.ForgetAsync(userId);
         await sessionNotifier.SessionsChangedAsync(userId);
     }
 }

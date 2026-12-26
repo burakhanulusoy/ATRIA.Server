@@ -25,7 +25,7 @@ public class ResendAiKeyCodeHandler(
             return BaseResult<CodeSentResult>.Unauthorized(BackupCodeMessages.SessionExpired);
         }
 
-        if (pendingKeys.Get(user.Id, DateTime.UtcNow) is null)
+        if (await pendingKeys.GetAsync(user.Id) is null)
         {
             return BaseResult<CodeSentResult>.Fail(AiTexts.PendingKeyExpired);
         }

@@ -2,6 +2,7 @@
 using ATRIA.Application.Base;
 using ATRIA.Application.Constants;
 using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Helpers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
@@ -23,7 +24,7 @@ public static class SecurityRegistrations
 
     public static IServiceCollection AddSecurityAudit(this IServiceCollection services)
     {
-        services.AddMemoryCache();
+
         services.AddSingleton<SecurityEventRecorder>();
 
         AddInvalidTokenAudit(services);
@@ -123,7 +124,7 @@ public static class SecurityRegistrations
         return "Doğrulanamadı";
     }
 
-    // .NET'in kendi istek sınırlayıcısı; sayaçlar bellekte (Redis gelince oraya taşınır).
+    // .NET'in kendi istek sınırlayıcısı; sayaçlar bütün API'lerde ortak (SharedWindowLimiter).
     private static void AddRateLimits(IServiceCollection services)
     {
         services.AddRateLimiter(options =>
@@ -165,27 +166,25 @@ public static class SecurityRegistrations
         }
 
         string? userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        string key = userId is null ? $"ip:{context.Connection.RemoteIpAddress}" : $"user:{userId}";
 
-        return RateLimitPartition.GetFixedWindowLimiter(key, _ => CreateWindow(RateLimitPolicies.GlobalPermitLimit));
+        string caller = userId is null ? $"ip:{AddressKey.Create(context.Connection.RemoteIpAddress)}" : $"user:{userId}";
+
+        return CreatePartition(context, $"{RateLimitPolicies.Global}:{caller}", RateLimitPolicies.GlobalPermitLimit);
     }
 
     private static RateLimitPartition<string> CreateIpPartition(HttpContext context, string policyName, int permitLimit)
     {
-        string key = $"{policyName}:{context.Connection.RemoteIpAddress}";
-        return RateLimitPartition.GetFixedWindowLimiter(key, _ => CreateWindow(permitLimit));
+        return CreatePartition(context, $"{policyName}:{AddressKey.Create(context.Connection.RemoteIpAddress)}", permitLimit);
     }
 
     // Dakikalık pencere; sıra yok, sınır dolunca hemen 429.
-    private static FixedWindowRateLimiterOptions CreateWindow(int permitLimit)
+    private static RateLimitPartition<string> CreatePartition(HttpContext context, string key, int permitLimit)
     {
-        return new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = permitLimit,
-            Window = RateLimitPolicies.Window,
-            QueueLimit = 0
-        };
+        ISharedStore store = context.RequestServices.GetRequiredService<ISharedStore>();
+        return RateLimitPartition.Get<string>(key, _ => new SharedWindowLimiter(store, key, permitLimit, RateLimitPolicies.Window));
     }
+
+
 
     // 429 cevabı: Retry-After (saniye) ve her yerdeki gibi BaseResult gövdesi; sonra işlem kaydı.
     private static async ValueTask OnRejectedAsync(OnRejectedContext context, CancellationToken cancellationToken)

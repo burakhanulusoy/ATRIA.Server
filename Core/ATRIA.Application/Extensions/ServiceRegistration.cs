@@ -216,7 +216,7 @@ public static class ServiceRegistration
         services.AddScoped<CompanySuspensionService>();    // Şirketi askıya alma ve askıdan çıkarma: uygulama sahibi ve gece işi (O2)
 
         services.AddScoped<SecurityAttentionBuilder>();    // Güvenlik sayfasının "Dikkat" kartları (Y2)
-        services.AddSingleton<SecurityAlertThrottle>();    // Saldırı e-postalarının saatlik sınırı, bellekte (Y2)
+        services.AddSingleton<SecurityAlertThrottle>();   // Saldırı uyarılarının saatlik sınırı, ortak bellekte (Y2)
         services.AddScoped<SecurityAlertNotifier>();       // Saldırı olunca uygulama sahibine e-posta (Y2)
 
         services.AddScoped<SupportAttachmentService>();    // Destek dosyaları: yükleme adresi, kontrol, taşıma (D1)
@@ -236,7 +236,7 @@ public static class ServiceRegistration
         services.AddScoped<AiOwnerNotifier>();             // Sorun olunca uygulama sahibine e-posta
         services.AddScoped<AiModelTester>();               // Panelden yapılan denemeler
         services.AddScoped<AiModelSwitcher>();             // Model değiştirme ve önceki modele dönme
-        services.AddSingleton<PendingAiKeys>();            // SMS kodu beklenen yeni anahtar, bellekte
+        services.AddSingleton<PendingAiKeys>();            // SMS kodu beklenen yeni anahtar, ortak bellekte ve şifreli
         services.AddScoped<AiKeyCodeSender>();             // Anahtar onay kodu
 
         services.AddScoped<CompanyAiAccess>();             // Bu şirkette yapay zekâ çalışır mı? Kuralın tek yeri

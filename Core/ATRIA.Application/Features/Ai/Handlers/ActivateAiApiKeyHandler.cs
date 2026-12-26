@@ -46,7 +46,7 @@ public class ActivateAiApiKeyHandler(
         }
 
         // Koddan önce: süresi dolmuşsa kod boşuna harcanmasın
-        PendingAiKey? pending = pendingKeys.Get(user.Id, DateTime.UtcNow);
+        PendingAiKey? pending = await pendingKeys.GetAsync(user.Id);
         if (pending is null)
         {
             return BaseResult<AiApiKeyResult>.Fail(AiTexts.PendingKeyExpired);
@@ -87,7 +87,7 @@ public class ActivateAiApiKeyHandler(
         }, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        pendingKeys.Remove(user.Id);
+        await pendingKeys.RemoveAsync(user.Id);
         status.ResetAll(now);
 
         IReadOnlyDictionary<Guid, decimal> totals = await usageStore.GetTotalsByKeyAsync(cancellationToken);

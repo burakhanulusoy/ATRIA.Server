@@ -45,12 +45,12 @@ public class SecurityAlertNotifier(
             SecurityAttentionKind kind = SecurityRules.KindOf(alert.Code);
             Company? company = record.CompanyId is Guid id ? await companyRepository.GetByIdAsync(id) : null;
 
-            if (company is not null && throttle.TryTakeForCompany(company.Id, kind, now))
+            if (company is not null && await throttle.TryTakeForCompanyAsync(company.Id, kind))
             {
                 await NotifyManagersAsync(company.Id, kind, record, summary);
             }
 
-            if (throttle.TryTakeForOwner($"{kind}:{ipAddress}", now))
+            if (await throttle.TryTakeForOwnerAsync(kind, ipAddress))
             {
                 await ownerNotifications.SendAsync(NotificationKind.OwnerSecurityAlert, OwnerNotificationTexts.SecurityAlert(kind, company?.Name, summary));
                 EnqueueEmail(alert, kind, company, summary, ipAddress, now);

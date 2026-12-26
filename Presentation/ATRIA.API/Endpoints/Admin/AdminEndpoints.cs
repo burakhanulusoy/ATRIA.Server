@@ -161,9 +161,10 @@ public static class AdminEndpoints
         // NE YAPAR: Bilet doğruysa 30 dakikalık panel çerezini yazar ve /hangfire'a yönlendirir.
         // Çerez: HttpOnly (JavaScript okuyamaz), Secure (sadece https), SameSite=Lax (başka siteden gelen POST'ta gitmez;
         //        Angular'dan açılan sekmede ilk yönlendirmede de gitsin diye Strict değil), Path=/hangfire (sadece panele gider).
-        app.MapGet(HangfireDashboardSessions.LoginPath, (string? ticket, HttpContext httpContext, HangfireDashboardSessions sessions) =>
+        app.MapGet(HangfireDashboardSessions.LoginPath, async (string? ticket, HttpContext httpContext, HangfireDashboardSessions sessions) =>
         {
-            if (!sessions.TryRedeemTicket(ticket, out string sessionValue))
+            string? sessionValue = await sessions.RedeemTicketAsync(ticket);
+            if (sessionValue is null)
             {
                 return BaseResult<bool>.Unauthorized(InvalidTicketMessage).ToHttpResult();
             }

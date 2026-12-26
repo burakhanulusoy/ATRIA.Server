@@ -14,10 +14,13 @@ public class RedisConnection(IOptions<RedisConnectionOptions> options, ILogger<R
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan PauseAfterTimeout = TimeSpan.FromSeconds(10);
 
     // Aynı anda iki istek gelirse bağlantı yine bir kez kurulsun
     private readonly SemaphoreSlim gate = new(1, 1);
     private IConnectionMultiplexer? connection;
+
+    private long pausedUntil;   // Environment.TickCount64 cinsinden
 
     public bool IsEnabled
     {
@@ -43,6 +46,38 @@ public class RedisConnection(IOptions<RedisConnectionOptions> options, ILogger<R
         }
     }
 
+    // Redis'te bir iş yapar, hata fırlatmaz. IsReached false ise Redis'e ulaşılamadı: çağıran API'nin kendi belleğiyle devam eder.
+    // Redis açık görünüp cevap vermezse 10 saniye hiç sorulmaz; yoksa her istek 2 saniye beklerdi.
+    public async Task<(bool IsReached, T? Value)> TryRunAsync<T>(Func<IDatabase, Task<T>> action)
+    {
+        if (Environment.TickCount64 < Volatile.Read(ref pausedUntil))
+        {
+            return (false, default);
+        }
+
+        try
+        {
+            IConnectionMultiplexer current = await GetAsync();
+            return (true, await action(current.GetDatabase()));
+        }
+        catch (TimeoutException exception)
+        {
+            Volatile.Write(ref pausedUntil, Environment.TickCount64 + (long)PauseAfterTimeout.TotalMilliseconds);
+            logger.LogWarning(exception, "Redis zamanında cevap vermedi, 10 saniye API'nin kendi belleği kullanılacak.");
+        }
+        catch (RedisServerException exception)
+        {
+            // Redis açık ama işlemi reddetti (ör. bellek dolu): beklenmez, görünür olsun
+            logger.LogError(exception, "Redis işlemi reddetti.");
+        }
+        catch (RedisException exception)
+        {
+            // Bağlantı yok. Kesintiyi OnConnectionFailed ve Sistem durumu zaten bildirir; her işlem için uyarı yazılmaz
+            logger.LogDebug(exception, "Redis'e ulaşılamadı, API kendi belleğiyle devam ediyor.");
+        }
+
+        return (false, default);
+    }
 
 
     // Canlı sinyaller (SignalR) için: yayın hattı gerçekten açıksa bağlantıyı verir, kapalıysa beklemeden hata verir.

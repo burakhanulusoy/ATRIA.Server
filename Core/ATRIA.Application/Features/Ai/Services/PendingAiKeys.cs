@@ -1,49 +1,35 @@
-﻿using ATRIA.Application.Features.Ai.Models;
+﻿using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Features.Ai.Models;
+using System.Text.Json;
 
 namespace ATRIA.Application.Features.Ai.Services;
 
-// Denenmiş ama SMS kodu henüz yazılmamış yeni anahtarlar. Singleton, bellekte ve şifreli: onaylanmayan anahtar
-// veritabanına hiç yazılmaz. Uygulama yeniden başlarsa anahtar yeniden eklenir.
-public class PendingAiKeys
+// Denenmiş ama SMS kodu henüz yazılmamış yeni anahtarlar. Onaylanmayan anahtar veritabanına hiç yazılmaz; 10 dakika ortak
+// bellekte (ISharedStore) ve ŞİFRELİ durur, sonra kendiliğinden silinir. Ortak olduğu için kodu başka bir API de onaylayabilir.
+public class PendingAiKeys(ISharedStore store)
 {
-    public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
-
-    private readonly object gate = new();
-    private readonly Dictionary<Guid, PendingAiKey> keysByUser = [];
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
     // Kişinin önceki bekleyen anahtarının yerine geçer
-    public void Set(Guid userId, PendingAiKey key)
+    public async Task SetAsync(Guid userId, PendingAiKey key)
     {
-        lock (gate)
-        {
-            keysByUser[userId] = key;
-        }
+        await store.SetAsync(KeyFor(userId), JsonSerializer.Serialize(key), Lifetime);
     }
 
-    public PendingAiKey? Get(Guid userId, DateTime now)
+    // null: hiç eklenmedi ya da 10 dakika doldu
+    public async Task<PendingAiKey?> GetAsync(Guid userId)
     {
-        lock (gate)
-        {
-            if (!keysByUser.TryGetValue(userId, out PendingAiKey? key))
-            {
-                return null;
-            }
-
-            if (key.ExpiresAt <= now)
-            {
-                keysByUser.Remove(userId);
-                return null;
-            }
-
-            return key;
-        }
+        string? json = await store.GetAsync(KeyFor(userId));
+        return json is null ? null : JsonSerializer.Deserialize<PendingAiKey>(json);
     }
 
-    public void Remove(Guid userId)
+    public async Task RemoveAsync(Guid userId)
     {
-        lock (gate)
-        {
-            keysByUser.Remove(userId);
-        }
+        await store.RemoveAsync(KeyFor(userId));
+    }
+
+    private static string KeyFor(Guid userId)
+    {
+        return $"pending-ai-key:{userId:N}";
     }
 }
