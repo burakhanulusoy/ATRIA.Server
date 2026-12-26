@@ -70,18 +70,11 @@ try
     // Cloudflare Tunnel) bağlantı proxy'den gelir; asıl adres bir başlıkta taşınır.
     // Bu başlığa sadece güvendiğimiz proxy'den gelirse inanılır. Varsayılan güvenilen proxy sadece bu bilgisayar (localhost);
     // dışarıdan biri sahte bir başlık gönderse bile IP değişmez.
-    // Cloudflare (işlem kaydı 5): Cloudflare:Enabled açıkken gerçek IP SADECE CF-Connecting-IP'den okunur. Tünelde cloudflared
-    // aynı bilgisayarda çalıştığı için istek localhost'tan gelir; X-Forwarded-For'u istemci de doldurabildiği için ona bakılmaz.
-    // Kararlar: proje notları, "Cloudflare kararları (19 Aralık 2026)".
-    bool cloudflareEnabled = builder.Configuration.GetValue<bool>($"{CloudflareHeaders.SectionName}:Enabled");
+    // İnternetten gelen istekte gerçek adresi yönlendirici belirler (ATRIA.Gateway; ngrok ya da Cloudflare) ve buraya tek adres yazar.
+    // Kararlar: proje notları, "7. adım kararları (26 Aralık 2026)".
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-
-        if (cloudflareEnabled)
-        {
-            options.ForwardedForHeaderName = CloudflareHeaders.ConnectingIp;
-        }
     });
 
 

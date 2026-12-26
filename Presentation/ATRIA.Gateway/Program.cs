@@ -9,9 +9,16 @@ builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);   
 
 // İsteği yapanın gerçek adresi. ngrok aynı bilgisayarda çalıştığı için bağlantı localhost'tan gelir, asıl adres başlıktadır.
 // Başlığa sadece bu bilgisayardan gelirse inanılır; birden çok adres yazıyorsa sadece SONUNCUSU (ngrok'un yazdığı) okunur.
+// Cloudflare Tunnel kullanılırsa Cloudflare:Enabled açılır: gerçek adres o zaman SADECE CF-Connecting-IP'den okunur.
+bool cloudflareEnabled = builder.Configuration.GetValue<bool>("Cloudflare:Enabled");
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+    if (cloudflareEnabled)
+    {
+        options.ForwardedForHeaderName = "CF-Connecting-IP";
+    }
 });
 
 builder.Services.AddReverseProxy()
