@@ -26,7 +26,12 @@ public class AiOwnerNotifier(
 
     public async Task NotifyFallbackAsync(AiJob job, string mainModel, string fallbackModel)
     {
-        await SendAsync($"fallback:{job}", job, mainModel, OwnerNotificationTexts.AiFallback(job, fallbackModel),
+        if (!await status.TryTakeFallbackAlertAsync(job))
+        {
+            return;
+        }
+
+        await SendAsync(job, mainModel, OwnerNotificationTexts.AiFallback(job, fallbackModel),
             title: "Yedek model devreye girdi",
             intro: $"{mainModel} cevap vermedi. {AiTexts.JobName(job)} işi {fallbackModel} ile devam ediyor.",
             whatNow: "Yapmanız gereken bir şey yok. Atria ana modeli 5 dakikada bir yeniden dener, düzelince kendiliğinden döner.");
@@ -34,31 +39,27 @@ public class AiOwnerNotifier(
 
     public async Task NotifyFailureAsync(AiJob job, string model, AiFailureKind kind)
     {
-        // Bakiye ve bağlantı bütün işleri etkiler: iş başına ayrı e-posta gitmez
-        string key = AiStatusMonitor.IsConnectionProblem(kind) ? $"connection:{kind}" : $"job:{job}";
+        if (!await status.TryTakeFailureAlertAsync(job, kind))
+        {
+            return;
+        }
 
         // Anahtar ve bağlantı sorununun bildirimi Sistem durumundan gelir ("Yapay zekâ çalışmıyor"): iki kez yazılmaz
         NotificationContent? notification = kind is AiFailureKind.InvalidKey or AiFailureKind.Unavailable
             ? null
             : OwnerNotificationTexts.AiFailure(job, model, kind);
 
-        await SendAsync(key, job, model, notification,
+        await SendAsync(job, model, notification,
             title: kind == AiFailureKind.NoBalance ? "OpenAI hesabında bakiye yok" : "Yapay zekâ çalışmıyor",
             intro: AiTexts.ForFailure(kind, model),
             whatNow: "Atria'nın geri kalanı çalışıyor. Sorun çözülünce yapay zekâ kendiliğinden devam eder.");
     }
 
     private async Task SendAsync(
-        string key, AiJob job, string model, NotificationContent? notification, string title, string intro, string whatNow)
+        AiJob job, string model, NotificationContent? notification, string title, string intro, string whatNow)
     {
         try
         {
-            DateTime now = DateTime.UtcNow;
-            if (!status.TryTakeAlert(key, now))
-            {
-                return;
-            }
-
             if (notification is not null)
             {
                 // Kendi kapsamında: yapay zekâyı çağıran işlemin henüz kaydedilmemiş değişiklikleri bildirimle birlikte yazılmasın
@@ -79,7 +80,7 @@ public class AiOwnerNotifier(
                 IntroText: intro,
                 JobText: AiTexts.JobName(job),
                 ModelText: model,
-                OccurredAtText: AppTimeZone.ToTurkeyTime(now).ToString("d MMMM yyyy, HH:mm", Turkish),
+                OccurredAtText: AppTimeZone.ToTurkeyTime(DateTime.UtcNow).ToString("d MMMM yyyy, HH:mm", Turkish),
                 WhatNowText: whatNow);
 
             emailQueue.Enqueue(service => service.SendAiAlertAsync(email, CancellationToken.None));
@@ -87,7 +88,7 @@ public class AiOwnerNotifier(
         catch (Exception exception)
         {
             // Uyarı gönderilemedi diye çalışan iş bozulmaz
-            logger.LogError(exception, "Yapay zekâ uyarısı gönderilemedi: {AlertKey}", key);
+            logger.LogError(exception, "Yapay zekâ uyarısı gönderilemedi: {Job}, {Title}", job, title);
         }
     }
 }

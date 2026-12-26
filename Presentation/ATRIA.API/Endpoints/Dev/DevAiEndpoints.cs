@@ -58,7 +58,7 @@ public static class DevAiEndpoints
                 AiAnswer<DevAiText> answer = await aiClient.GenerateAsync<DevAiText>(AiJob.Summary, company?.Id,
                     new AiGenerationRequest("Tek kısa Türkçe cümle yaz.", "Merhaba de.", "dev_run", schema), cancellationToken: cancellationToken);
 
-                bool usedFallback = status.GetSnapshot().Jobs.Any(j => j.Job == AiJob.Summary && j.FallbackSince is not null);
+                bool usedFallback = (await status.GetSnapshotAsync()).Jobs.Any(j => j.Job == AiJob.Summary && j.FallbackSince is not null);
                 return BaseResult<DevAiRunResult>.Success(
                     new DevAiRunResult(answer.Value?.Text, answer.Failure, usedFallback)).ToHttpResult();
             }

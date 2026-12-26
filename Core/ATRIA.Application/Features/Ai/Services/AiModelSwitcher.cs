@@ -65,7 +65,8 @@ public class AiModelSwitcher(
         if (changes.HasChanges)
         {
             await SaveAsync(job, main, fallback, changes, cancellationToken);
-            status.ResetJob(job);
+
+            await status.ResetJobAsync(job);
 
 
             if (job == AiJob.Search)

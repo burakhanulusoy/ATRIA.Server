@@ -6,6 +6,8 @@ namespace ATRIA.Application.Features.SystemHealth.Helpers;
 public static class SystemHealthRules
 {
     public static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan DutyInterval = TimeSpan.FromSeconds(30);     // Her API "nöbet kimde?" diye bakar, nöbetçi süresini uzatır
+    public static readonly TimeSpan DutyLifetime = TimeSpan.FromSeconds(90);     // Nöbetçiden bu kadar ses çıkmazsa nöbeti başka API alır
     public static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(20);     // Hangfire ve bağlantılar açılsın
     public static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(10);     // Bu sürede cevap yoksa Down
     public static readonly TimeSpan ManualCheckGap = TimeSpan.FromMinutes(1);    // "Şimdi kontrol et" en sık

@@ -18,6 +18,15 @@ public class RedisSharedStore(RedisConnection redis, InMemorySharedStore local) 
         return { count, redis.call('PTTL', KEYS[1]) }
         """;
 
+
+    // Sahibi başkasıysa 0; boşsa ya da sahibi benimsem adımı yaz, süreyi yenile, 1 dön
+    private const string HoldScript = """
+        local owner = redis.call('GET', KEYS[1])
+        if owner and owner ~= ARGV[1] then return 0 end
+        redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+        return 1
+        """;
+
     public async Task<string?> GetAsync(string key)
     {
         (bool isReached, RedisValue value) = await redis.TryRunAsync(database => database.StringGetAsync(NameOf(key)));
@@ -48,6 +57,16 @@ public class RedisSharedStore(RedisConnection redis, InMemorySharedStore local) 
         return isReached ? isTaken : await local.TryTakeAsync(key, lifetime);
     }
 
+    public async Task<bool> TryHoldAsync(string key, string owner, TimeSpan lifetime)
+    {
+        RedisKey[] keys = [NameOf(key)];
+        RedisValue[] arguments = [owner, (long)lifetime.TotalMilliseconds];
+
+        (_, RedisResult? result) = await redis.TryRunAsync(
+            database => database.ScriptEvaluateAsync(HoldScript, keys, arguments));
+
+        return result is null ? await local.TryHoldAsync(key, owner, lifetime) : (bool)result;
+    }
     public async Task<SharedCount> CountAsync(string key, TimeSpan window)
     {
         RedisKey[] keys = [NameOf(key)];

@@ -42,6 +42,23 @@ public class InMemorySharedStore(IMemoryCache cache) : ISharedStore
         }
     }
 
+
+    public Task<bool> TryHoldAsync(string key, string owner, TimeSpan lifetime)
+    {
+        lock (gate)
+        {
+            string? current = cache.Get<string>(key);
+            if (current is not null && current != owner)
+            {
+                return Task.FromResult(false);
+            }
+
+            cache.Set(key, owner, lifetime);
+            return Task.FromResult(true);
+        }
+    }
+
+
     public Task<SharedCount> CountAsync(string key, TimeSpan window)
     {
         lock (gate)

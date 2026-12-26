@@ -34,15 +34,15 @@ public class CheckAiConnectionHandler(
         {
             if (test.Failure is AiFailureKind failure)
             {
-                status.RecordFailure(test.Result.Job, failure, now);
+                await status.RecordFailureAsync(test.Result.Job, failure, now);
             }
             else
             {
-                status.RecordMainWorked(test.Result.Job, now);
+                await status.RecordMainWorkedAsync(test.Result.Job, now);
             }
         }
 
-        AiStatusResult statusResult = AiStatusBuilder.Build(status.GetSnapshot(), models, hasKey: true, provider.IsTestMode);
+        AiStatusResult statusResult = AiStatusBuilder.Build(await status.GetSnapshotAsync(), models, hasKey: true, provider.IsTestMode);
         return BaseResult<AiConnectionCheckResult>.Success(
             new AiConnectionCheckResult(statusResult, tests.Select(t => t.Result).ToList()));
     }

@@ -22,7 +22,7 @@ public class OpenAiHealthCheck(IAiProvider provider, AiConfiguration configurati
         try
         {
             await provider.CheckKeyAsync(key.Value, cancellationToken);
-            status.RecordCheck(null, DateTime.UtcNow);
+            await status.RecordCheckAsync(null, DateTime.UtcNow);
             return HealthCheckResult.Healthy();
         }
         catch (AiProviderException exception) when (exception.Kind == AiFailureKind.Busy)
@@ -31,13 +31,13 @@ public class OpenAiHealthCheck(IAiProvider provider, AiConfiguration configurati
         }
         catch (AiProviderException exception)
         {
-            status.RecordCheck(exception.Kind == AiFailureKind.InvalidKey ? AiFailureKind.InvalidKey : AiFailureKind.Unavailable, DateTime.UtcNow);
+            await status.RecordCheckAsync(exception.Kind == AiFailureKind.InvalidKey ? AiFailureKind.InvalidKey : AiFailureKind.Unavailable, DateTime.UtcNow);
             return HealthCheckResult.Unhealthy(AiTexts.ForFailure(exception.Kind, null));
         }
         catch (OperationCanceledException)
         {
             // 10 saniyede cevap gelmedi; sonucu Sistem durumu yazar
-            status.RecordCheck(AiFailureKind.Unavailable, DateTime.UtcNow);
+            await status.RecordCheckAsync(AiFailureKind.Unavailable, DateTime.UtcNow);
             throw;
         }
     }

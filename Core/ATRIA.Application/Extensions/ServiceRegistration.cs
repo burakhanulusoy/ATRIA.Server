@@ -232,7 +232,7 @@ public static class ServiceRegistration
         services.AddScoped<AiClient>();                    // Özelliklerin yapay zekâya ulaştığı tek yer: yedek model, masraf, uyarı
         services.AddScoped<AiConfiguration>();             // Kullanılan anahtar ve modeller
         services.AddScoped<AiUsageWriter>();               // Her isteğin masraf satırı
-        services.AddSingleton<AiStatusMonitor>();          // O anki durum ve e-posta sınırı, bellekte
+        services.AddSingleton<AiStatusMonitor>();         // O anki durum ve e-posta sınırı, ortak bellekte
         services.AddScoped<AiOwnerNotifier>();             // Sorun olunca uygulama sahibine e-posta
         services.AddScoped<AiModelTester>();               // Panelden yapılan denemeler
         services.AddScoped<AiModelSwitcher>();             // Model değiştirme ve önceki modele dönme

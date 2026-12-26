@@ -17,20 +17,29 @@ namespace ATRIA.Application.Features.SystemHealth.Services;
 // Bir kontrol turu: servislere bak → sonucu kaydet → kesinti başladıysa ya da bittiyse uygulama sahibine bildirim ve e-posta.
 // Çağıranlar: SystemHealthService (5 dakikada bir) ve "Şimdi kontrol et".
 //
+// NÖBETÇİ: birden çok API varsa kesintileri sadece biri takip eder, yoksa her kesinti için iki e-posta giderdi. Nöbet ortak
+// bellekte durur (ISharedStore), nöbetçi 30 saniyede bir uzatır; kapanır ya da çökerse 90 saniye içinde başka API alır.
+// Redis kapalıyken nöbet paylaşılamaz ve her API kendini nöbetçi sanır; o zaman tekrarı veritabanı önler: başka API'nin
+// açtığı kesinti kontrolden hemen sonra oradan öğrenilir (SyncIncidentsAsync), ikinci kez açılmaz ve duyurulmaz.
+//
 // Singleton, çünkü "üst üste kaç kez cevap vermedi" bilgisi turlar arasında BELLEKTE tutulur. Veritabanına güvenilmez:
 // bozulan veritabanıysa da kesinti fark edilmeli ve e-posta gitmeli. Kaydedilemeyen sonuçlar bellekte bekler,
-// veritabanı dönünce yazılır. Uygulama yeniden başlarsa süren kesintiler veritabanından geri yüklenir.
+// veritabanı dönünce yazılır. Nöbeti yeni alan API süren kesintileri veritabanından öğrenir.
 //
 // E-posta KUYRUKSUZ gönderilir: Hangfire kuyruğu da aynı veritabanında. Bildirim veritabanına yazılır: bozulan veritabanıysa
 // bellekte bekler, veritabanı dönünce gider.
 public class SystemHealthMonitor(
     IServiceScopeFactory scopeFactory,
     ISystemHealthChecker healthChecker,
+    ISharedStore store,
     IOptions<SystemHealthOptions> healthOptions,
     ILogger<SystemHealthMonitor> logger)
 {
     private const int MaxUnsavedSamples = 5000;   // Yaklaşık 2 gün; daha uzun kesintide en eskiler atılır
     private const int MaxErrorLength = 300;
+    private const string DutyKey = "system-health:duty";
+    private const string RecentCheckKey = "system-health:recent-check";
+    private static readonly TimeSpan TimerSlack = TimeSpan.FromSeconds(5);   // Zamanlayıcı birkaç milisaniye erken gelirse tur kaçmasın
     private static readonly TimeSpan CleanupInterval = TimeSpan.FromDays(1);
     private static readonly TimeSpan EmailTimeout = TimeSpan.FromSeconds(30);
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -44,47 +53,53 @@ public class SystemHealthMonitor(
     private readonly List<ServiceHealthSample> unsavedSamples = [];
     private readonly HashSet<ServiceIncident> unsavedIncidents = [];
     private readonly Queue<ServiceChange> unsentChanges = new();
-    private bool openIncidentsLoaded;
-    private DateTime lastCheckedAt = DateTime.MinValue;
+    private readonly string apiId = Guid.NewGuid().ToString("N");   // Bu API'nin nöbet defterindeki adı
+    private bool isOnDuty;
+    private DateTime nextRoundAt = DateTime.MinValue;
     private DateTime lastCleanupAt = DateTime.MinValue;
 
-    // Son kontrolün üzerinden minimumGap geçmediyse hiçbir şey yapmaz ve false döner
-    public async Task<bool> TryRunAsync(TimeSpan minimumGap, CancellationToken cancellationToken)
+    // 30 saniyede bir çağrılır: nöbet bu API'deyse ve 5 dakika dolduysa bir tur yapar
+    public async Task RunScheduledAsync(CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken);
         try
         {
-            if (DateTime.UtcNow - lastCheckedAt < minimumGap)
+            if (!await TryKeepDutyAsync() || DateTime.UtcNow < nextRoundAt)
+            {
+                return;
+            }
+
+            nextRoundAt = DateTime.UtcNow + SystemHealthRules.CheckInterval - TimerSlack;
+            await store.SetAsync(RecentCheckKey, "1", SystemHealthRules.ManualCheckGap);
+            await RunRoundAsync(cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    // "Şimdi kontrol et". Son 1 dakikada herhangi bir API baktıysa hiçbir şey yapmaz ve false döner.
+    public async Task<bool> TryRunManualAsync(CancellationToken cancellationToken)
+    {
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!await store.TryTakeAsync(RecentCheckKey, SystemHealthRules.ManualCheckGap))
             {
                 return false;
             }
 
-            await LoadOpenIncidentsAsync();
-
-            IReadOnlyList<ServiceCheckOutcome> outcomes = await healthChecker.CheckAllAsync(cancellationToken);
-            DateTime now = DateTime.UtcNow;
-            lastCheckedAt = now;
-
-            foreach (ServiceCheckOutcome outcome in outcomes)
+            if (await TryKeepDutyAsync())
             {
-                unsavedSamples.Add(new ServiceHealthSample
-                {
-                    Service = outcome.Service,
-                    CheckedAt = now,
-                    Status = outcome.Status,
-                    ResponseMs = outcome.ResponseMs,
-                    Error = Shorten(outcome.Error)
-                });
-
-                Track(outcome, now);
+                await RunRoundAsync(cancellationToken);
             }
-
-            // Önce kayıt, sonra e-posta (ve e-postanın gittiği bilgisi). Buradan sonrası yarıda kesilmez.
-            await SaveAsync();
-            await SendNotificationsAsync();
-            await SendAlertsAsync();
-            await SaveAsync();
-            await CleanUpAsync(now);
+            else
+            {
+                // Nöbetçi başka API: sonuç kaydedilir, ekran yenilenir; kesintiyi yine nöbetçi takip eder
+                await CheckServicesAsync(cancellationToken);
+                await SaveAsync();
+            }
 
             return true;
         }
@@ -92,6 +107,73 @@ public class SystemHealthMonitor(
         {
             gate.Release();
         }
+    }
+
+    // API kapanırken: nöbet hemen boşalsın
+    public async Task LeaveDutyAsync()
+    {
+        if (isOnDuty)
+        {
+            isOnDuty = false;
+            await store.RemoveAsync(DutyKey);
+        }
+    }
+
+    // Nöbet boşsa alır, bu API'deyse süresini uzatır. Başkasındaysa false.
+    private async Task<bool> TryKeepDutyAsync()
+    {
+        bool wasOnDuty = isOnDuty;
+        isOnDuty = await store.TryHoldAsync(DutyKey, apiId, SystemHealthRules.DutyLifetime);
+
+        if (isOnDuty && !wasOnDuty)
+        {
+            logger.LogInformation("Sistem durumu nöbeti bu API'de.");
+            nextRoundAt = DateTime.MinValue;
+
+            foreach (ServiceState state in states.Values)
+            {
+                state.ResetFailures();   // Önceki nöbetten kalan sayım eskidir
+            }
+        }
+
+        return isOnDuty;
+    }
+
+    // ---------- BİR TUR ----------
+
+    private async Task RunRoundAsync(CancellationToken cancellationToken)
+    {
+        (IReadOnlyList<ServiceCheckOutcome> outcomes, DateTime now) = await CheckServicesAsync(cancellationToken);
+
+        await SyncIncidentsAsync();
+        foreach (ServiceCheckOutcome outcome in outcomes)
+        {
+            Track(outcome, now);
+        }
+
+        // Önce kayıt, sonra e-posta (ve e-postanın gittiği bilgisi). Buradan sonrası yarıda kesilmez.
+        await SaveAsync();
+        await SendNotificationsAsync();
+        await SendAlertsAsync();
+        await SaveAsync();
+        await CleanUpAsync(now);
+    }
+
+    private async Task<(IReadOnlyList<ServiceCheckOutcome> Outcomes, DateTime CheckedAt)> CheckServicesAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ServiceCheckOutcome> outcomes = await healthChecker.CheckAllAsync(cancellationToken);
+        DateTime now = DateTime.UtcNow;
+
+        unsavedSamples.AddRange(outcomes.Select(outcome => new ServiceHealthSample
+        {
+            Service = outcome.Service,
+            CheckedAt = now,
+            Status = outcome.Status,
+            ResponseMs = outcome.ResponseMs,
+            Error = Shorten(outcome.Error)
+        }));
+
+        return (outcomes, now);
     }
 
     // ---------- KESİNTİ TAKİBİ ----------
@@ -124,8 +206,7 @@ public class SystemHealthMonitor(
             return;
         }
 
-        state.FailureCount = 0;
-        state.FirstFailedAt = null;
+        state.ResetFailures();
 
         if (state.HasOpenIncident)
         {
@@ -135,6 +216,7 @@ public class SystemHealthMonitor(
             logger.LogInformation("Servis yeniden çalışıyor: {Service}", outcome.Service);
         }
     }
+
     // ---------- BİLDİRİMLER (uygulama sahibinin zili) ----------
 
     private async Task SendNotificationsAsync()
@@ -164,7 +246,8 @@ public class SystemHealthMonitor(
     {
         foreach (ServiceState state in states.Values)
         {
-            if (state.Incident is not ServiceIncident incident)
+            // Kesintiyi başka API az önce açtıysa e-postasını da o gönderiyordur. Göndermediyse sonraki turda bu API gönderir.
+            if (state.Incident is not ServiceIncident incident || state.IsLearnedThisRound)
             {
                 continue;
             }
@@ -245,34 +328,45 @@ public class SystemHealthMonitor(
 
     // ---------- VERİTABANI (ulaşılamazsa tur bozulmaz) ----------
 
-    private async Task LoadOpenIncidentsAsync()
+    // Süren kesintilerin doğrusu veritabanındadır: başka API'nin açtığını öğrenir, kapattığını bırakır
+    private async Task SyncIncidentsAsync()
     {
-        if (openIncidentsLoaded)
-        {
-            return;
-        }
+        IReadOnlyList<ServiceIncident>? openIncidents = await TryGetOpenIncidentsAsync();
 
+        foreach ((MonitoredService service, ServiceState state) in states)
+        {
+            state.IsLearnedThisRound = false;
+
+            // Henüz kaydedilememiş ya da bitiş e-postası bekleyen kesinti bu API'nindir
+            bool isOwnWork = state.Incident is not null && (!state.HasOpenIncident || unsavedIncidents.Contains(state.Incident));
+            if (openIncidents is null || isOwnWork)
+            {
+                continue;
+            }
+
+            ServiceIncident? saved = openIncidents.FirstOrDefault(i => i.Service == service);
+            if (saved is null && state.Incident is not null)
+            {
+                state.ResetFailures();   // Başka API kapatmış
+            }
+
+            state.IsLearnedThisRound = saved is not null && state.Incident is null;
+            state.Incident = saved;
+        }
+    }
+
+    // null: veritabanına ulaşılamadı
+    private async Task<IReadOnlyList<ServiceIncident>?> TryGetOpenIncidentsAsync()
+    {
         try
         {
             await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
-            ISystemHealthStore store = scope.ServiceProvider.GetRequiredService<ISystemHealthStore>();
-
-            foreach (ServiceIncident incident in await store.GetOpenIncidentsAsync(CancellationToken.None))
-            {
-                ServiceState state = states[incident.Service];
-                if (state.Incident is null)
-                {
-                    state.Incident = incident;
-                    state.FailureCount = SystemHealthRules.FailuresToConfirm;
-                    state.FirstFailedAt = incident.StartedAt;
-                }
-            }
-
-            openIncidentsLoaded = true;
+            return await scope.ServiceProvider.GetRequiredService<ISystemHealthStore>().GetOpenIncidentsAsync(CancellationToken.None);
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Süren kesintiler yüklenemedi, sonraki turda yeniden denenecek.");
+            logger.LogWarning(exception, "Süren kesintiler okunamadı, bellekteki bilgiyle devam ediliyor.");
+            return null;
         }
     }
 
@@ -286,9 +380,9 @@ public class SystemHealthMonitor(
         try
         {
             await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
-            ISystemHealthStore store = scope.ServiceProvider.GetRequiredService<ISystemHealthStore>();
+            ISystemHealthStore healthStore = scope.ServiceProvider.GetRequiredService<ISystemHealthStore>();
 
-            await store.SaveAsync(unsavedSamples, unsavedIncidents, CancellationToken.None);
+            await healthStore.SaveAsync(unsavedSamples, unsavedIncidents, CancellationToken.None);
             unsavedSamples.Clear();
             unsavedIncidents.Clear();
         }
@@ -314,9 +408,9 @@ public class SystemHealthMonitor(
         try
         {
             await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
-            ISystemHealthStore store = scope.ServiceProvider.GetRequiredService<ISystemHealthStore>();
+            ISystemHealthStore healthStore = scope.ServiceProvider.GetRequiredService<ISystemHealthStore>();
 
-            await store.DeleteOldAsync(now - SystemHealthRules.SampleRetention, now - SystemHealthRules.IncidentRetention, CancellationToken.None);
+            await healthStore.DeleteOldAsync(now - SystemHealthRules.SampleRetention, now - SystemHealthRules.IncidentRetention, CancellationToken.None);
             lastCleanupAt = now;
         }
         catch (Exception exception)
@@ -330,7 +424,6 @@ public class SystemHealthMonitor(
         return text is { Length: > MaxErrorLength } ? text[..MaxErrorLength] : text;
     }
 
-
     // Başlayan (EndedAt boş) ya da biten kesinti: bildirimi gönderilene kadar bekler
     private sealed record ServiceChange(MonitoredService Service, DateTime StartedAt, DateTime? EndedAt);
 
@@ -340,10 +433,17 @@ public class SystemHealthMonitor(
         public int FailureCount { get; set; }
         public DateTime? FirstFailedAt { get; set; }
         public ServiceIncident? Incident { get; set; }
+        public bool IsLearnedThisRound { get; set; }   // Kesintiyi başka API açmış, bu turda öğrenildi
 
         public bool HasOpenIncident
         {
             get { return Incident is { EndedAt: null }; }
+        }
+
+        public void ResetFailures()
+        {
+            FailureCount = 0;
+            FirstFailedAt = null;
         }
     }
 }

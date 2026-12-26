@@ -21,7 +21,7 @@ public static class SystemHealthServiceRegistration
         services.Configure<SystemHealthOptions>(configuration.GetSection(SystemHealthOptions.SectionName));
 
         services.AddSingleton<ISystemHealthChecker, SystemHealthChecker>();
-        services.AddSingleton<SystemHealthMonitor>();              // Kesinti takibi turlar arasında bellekte
+        services.AddSingleton<SystemHealthMonitor>();              // Nöbetçi API servislere bakar, kesintileri takip eder
         services.AddScoped<SystemHealthReportBuilder>();
         services.AddSingleton<IBackgroundJobMonitor, HangfireJobMonitor>();
 

@@ -88,7 +88,7 @@ public class ActivateAiApiKeyHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         await pendingKeys.RemoveAsync(user.Id);
-        status.ResetAll(now);
+        await status.ResetAllAsync(now);
 
         IReadOnlyDictionary<Guid, decimal> totals = await usageStore.GetTotalsByKeyAsync(cancellationToken);
         return BaseResult<AiApiKeyResult>.Success(AiResultMapper.ToResult(key, totals.GetValueOrDefault(key.Id)));

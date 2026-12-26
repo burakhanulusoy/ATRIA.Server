@@ -16,6 +16,9 @@ public interface ISharedStore
 
     // "Bunu ilk ben mi yapıyorum?" İlk soran true alır; süre dolana kadar soran herkes, hangi API'de olursa olsun, false alır.
     Task<bool> TryTakeAsync(string key, TimeSpan lifetime);
+    // "Bu iş bende." İlk alan sahibi olur ve true alır; sahibi her çağrıda süreyi uzatır, başkası false alır.
+    // Sahibi susarsa (API kapandı ya da çöktü) süre dolunca işi başkası alır.
+    Task<bool> TryHoldAsync(string key, string owner, TimeSpan lifetime);
 
     // Sayacı bir artırır. Süre ilk sayımla başlar, dolunca sayaç sıfırlanır.
     Task<SharedCount> CountAsync(string key, TimeSpan window);

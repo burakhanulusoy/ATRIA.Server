@@ -3,7 +3,8 @@ using ATRIA.Application.Features.SystemHealth.Services;
 
 namespace ATRIA.API.BackgroundServices;
 
-// 5 dakikada bir servislere bakan görev (Sistem durumu, Y1). Bilerek Hangfire işi DEĞİL:
+// 5 dakikada bir servislere bakan görev (Sistem durumu, Y1). Her API'de çalışır ama servislere sadece NÖBETÇİ API bakar
+// (SystemHealthMonitor); bu yüzden 30 saniyede bir sorar: nöbet bende mi, 5 dakika doldu mu? Bilerek Hangfire işi DEĞİL:
 // Hangfire ya da veritabanı bozulduğunda da kontrol ve uyarı e-postası çalışmaya devam etmeli.
 public class SystemHealthService(SystemHealthMonitor monitor, ILogger<SystemHealthService> logger) : BackgroundService
 {
@@ -11,12 +12,12 @@ public class SystemHealthService(SystemHealthMonitor monitor, ILogger<SystemHeal
     {
         await Task.Delay(SystemHealthRules.StartupDelay, stoppingToken);
 
-        using var timer = new PeriodicTimer(SystemHealthRules.CheckInterval);
+        using var timer = new PeriodicTimer(SystemHealthRules.DutyInterval);
         do
         {
             try
             {
-                await monitor.TryRunAsync(TimeSpan.Zero, stoppingToken);
+                await monitor.RunScheduledAsync(stoppingToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -25,5 +26,12 @@ public class SystemHealthService(SystemHealthMonitor monitor, ILogger<SystemHeal
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    // Düzgün kapanışta nöbet hemen bırakılır: diğer API 90 saniye beklemesin
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        await monitor.LeaveDutyAsync();
     }
 }

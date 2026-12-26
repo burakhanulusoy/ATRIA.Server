@@ -39,7 +39,7 @@ public class GetAiSettingsHandler(
             .ToList();
 
         AiStatusResult statusResult = AiStatusBuilder.Build(
-            status.GetSnapshot(), models, keys.Any(k => k.RetiredAt is null), provider.IsTestMode);
+           await status.GetSnapshotAsync(), models, keys.Any(k => k.RetiredAt is null), provider.IsTestMode);
 
         AiLimitsResult limits = AiResultMapper.ToResult(await companyAccess.GetLimitsAsync());
         return BaseResult<AiSettingsResult>.Success(new AiSettingsResult(statusResult, keyResults, modelResults, limits));

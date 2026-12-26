@@ -75,7 +75,7 @@ public class AiClient(
 
         AiJobModels models = await configuration.GetModelsAsync(job);
         AiPricedModel? fallback = models.Fallback;
-        bool skipMain = fallback is not null && status.ShouldSkipMain(job, DateTime.UtcNow);
+        bool skipMain = fallback is not null && await status.ShouldSkipMainAsync(job, DateTime.UtcNow);
 
         if (!skipMain)
         {
@@ -83,7 +83,7 @@ public class AiClient(
             if (reply is not null)
             {
                 await usageWriter.WriteAsync(job, companyId, key, models.Main, isFallback: false, reply.Usage);
-                status.RecordMainWorked(job, DateTime.UtcNow);
+                await status.RecordMainWorkedAsync(job, DateTime.UtcNow);
                 return new AiAnswer<T>(reply.Value, null);
             }
 
@@ -101,7 +101,7 @@ public class AiClient(
         }
 
         await usageWriter.WriteAsync(job, companyId, key, fallback!, isFallback: true, fallbackReply.Usage);
-        status.RecordFallbackWorked(job, mainFailed: !skipMain, DateTime.UtcNow);
+        await status.RecordFallbackWorkedAsync(job, mainFailed: !skipMain, DateTime.UtcNow);
         await notifier.NotifyFallbackAsync(job, models.Main.Name, fallback!.Name);
 
         return new AiAnswer<T>(fallbackReply.Value, null);
@@ -136,7 +136,7 @@ public class AiClient(
 
     private async Task<AiAnswer<T>> FailAsync<T>(AiJob job, AiPricedModel model, AiFailureKind failure)
     {
-        status.RecordFailure(job, failure, DateTime.UtcNow);
+        await status.RecordFailureAsync(job, failure, DateTime.UtcNow);
         await notifier.NotifyFailureAsync(job, model.Name, failure);
         return new AiAnswer<T>(default, failure);
     }

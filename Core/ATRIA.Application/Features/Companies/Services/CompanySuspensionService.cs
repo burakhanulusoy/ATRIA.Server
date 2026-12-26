@@ -12,9 +12,6 @@ using System.Globalization;
 
 namespace ATRIA.Application.Features.Companies.Services;
 
-
-
-// Damga önbelleğinin (1 dk) dolması beklenmesin;
 // Askıya alma ve askıdan çıkarmanın TEK yeri: uygulama sahibinin düğmeleri, abonelik güncellemesi ve gece işi kullanır.
 // Kararlar: proje notları, "Uygulama sahibi O2 kararları (19 Aralık 2026)".
 public class CompanySuspensionService(
@@ -67,7 +64,7 @@ public class CompanySuspensionService(
             userIds = await companyAdminStore.EndAllSessionsAsync(company.Id, nowUtc, cancellationToken);
         }, cancellationToken);
 
-        // Bu sunucudaki damga önbelleği (1 dk) beklenmesin; açık ekranlar "oturumun sona erdi"ye düşsün
+        // Bu sunucudaki damga önbelleği(1 dk) beklenmesin; yazısını Damga önbelleğinin(1 dk) dolması beklenmesin;
         foreach (Guid userId in userIds)
         {
             await stampValidator.ForgetAsync(userId);
