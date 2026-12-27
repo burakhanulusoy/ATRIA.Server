@@ -41,7 +41,7 @@ public class MeetingMinutesPdfRenderer : IMeetingMinutesPdfRenderer
             {
                 page.Size(PageSizes.A4);
                 page.Margin(36);
-                page.DefaultTextStyle(style => style.FontFamily(Fonts.Lato).FontSize(10).FontColor(Dark));
+                page.DefaultTextStyle(style => style.FontFamily("Lato").FontSize(10).FontColor(Dark));
 
                 page.Header().Element(header => ComposeHeader(header, document));
                 page.Content().PaddingVertical(14).Element(content => ComposeContent(content, minutes));
