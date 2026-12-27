@@ -18,7 +18,8 @@ x-api: &api
     ConnectionStrings__PostgreSql: Host=postgres;Port=5432;Database=atria;Username=atria;Password=${POSTGRES_PASSWORD:?.env dosyasında POSTGRES_PASSWORD yok}
     Redis__Endpoint: redis:6379
     Redis__Password: ${REDIS_PASSWORD:?.env dosyasında REDIS_PASSWORD yok}
-    LiveKit__UseCloud: "false"
+       # Kapalıyken aşağıdaki LiveKit kullanılır. .env'de LIVEKIT_CLOUD=true ise LiveKit Cloud: adresi ve anahtarları Secrets.json'dan okunur
+    LiveKit__UseCloud: ${LIVEKIT_CLOUD:-false}
     LiveKit__ServerUrl: http://livekit:7880       # API'nin LiveKit'e gittiği yol (Docker'ın içinden)
     LiveKit__ClientUrl: ws://localhost:7880       # Tarayıcının gittiği yol (bilgisayardan)
     LiveKit__ApiKey: atria-dev
