@@ -366,3 +366,7 @@ FodyWeavers.xsd
 
 # LiveKit geliştirme anahtarları (deploy/livekit/.env) GitHub'a gitmez
 .env
+
+
+# Doldurulmuş ayar dosyası (örneği: secrets.example.json) GitHub'a gitmez
+secrets.json

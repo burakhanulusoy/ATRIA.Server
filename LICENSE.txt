@@ -8,6 +8,10 @@ ya da bir bölümü:
   - kopyalanamaz, değiştirilemez ve dağıtılamaz,
   - satılamaz, kiralanamaz ve ticari bir üründe kullanılamaz.
 
+İstisna: kod, yalnızca değerlendirme amacıyla, kişinin kendi bilgisayarına
+indirilip orada çalıştırılabilir. Bu izin dağıtma, satma, yayına alma ya da
+başka bir amaçla kullanma hakkı vermez.
+
 GitHub'ın kullanım şartlarının GitHub kullanıcılarına tanıdığı haklar saklıdır.
 Projede kullanılan üçüncü taraf kütüphaneler kendi lisanslarına tabidir.
 Yazılım olduğu gibi sunulur; hiçbir garanti verilmez.
@@ -26,6 +30,10 @@ no part of it may be:
   - used, run or deployed,
   - copied, modified or distributed,
   - sold, rented or used in a commercial product.
+
+Exception: solely for evaluation purposes, the code may be downloaded and run
+on a person's own computer. This does not grant any right to distribute, sell,
+deploy or otherwise use it.
 
 Rights granted to GitHub users by the GitHub Terms of Service are unaffected.
 Third-party libraries used in this project are subject to their own licenses.
