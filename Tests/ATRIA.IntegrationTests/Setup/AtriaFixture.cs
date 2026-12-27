@@ -52,6 +52,8 @@ public sealed class AtriaFixture : IAsyncLifetime
 
         secondApi = new AtriaApi(settings);
         secondApi.StartServer();
+
+        await AddAiKeyAsync();
     }
 
     public async ValueTask DisposeAsync()
@@ -126,6 +128,19 @@ public sealed class AtriaFixture : IAsyncLifetime
 
         await using var context = new AppDbContext(options, new Nobody());
         await context.Database.MigrateAsync();
+    }
+    // Yapay zekâ anahtarı olmadan hiçbir istek gönderilmez. Bu anahtar uydurma: istekler SpyAiProvider'a gider, OpenAI'a değil.
+    private async Task AddAiKeyAsync()
+    {
+        await using AsyncServiceScope scope = Api.Services.CreateAsyncScope();
+        IMessageEncryptor encryptor = scope.ServiceProvider.GetRequiredService<IMessageEncryptor>();
+        AppDbContext context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var key = new AiApiKey { Name = "Test anahtarı", LastFour = "test", AddedByName = "Test" };
+        key.EncryptedValue = encryptor.Encrypt("test-not-used", key.Id);
+
+        context.AiApiKeys.Add(key);
+        await context.SaveChangesAsync();
     }
 
     // Tablolar kurulurken giriş yapmış kimse yok

@@ -1,6 +1,8 @@
 ﻿using ATRIA.Domain.Constants;
 using ATRIA.Domain.Entities;
 using ATRIA.Domain.Enums;
+using ATRIA.Persistence.Context;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ATRIA.IntegrationTests.Setup;
 
@@ -15,5 +17,47 @@ public sealed class TestCompany(AtriaApi api, Company company, Guid channelId)
         string role = RoleNames.Employee, string loginName = "ahmet.yilmaz", AccountStatus status = AccountStatus.Active)
     {
         return TestPeople.CreateAsync(api, company, role, loginName, status);
+    }
+
+    // ---------- YAPAY ZEKÂ ----------
+
+    // Uygulama sahibi yapay zekâyı bu şirkete açtı. acceptedBy: yazıyı kabul eden müdür; boşsa henüz kabul eden yok.
+    public async Task EnableAiAsync(TestPerson? acceptedBy = null)
+    {
+        await using AsyncServiceScope scope = api.Services.CreateAsyncScope();
+        AppDbContext context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        context.CompanyAiSettings.Add(new CompanyAiSetting { CompanyId = Id, EnabledAt = DateTime.UtcNow });
+        if (acceptedBy is not null)
+        {
+            context.AiConsents.Add(new AiConsent
+            {
+                CompanyId = Id,
+                UserId = acceptedBy.Id,
+                UserName = acceptedBy.LoginName,
+                Decision = AiConsentDecision.Accepted,
+                NoticeVersion = AiConsentNotice.CurrentVersion
+            });
+        }
+
+        await context.SaveChangesAsync();
+    }
+
+    // Şirket bu ay yapay zekâya bu kadar dolar harcadı
+    public async Task SpendOnAiAsync(decimal usd)
+    {
+        await using AsyncServiceScope scope = api.Services.CreateAsyncScope();
+        AppDbContext context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        context.AiUsageRecords.Add(new AiUsageRecord
+        {
+            CompanyId = Id,
+            CreatedAt = DateTime.UtcNow,
+            Job = AiJob.Assistant,
+            Model = "test",
+            ApiKeyName = "Test anahtarı",
+            CostUsd = usd
+        });
+        await context.SaveChangesAsync();
     }
 }
