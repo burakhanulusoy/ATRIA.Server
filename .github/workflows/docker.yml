@@ -1,0 +1,116 @@
+# Atria'nın Docker denemesi. GitHub image'ları üretir, bütün sistemi açar ve "gerçekten çalışıyor mu?" diye dener.
+# Image'lar hiçbir yere YAYIMLANMAZ, deneme bitince makineyle birlikte silinir.
+# Burada hiç şifre yok: parolalar ve anahtarlar her çalıştırmada yeniden ve rastgele üretilir.
+name: docker
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+# Bu iş repoyu sadece okuyabilir
+permissions:
+  contents: read
+
+# Aynı dala yeni commit gelirse eskisinin denemesi yarıda kesilir
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+# Bir komut hata verirse adım orada durur ve kırmızı olur
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  docker:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v7
+
+      # .env ve Secrets.json'un tek kullanımlık karşılığı. Dış servislerin anahtarları uydurma, denemede hiç çağrılmaz.
+      - name: Geçici parolaları ve anahtarları üret
+        run: |
+          seed_password="Aa1$(openssl rand -hex 16)"
+          echo "::add-mask::$seed_password"
+          echo "SEED_PASSWORD=$seed_password" >> "$GITHUB_ENV"
+
+          cat > .env <<EOF
+          POSTGRES_PASSWORD=$(openssl rand -hex 16)
+          REDIS_PASSWORD=$(openssl rand -hex 16)
+          LIVEKIT_API_SECRET=$(openssl rand -hex 32)
+          USER_SECRETS_FILE=$RUNNER_TEMP/secrets.json
+          EOF
+
+          cat > "$RUNNER_TEMP/secrets.json" <<EOF
+          {
+            "DevSeed:Password": "$seed_password",
+            "JwtOptions:Issuer": "atria-api",
+            "JwtOptions:Audience": "atria-client",
+            "JwtOptions:Key": "$(openssl rand -hex 64)",
+            "JwtOptions:ExpireInMinutes": "60",
+            "JwtOptions:RefreshTokenHours": "12",
+            "JwtOptions:RememberMeRefreshTokenDays": "30",
+            "VerificationCodes:HmacKey": "$(openssl rand -base64 32)",
+            "MessageEncryption:CurrentKeyId": "ci",
+            "MessageEncryption:Keys:ci": "$(openssl rand -base64 32)",
+            "EmailOptions:AppUrl": "http://localhost:8080",
+            "AwsS3:AccessKeyId": "not-used",
+            "AwsS3:SecretAccessKey": "not-used",
+            "AwsS3:Region": "eu-central-1",
+            "AwsS3:BucketName": "not-used",
+            "AzureBlobStorage:ConnectionString": "UseDevelopmentStorage=true",
+            "AzureBlobStorage:ProfilePhotosContainer": "profile-photos",
+            "AzureBlobStorage:CompanyLogosContainer": "company-logos"
+          }
+          EOF
+
+      - name: Image'ları üret
+        run: docker compose build
+
+      - name: Image'larda root ve sır yok
+        run: |
+          for image in atria-api atria-gateway; do
+            user_id=$(docker run --rm --entrypoint id "$image" -u)
+            secrets=$(docker run --rm --entrypoint sh "$image" -c "find / -iname secrets.json -o -name .env 2>/dev/null || true")
+
+            if [ "$user_id" = "0" ]; then echo "::error::$image root olarak çalışıyor"; exit 1; fi
+            if [ -n "$secrets" ]; then echo "::error::$image içinde sır dosyası var: $secrets"; exit 1; fi
+          done
+
+      # Tablolar kurulamazsa ya da bir parça sağlıklı açılmazsa bu adım kırmızı olur
+      - name: Bütün sistemi aç
+        run: |
+          docker compose up -d
+          docker compose up -d --no-deps --wait gateway   # Yönlendirici istek almaya hazır olana kadar bekle
+
+      # Tek denemede çok şey görülür: yönlendirici, API, veritabanı, giriş ve PDF üretimi
+      - name: Giriş yap ve PDF indir
+        run: |
+          token=$(curl --silent --show-error --fail-with-body --max-time 30 http://localhost:8080/api/auth/login \
+            --json "{\"companyCode\":\"ABC-4821\",\"loginName\":\"selim.erturk\",\"password\":\"$SEED_PASSWORD\"}" | jq -er .data.accessToken)
+          echo "::add-mask::$token"
+
+          today=$(TZ=Europe/Istanbul date +%F)
+          curl --silent --show-error --fail-with-body --max-time 60 --output "$RUNNER_TEMP/rapor.pdf" \
+            --header "Authorization: Bearer $token" "http://localhost:8080/api/reports/me/pdf?from=$today&to=$today"
+          head -c 4 "$RUNNER_TEMP/rapor.pdf" | grep -q "%PDF"
+
+      - name: Bir API kapanınca sistem ayakta kalıyor
+        run: |
+          docker compose stop api-1
+          sleep 10   # Yönlendirici API'leri 5 saniyede bir kontrol eder
+
+          for attempt in 1 2 3 4 5 6; do
+            curl --silent --show-error --fail --max-time 5 --output /dev/null http://localhost:8080/health/live
+          done
+
+      - name: Hata olduysa kayıtları göster
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --tail 60
