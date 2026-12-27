@@ -1,6 +1,8 @@
 ﻿using ATRIA.Application.Features.Ai.Commands;
 using ATRIA.Application.Features.Assistant.Results;
+using ATRIA.Application.Features.Notifications.Results;
 using ATRIA.Domain.Constants;
+using ATRIA.Domain.Enums;
 using ATRIA.IntegrationTests.Setup;
 using System.Net;
 
@@ -73,6 +75,38 @@ public class AiUsageRulesTests(AtriaFixture atria)
         Assert.NotNull(receivedText);
         Assert.Contains("[gizli numara 1]", receivedText);
         Assert.DoesNotContain(nationalId, receivedText);
+    }
+
+    [Theory]
+    [InlineData(20.0, "%80")]            // 25 dolarlık hakkın yüzde 80'i
+    [InlineData(24.9999, "doldurdu")]    // İlk soruyla hak doluyor
+    public async Task ReachingTheLimit_IsReportedToTheOwnerOnlyOnce(double spentUsd, string expectedWords)
+    {
+        Visitor owner = await atria.LogInAsync(await atria.AddOwnerAsync());
+        TestCompany company = await CreateCompanyWithAiAsync();
+        await company.SpendOnAiAsync((decimal)spentUsd);
+        Visitor employee = await atria.LogInAsync(await company.AddPersonAsync());
+
+        await AskAsync(employee, "Sınıra yaklaşırken birinci soru");
+        await AskAsync(employee, "Sınıra yaklaşırken ikinci soru");
+
+        NotificationResult alert = Assert.Single(await owner.OpenBellAsync(), notification =>
+            notification.Kind == NotificationKind.OwnerAiLimit && notification.Title.StartsWith($"{company.Name} "));
+        Assert.Contains(expectedWords, alert.Title);
+    }
+
+    [Fact]
+    public async Task BrokenMainModel_IsReplacedByTheFallback_AndOwnerIsTold()
+    {
+        Visitor owner = await atria.LogInAsync(await atria.AddOwnerAsync());
+        TestCompany company = await CreateCompanyWithAiAsync();
+        Visitor employee = await atria.LogInAsync(await company.AddPersonAsync());
+
+        ApiResponse<AssistantAnswerResult> answer = await AskAsync(employee, $"{SpyAiProvider.BreaksMainModel} yine de cevap ver");
+
+        // Kişi arızayı fark etmez: cevabı yedek model verdi (failover)
+        Assert.Equal(HttpStatusCode.OK, answer.Status);
+        Assert.Single(await owner.OpenBellAsync(), notification => notification.Kind == NotificationKind.OwnerAiProblem);
     }
 
     // Uygulama sahibi açmış, müdürü kabul etmiş: yapay zekâ çalışıyor

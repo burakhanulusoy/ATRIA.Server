@@ -1,4 +1,6 @@
 ﻿using ATRIA.Application.Contracts.Infrastructure;
+using ATRIA.Application.Features.Ai.Helpers;
+using ATRIA.Domain.Enums;
 using System.Collections.Concurrent;
 
 namespace ATRIA.IntegrationTests.Setup;
@@ -7,6 +9,9 @@ namespace ATRIA.IntegrationTests.Setup;
 // Bu tür sahteye mühendislikte "spy" denir.
 public sealed class SpyAiProvider : IAiProvider
 {
+    // Soruda bu ifade varsa ana model o istekte cevap vermez
+    public const string BreaksMainModel = "[ana model bozuk]";
+
     // Asistan ilk istekte mesajın türünü sorar. "Thanks" cevabını kod yazar, ikinci bir istek gerekmez.
     private const string Answer = """{ "intent": "Thanks", "search": "", "question": "", "from": "", "to": "" }""";
 
@@ -20,6 +25,12 @@ public sealed class SpyAiProvider : IAiProvider
     public Task<AiReply<string>> GenerateAsync(
         string apiKey, string model, AiGenerationRequest request, CancellationToken cancellationToken = default)
     {
+
+        if (request.Content.Contains(BreaksMainModel) && model == AiModelDefaults.MainFor(AiJob.Assistant).Name)
+        {
+            throw new AiProviderException(AiFailureKind.Busy);
+        }
+
         receivedTexts.Enqueue(request.Content);
         return Task.FromResult(new AiReply<string>(Answer, Usage));
     }

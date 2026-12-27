@@ -11,6 +11,7 @@ public sealed class TestCompany(AtriaApi api, Company company, Guid channelId)
 {
     public Guid Id { get { return company.Id; } }
     public string Code { get { return company.Code; } }
+    public string Name { get { return company.Name; } }
     public Guid ChannelId { get { return channelId; } }
 
     public Task<TestPerson> AddPersonAsync(
