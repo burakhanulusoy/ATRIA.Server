@@ -1,11 +1,7 @@
-@ATRIA.API_HostAddress = http://localhost:5125
+@host = http://localhost:5125
 
-GET {{ATRIA.API_HostAddress}}/openapi/v1.json
-Accept: application/json
+### API ayakta mı? Cevap: Healthy
+GET {{host}}/health/live
 
-###
-
-GET {{ATRIA.API_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
+### API tarifi (sadece geliştirmede). Ekranı: http://localhost:5125/scalar
+GET {{host}}/openapi/v1.json
