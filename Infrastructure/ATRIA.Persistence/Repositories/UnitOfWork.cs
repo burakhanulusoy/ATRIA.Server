@@ -1,5 +1,6 @@
 ﻿using ATRIA.Application.Contracts.Persistence;
 using ATRIA.Persistence.Context;
+using Microsoft.EntityFrameworkCore;
 
 namespace ATRIA.Persistence.Repositories;
 
@@ -32,4 +33,21 @@ public class UnitOfWork(AppDbContext context) : IUnitOfWork
         // Commit edilmemiş transaction kapanırken (dispose) PostgreSQL bütün değişiklikleri KENDİSİ GERİ ALIR (rollback).
         // Exception da yukarı (GlobalExceptionHandler'a) gider, kullanıcı 500 alır; veri ise ilk haliyle kalır.
     }
+
+
+    public async Task<T> ExecuteExclusivelyAsync<T>(string key, Func<Task<T>> operation, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+        // PostgreSQL'in kilidi (advisory lock): hiçbir satırı ya da tabloyu kilitlemez, sadece aynı anahtarı isteyen bekler.
+        // Transaction bitince (onay, geri alma ya da API'nin çökmesi) kendiliğinden bırakılır, unutulan kilit kalmaz.
+        await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+
+        T result = await operation();
+        await transaction.CommitAsync(cancellationToken);
+
+        return result;
+    }
+
+
 }

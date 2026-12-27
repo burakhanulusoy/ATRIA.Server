@@ -38,6 +38,28 @@ public class CreateLeaveRequestHandler(
             return BaseResult<LeaveRequestResult>.NotFound("Kullanıcı bulunamadı.");
         }
 
+        // Kontroller ve kayıt aynı kilidin içinde: çift tıklanan ya da iki sekmeden gelen talepler sırayla işlenir,
+        // ikincisi birincinin kaydettiği talebi görür. Bildirim kilidin dışında: e-posta yazılırken kimse beklemesin.
+        (LeaveRequest? leave, BaseResult<LeaveRequestResult>? error) = await unitOfWork.ExecuteExclusivelyAsync(
+            LeaveLocks.ForBalanceOf(userId), () => CheckAndSaveAsync(request, user, companyId, cancellationToken), cancellationToken);
+
+        if (leave is null)
+        {
+            return error!;
+        }
+
+        // BİLDİRİM: ilk onaylayıcıya e-posta (kuyruktan) ve canlı sinyal
+        await notifications.NotifySubmittedAsync(leave, user);
+
+        return BaseResult<LeaveRequestResult>.Success(mapper.Map<LeaveRequestResult>(leave));
+    }
+
+    // Talep açılabiliyorsa kaydeder ve Leave döner; açılamıyorsa Error doludur
+    private async Task<(LeaveRequest? Leave, BaseResult<LeaveRequestResult>? Error)> CheckAndSaveAsync(
+        CreateLeaveRequestCommand request, AppUser user, Guid companyId, CancellationToken cancellationToken)
+    {
+        Guid userId = user.Id;
+
         // ---------- 0) BEKLEYEN TALEP SINIRI: aynı anda en fazla N bekleyen talep (şirket ayarı, varsayılan 3) ----------
         // Onaylanan, reddedilen ve iptal edilenler sayılmaz; sadece yönetici ya da İK adımında bekleyenler.
         Company company = (await companyRepository.GetByIdAsync(companyId))!;
@@ -47,14 +69,14 @@ public class CreateLeaveRequestHandler(
 
         if (pendingCount >= company.MaxPendingLeaveRequests)
         {
-            return BaseResult<LeaveRequestResult>.Conflict(
-                $"Aynı anda en fazla {company.MaxPendingLeaveRequests} bekleyen talebiniz olabilir. Yenisini açmak için birinin sonuçlanmasını bekleyin ya da birini geri çekin.");
+            return (null, BaseResult<LeaveRequestResult>.Conflict(
+                $"Aynı anda en fazla {company.MaxPendingLeaveRequests} bekleyen talebiniz olabilir. Yenisini açmak için birinin sonuçlanmasını bekleyin ya da birini geri çekin."));
         }
 
         // ---------- 1) TARİH: yıllık ve mazeret geçmişe alınamaz (hastalık alınabilir, rapor sonradan gelir) ----------
         if (request.Type != LeaveType.Sick && request.StartDate < LeaveRules.TodayInTurkey())
         {
-            return BaseResult<LeaveRequestResult>.Fail("StartDate", "Yıllık ve mazeret izni geçmiş bir tarih için alınamaz.", ErrorType.Validation);
+            return (null, BaseResult<LeaveRequestResult>.Fail("StartDate", "Yıllık ve mazeret izni geçmiş bir tarih için alınamaz.", ErrorType.Validation));
         }
 
         // ---------- 2) GÜN SAYISI: hafta sonu ve şirket tatilleri hariç ----------
@@ -63,7 +85,7 @@ public class CreateLeaveRequestHandler(
 
         if (days == 0)
         {
-            return BaseResult<LeaveRequestResult>.Fail("StartDate", "Seçilen tarihlerde iş günü yok (hafta sonu ya da tatil).", ErrorType.Validation);
+            return (null, BaseResult<LeaveRequestResult>.Fail("StartDate", "Seçilen tarihlerde iş günü yok (hafta sonu ya da tatil).", ErrorType.Validation));
         }
 
         // ---------- 3) ÇAKIŞMA: bekleyen ya da onaylı bir izinle tarihleri kesişiyor mu? ----------
@@ -75,7 +97,7 @@ public class CreateLeaveRequestHandler(
 
         if (overlapping.Any(l => !IsComplementaryHalfDay(l, request)))
         {
-            return BaseResult<LeaveRequestResult>.Conflict("Bu tarihlerde bekleyen ya da onaylı bir izniniz var.");
+            return (null, BaseResult<LeaveRequestResult>.Conflict("Bu tarihlerde bekleyen ya da onaylı bir izniniz var."));
         }
 
         // ---------- 4) BAKİYE: yıllık izinde bakiye, mazerette şirketin yıllık sınırı ----------
@@ -85,12 +107,12 @@ public class CreateLeaveRequestHandler(
 
             if (request.Type == LeaveType.Annual && days > balance.Available)
             {
-                return BaseResult<LeaveRequestResult>.Fail("Days", $"Yıllık izin bakiyeniz yetersiz. Bu talep {days:0.#} gün, kullanılabilir bakiyeniz {balance.Available:0.#} gün.", ErrorType.Validation);
+                return (null, BaseResult<LeaveRequestResult>.Fail("Days", $"Yıllık izin bakiyeniz yetersiz. Bu talep {days:0.#} gün, kullanılabilir bakiyeniz {balance.Available:0.#} gün.", ErrorType.Validation));
             }
 
             if (request.Type == LeaveType.Excuse && days > balance.ExcuseAvailable)
             {
-                return BaseResult<LeaveRequestResult>.Fail("Days", $"Mazeret izni sınırını aşıyor. Bu talep {days:0.#} gün, bu yıl kalan mazeret hakkınız {balance.ExcuseAvailable:0.#} gün.", ErrorType.Validation);
+                return (null, BaseResult<LeaveRequestResult>.Fail("Days", $"Mazeret izni sınırını aşıyor. Bu talep {days:0.#} gün, bu yıl kalan mazeret hakkınız {balance.ExcuseAvailable:0.#} gün.", ErrorType.Validation));
             }
         }
 
@@ -118,10 +140,7 @@ public class CreateLeaveRequestHandler(
         leaveRepository.Add(leave);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // ---------- 7) BİLDİRİM: ilk onaylayıcıya e-posta (kuyruktan) ve canlı sinyal ----------
-        await notifications.NotifySubmittedAsync(leave, user);
-
-        return BaseResult<LeaveRequestResult>.Success(mapper.Map<LeaveRequestResult>(leave));
+        return (leave, null);
     }
 
     // Aynı güne biri sabah biri öğleden sonra iki yarım gün izni çakışma sayılmaz
