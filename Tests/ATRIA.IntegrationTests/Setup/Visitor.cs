@@ -82,6 +82,21 @@ public sealed class Visitor
         return await ReadAsync<T>(response);
     }
 
+    // Dosya yükler (form-data). contentType: tarayıcının SÖYLEDİĞİ tür; dosyanın içi başka bir şey olabilir.
+    public async Task<ApiResponse<T>> UploadAsync<T>(
+        string path, byte[] file, string fileName, string contentType, string fieldName, string fieldValue)
+    {
+        var fileContent = new ByteArrayContent(file);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+
+        using var form = new MultipartFormDataContent();
+        form.Add(fileContent, "file", fileName);
+        form.Add(new StringContent(fieldValue), fieldName);
+
+        using HttpResponseMessage response = await client.PostAsync(path, form);
+        return await ReadAsync<T>(response);
+    }
+
     // ---------- GİRİŞ ----------
 
     // 1. adım: şirket kodu, kullanıcı adı ve şifre. password verilmezse kişinin kendi şifresi.

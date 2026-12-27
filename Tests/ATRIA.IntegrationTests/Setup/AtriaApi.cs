@@ -17,6 +17,10 @@ public sealed class AtriaApi(IReadOnlyDictionary<string, string> settings) : Web
     // SMS'le gidecek kodlar buraya düşer, testler buradan okur
     public FakeCodeSender Codes { get; } = new();
 
+    // Depoya yüklenen belgeler ve yapay zekâya giden istekler
+    public FakeDocumentStorage Documents { get; } = new();
+    public SpyAiProvider Ai { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(EnvironmentName);
@@ -32,6 +36,9 @@ public sealed class AtriaApi(IReadOnlyDictionary<string, string> settings) : Web
         {
             services.AddSingleton<IVerificationCodeSender>(Codes);
             services.AddSingleton<ITurnstileVerifier, FakeTurnstileVerifier>();
+            services.AddSingleton<ILiveKitService, FakeLiveKit>();
+            services.AddSingleton<IDocumentStorage>(Documents);
+            services.AddSingleton<IAiProvider>(Ai);
 
             RemoveHealthChecks(services);
         });
