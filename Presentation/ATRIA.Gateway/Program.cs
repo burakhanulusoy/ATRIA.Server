@@ -15,6 +15,13 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
 
+
+    // Docker'da çalışırken ngrok'un isteği localhost'tan değil Docker'ın ağından gelir; o adrese de inanılır
+    foreach (string network in builder.Configuration.GetSection("TrustedProxies").Get<string[]>() ?? [])
+    {
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+    }
+
     if (cloudflareEnabled)
     {
         options.ForwardedForHeaderName = "CF-Connecting-IP";

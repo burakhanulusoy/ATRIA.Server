@@ -1,0 +1,22 @@
+# Docker'a HİÇ gönderilmeyecekler: image küçük kalsın, içine sır ya da eski derleme karışmasın
+
+# Sırlar
+**/.env
+**/secrets.json
+**/Secrets.json
+
+# Bilgisayardaki derleme çıktıları (Windows için derlenmiş, container Linux)
+**/bin
+**/obj
+**/logs
+
+# Image'da işi olmayanlar
+.git
+.github
+.vs
+**/*.user
+**/Dockerfile
+Tests
+deploy
+scripts
+*.md

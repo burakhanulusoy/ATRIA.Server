@@ -75,6 +75,14 @@ try
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+
+        // Yönlendirici bu bilgisayarda değilse (Docker'da ayrı container) onun ağına da inanılır
+        foreach (string network in builder.Configuration.GetSection("TrustedProxies").Get<string[]>() ?? [])
+        {
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+        }
+
     });
 
 
@@ -99,6 +107,14 @@ try
 
 
     var app = builder.Build();
+
+
+    // "--migrate": tabloları günceller ve kapanır, API açılmaz (Docker'da ayrı bir container)
+    if (args.Contains(DatabaseMigration.Argument))
+    {
+        await app.MigrateDatabaseAsync();
+        return;
+    }
 
     // ================= BAŞLANGIÇ VERİLERİ =================
 
