@@ -1,0 +1,171 @@
+# Atria'nın tamamı Docker'da: veritabanı, Redis, LiveKit, iki API ve yönlendirici.
+# İlk hazırlık:  .env.example'daki değerlerle .env dosyası oluşturulur (.env GitHub'a GİTMEZ).
+# Çalıştırma (ana klasörde):  docker compose up -d --build     Tek adres: http://localhost:8080
+# Kapatmadan güncelleme:      .\scripts\update-docker.ps1      (API'leri sırayla yeniler)
+# Durum ve kayıtlar:          docker compose ps      docker compose logs -f api-1
+# Kapatma:                    docker compose down    (veritabanı silinmez; "down -v" veritabanını da SİLER)
+#
+# Açılış sırası: postgres > migrate (tabloları kurar, kapanır) > api-1 > api-2 > gateway
+# LiveKit kapıları deploy/livekit ile aynı: ikisi birlikte açılamaz, önce "docker stop atria-livekit".
+name: atria
+
+# İki API'nin ve tabloları kuran container'ın ortak tarifi
+x-api: &api
+  image: atria-api
+  pull_policy: never          # Bu image internetten inmez, aşağıdaki migrate üretir
+  environment:
+    ASPNETCORE_ENVIRONMENT: Development
+    ConnectionStrings__PostgreSql: Host=postgres;Port=5432;Database=atria;Username=atria;Password=${POSTGRES_PASSWORD:?.env dosyasında POSTGRES_PASSWORD yok}
+    Redis__Endpoint: redis:6379
+    Redis__Password: ${REDIS_PASSWORD:?.env dosyasında REDIS_PASSWORD yok}
+    LiveKit__UseCloud: "false"
+    LiveKit__ServerUrl: http://livekit:7880       # API'nin LiveKit'e gittiği yol (Docker'ın içinden)
+    LiveKit__ClientUrl: ws://localhost:7880       # Tarayıcının gittiği yol (bilgisayardan)
+    LiveKit__ApiKey: atria-dev
+    LiveKit__ApiSecret: ${LIVEKIT_API_SECRET:?.env dosyasında LIVEKIT_API_SECRET yok}
+    TrustedProxies__0: 172.30.0.100/32            # Gerçek IP'yi sadece yönlendirici bildirebilir
+    Logs__SeqUrl: http://host.docker.internal:5341   # Seq ayrı çalışır; kapalıysa API yine açılır
+    # Gerçek servisler .env'den açılır. TurkeySms gerçek SMS gönderir, OpenAi para harcar.
+    Sms__Provider: ${SMS_PROVIDER:-Log}
+    Ai__Provider: ${AI_PROVIDER:-Fake}
+    TwoFactor__Enabled: ${TWO_FACTOR_ENABLED:-false}
+    Turnstile__Enabled: ${TURNSTILE_ENABLED:-false}
+    EmailOptions__SendingDisabled: ${EMAIL_DISABLED:-true}
+  volumes:
+    # Diğer sırlar: Visual Studio'nun kullandığı Secrets.json, SADECE OKUNUR verilir, image'a girmez
+    - type: bind
+      source: ${USER_SECRETS_FILE:-${APPDATA:-}/Microsoft/UserSecrets/301a8927-1b1f-4b0b-9ecd-2788e0326051/secrets.json}
+      target: /home/app/.microsoft/usersecrets/301a8927-1b1f-4b0b-9ecd-2788e0326051/secrets.json
+      read_only: true
+      bind:
+        create_host_path: false   # Dosya yoksa Docker boş klasör açmasın, hata versin
+
+# API ve yönlendirici "ayakta mı?" kontrolü. Image'da curl yok, bash kendi başına istek atar.
+x-healthcheck: &healthcheck
+  test:
+    - CMD
+    - bash
+    - -c
+    - exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/1.1\r\nHost:localhost\r\nConnection:close\r\n\r\n' >&3 && head -n 1 <&3 | grep -q 200
+  interval: 5s
+  timeout: 3s
+  retries: 3
+  start_period: 90s           # Açılırken bu süre boyunca başarısız kontrol sayılmaz
+
+services:
+  postgres:
+    image: postgres:17.5
+    environment:
+      POSTGRES_DB: atria
+      POSTGRES_USER: atria
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}     # Sadece ilk açılışta okunur, sonra .env'de değiştirmek yetmez
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "atria", "-d", "atria"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:8
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD}
+      - --save                 # Diske yedek yazma: içindeki her şey geçici
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 256mb
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  livekit:
+    # Canlıya alırken burada sabit bir sürüm numarası yazılacak (latest yerine)
+    image: livekit/livekit-server:latest
+    command: --config /etc/livekit.yaml --node-ip 127.0.0.1
+    environment:
+      LIVEKIT_KEYS: "atria-dev: ${LIVEKIT_API_SECRET}"
+    ports:
+      - "127.0.0.1:7880:7880"        # Sinyal (WebSocket)
+      - "127.0.0.1:7881:7881"        # Medya, TCP
+      - "127.0.0.1:7882:7882/udp"    # Medya, UDP
+    volumes:
+      - ./deploy/livekit/livekit.docker.yaml:/etc/livekit.yaml:ro
+    restart: unless-stopped
+
+  # Tabloları kurar ve kapanır. Hata verirse API'ler hiç açılmaz.
+  migrate:
+    <<: *api
+    build:
+      context: .
+      dockerfile: Presentation/ATRIA.API/Dockerfile
+    command: ["--migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api-1:
+    <<: *api
+    healthcheck: *healthcheck
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    stop_grace_period: 40s       # Kapanırken eldeki istekler ve işler bitsin
+    restart: unless-stopped
+
+  api-2:
+    <<: *api
+    healthcheck: *healthcheck
+    depends_on:
+      api-1:                     # Sırayla: açılıştaki örnek veri iki kez yazılmasın
+        condition: service_healthy
+    stop_grace_period: 40s
+    restart: unless-stopped
+
+  # Dışarıya açılan tek kapı. 127.0.0.1: sadece bu bilgisayardan (tarayıcı, Postman, ngrok) ulaşılır.
+  gateway:
+    image: atria-gateway
+    build:
+      context: .
+      dockerfile: Presentation/ATRIA.Gateway/Dockerfile
+    environment:
+      TrustedProxies__0: 172.30.0.1/32            # Bu bilgisayarın Docker ağındaki adresi (ngrok buradan gelir)
+      ReverseProxy__Clusters__api__Destinations__api-1__Address: http://api-1:8080/
+      ReverseProxy__Clusters__api__Destinations__api-2__Address: http://api-2:8080/
+      ReverseProxy__Clusters__realtime__Destinations__api-1__Address: http://api-1:8080/
+      ReverseProxy__Clusters__realtime__Destinations__api-2__Address: http://api-2:8080/
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      default:
+        ipv4_address: 172.30.0.100
+    healthcheck: *healthcheck
+    depends_on:
+      api-1:
+        condition: service_healthy
+      api-2:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24   # Sabit: yukarıdaki TrustedProxies adresleri buna göre yazıldı
+          gateway: 172.30.0.1
+
+volumes:
+  postgres-data:

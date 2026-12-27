@@ -1,0 +1,27 @@
+# LiveKit sunucu ayarları, docker-compose.yml (ana klasör) için. Gizli bilgi YOK: anahtarlar .env'den gelir.
+# livekit.yaml ile tek farkı webhook adresi: burada API bilgisayarda değil, Docker'ın içinde.
+port: 7880
+bind_addresses:
+  - "0.0.0.0"              # Konteyner içinde bütün arayüzlerden dinle (Docker port yönlendirmesi için şart)
+
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false   # Geliştirmede dış IP aranmaz; adres docker-compose.yml'deki --node-ip
+
+room:
+  # Bu değerler, API odayı açarken (CreateRoom) her oda için ayrıca verilir; burası güvenlik ağı.
+  empty_timeout: 300       # Açılan odaya 5 dakika kimse girmezse kapat
+  departure_timeout: 300   # Son kişi çıktıktan sonra 5 dakika bekle, kimse dönmezse kapat (proje kuralı)
+  max_participants: 50     # Bir odaya en fazla (proje kuralı); toplantının kendi kapasitesini API kontrol eder
+  auto_create: false       # Odaları SADECE API açar. Elinde eski bilet kalan biri, biten bir toplantının odasını yeniden açamaz.
+
+# LiveKit odada bir şey olunca (biri girdi, çıktı, oda kapandı) API'ye haber verir.
+# Yönlendiriciden geçer: API'lerden biri kapalıysa haber diğerine gider.
+webhook:
+  api_key: atria-dev       # İsteği imzalamak için kullanılan anahtarın ADI (gizlisi .env'de)
+  urls:
+    - http://gateway:8080/api/meetings/livekit-webhook
+
+logging:
+  level: info
