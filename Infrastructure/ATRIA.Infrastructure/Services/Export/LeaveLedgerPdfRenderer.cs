@@ -25,7 +25,7 @@ public class LeaveLedgerPdfRenderer : ILeaveLedgerPdfRenderer
             {
                 page.Size(PageSizes.A4);
                 page.Margin(36);
-                page.DefaultTextStyle(style => style.FontFamily(Fonts.Lato).FontSize(9.5f).FontColor(Dark));
+                page.DefaultTextStyle(style => style.FontFamily("Lato").FontSize(9.5f).FontColor(Dark));
 
                 page.Header().Element(header => ComposeReportHeader(header, document.CompanyName, document.CompanyLogo, "Yıllık İzin Defteri"));
                 page.Content().PaddingVertical(14).Column(column =>
