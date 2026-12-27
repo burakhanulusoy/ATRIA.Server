@@ -62,17 +62,17 @@ Uygulamayı telefonda ya da başka bir bilgisayarda denemek içindir. ngrok, Gat
 | `.\scripts\start-dev.ps1` | `ngrok http 5200` |
 | `docker compose up -d` | `ngrok http 8080` |
 
-**Görüntülü toplantı da denenecekse LiveKit Cloud gerekir.** ngrok web isteklerini taşır, görüntü ve sesi taşımaz; bilgisayardaki LiveKit'e dışarıdan ulaşılamaz. Docker kurulumu her zaman kendi LiveKit'ini kullandığı için bu deneme `start-dev.ps1` ile yapılır:
+**Görüntülü toplantı da denenecekse LiveKit Cloud gerekir.** ngrok web isteklerini taşır, görüntü ve sesi taşımaz; bilgisayardaki LiveKit'e dışarıdan ulaşılamaz.
 
 1. User secrets'a LiveKit Cloud projesinin bilgilerini ekleyin:
    ```json
-   "LiveKit:UseCloud": true,
    "LiveKit:Cloud:Url": "wss://PROJE.livekit.cloud",
    "LiveKit:Cloud:ApiKey": "YAZ",
    "LiveKit:Cloud:ApiSecret": "YAZ"
    ```
-2. LiveKit panelinde **Automatically create rooms on participant join** ayarını kapatın. Odaları sadece API açmalıdır.
-3. Panelde **Settings > Webhooks** bölümüne `https://NGROK-ADRESI/api/meetings/livekit-webhook` adresini ekleyin, imza için aynı API anahtarını seçin.
+2. LiveKit Cloud'u açıp Atria'yı yeniden başlatın. `start-dev.ps1` için user secrets'a `"LiveKit:UseCloud": true`, Docker için `.env` dosyasına `LIVEKIT_CLOUD=true` yazılır.
+3. LiveKit panelinde **Automatically create rooms on participant join** ayarını kapatın. Odaları sadece API açmalıdır.
+4. Panelde **Settings > Webhooks** bölümüne `https://NGROK-ADRESI/api/meetings/livekit-webhook` adresini ekleyin, imza için aynı API anahtarını seçin.
 
 Açmadan önce:
 
@@ -81,7 +81,7 @@ Açmadan önce:
 - API belgesi ve `/dev` sayfaları geliştirme ortamında açıktır. Adresi sadece tanıdığınız kişilere verin.
 - LiveKit Cloud açıkken görüntü ve ses LiveKit'in sunucularından geçer.
 
-Deneme bitince ngrok'u kapatın ve `LiveKit:UseCloud` ayarını `false` yapın.
+Deneme bitince ngrok'u kapatın ve LiveKit Cloud ayarını yeniden `false` yapın.
 
 ## Ayarlar
 
@@ -97,7 +97,7 @@ Okunma sırası: `appsettings.json`, `appsettings.Development.json`, user secret
 | `MessageEncryption:Keys` | Şifreli içerik. 32 bayt, Base64. **Kaybolursa şifreli içerik bir daha açılamaz** | Evet |
 | `DevSeed:Password` | Örnek hesapların şifresi | Geliştirmede |
 | `LiveKit:ApiSecret` | Toplantı bileti ve webhook imzası | Evet |
-| `LiveKit:Cloud` | LiveKit Cloud adresi ve anahtarları (`Url`, `ApiKey`, `ApiSecret`) | `LiveKit:UseCloud` `true` ise |
+| `LiveKit:Cloud` | LiveKit Cloud adresi ve anahtarları (`Url`, `ApiKey`, `ApiSecret`) | `LiveKit:UseCloud` | `true` ise LiveKit Cloud kullanılır. Docker'da `.env` içindeki `LIVEKIT_CLOUD` | Seçime bağlı |
 | `AwsS3`, `AzureBlobStorage` | Belge, sohbet dosyası ve fotoğraf deposu | Bölüm bulunmalı. Dosya işlemleri için gerçek değer gerekir |
 | `Redis:Endpoint`, `Redis:Password` | Ortak bellek. Boşsa Redis kapalıdır | Birden çok API varsa evet |
 | `EmailOptions` | SMTP hesabı | E-posta açıksa |
