@@ -4,6 +4,7 @@ Kurulum, ayarlar, zamanlanmış işler, izleme ve güncelleme. Docker ile ilk a�
 
 - [Docker ile günlük kullanım](#docker-ile-günlük-kullanım)
 - [Visual Studio ile çalıştırma](#visual-studio-ile-çalıştırma)
+- [Dışarıya açma (ngrok)](#dışarıya-açma-ngrok)
 - [Ayarlar](#ayarlar)
 - [Zamanlanmış işler](#zamanlanmış-işler)
 - [Sistemi izleme](#sistemi-izleme)
@@ -52,6 +53,36 @@ Geliştirme ve hata ayıklama için. Gerekenler: .NET 11 SDK, PostgreSQL 17, Doc
 
 `deploy/livekit` ile ana klasördeki Compose aynı kapıları kullanır, ikisi birlikte açılamaz. Geçiş için `docker stop atria-livekit` ve `docker compose down` yeterlidir.
 
+## Dışarıya açma (ngrok)
+
+Uygulamayı telefonda ya da başka bir bilgisayarda denemek içindir. ngrok, Gateway'in önüne geçici bir `https` adresi koyar. Canlı ortamın yerine geçmez.
+
+| Atria nasıl açıldı? | Komut |
+|---|---|
+| `.\scripts\start-dev.ps1` | `ngrok http 5200` |
+| `docker compose up -d` | `ngrok http 8080` |
+
+**Görüntülü toplantı da denenecekse LiveKit Cloud gerekir.** ngrok web isteklerini taşır, görüntü ve sesi taşımaz; bilgisayardaki LiveKit'e dışarıdan ulaşılamaz. Docker kurulumu her zaman kendi LiveKit'ini kullandığı için bu deneme `start-dev.ps1` ile yapılır:
+
+1. User secrets'a LiveKit Cloud projesinin bilgilerini ekleyin:
+   ```json
+   "LiveKit:UseCloud": true,
+   "LiveKit:Cloud:Url": "wss://PROJE.livekit.cloud",
+   "LiveKit:Cloud:ApiKey": "YAZ",
+   "LiveKit:Cloud:ApiSecret": "YAZ"
+   ```
+2. LiveKit panelinde **Automatically create rooms on participant join** ayarını kapatın. Odaları sadece API açmalıdır.
+3. Panelde **Settings > Webhooks** bölümüne `https://NGROK-ADRESI/api/meetings/livekit-webhook` adresini ekleyin, imza için aynı API anahtarını seçin.
+
+Açmadan önce:
+
+- `Hangfire:AllowLocalRequests` ayarını `false` yapın. Panel o zaman bu bilgisayardan da giriş ister.
+- Örnek hesapların hepsi aynı şifreyi kullanır. Şifreyi kimseyle paylaşmayın, deneyecek kişiye ayrı hesap açın.
+- API belgesi ve `/dev` sayfaları geliştirme ortamında açıktır. Adresi sadece tanıdığınız kişilere verin.
+- LiveKit Cloud açıkken görüntü ve ses LiveKit'in sunucularından geçer.
+
+Deneme bitince ngrok'u kapatın ve `LiveKit:UseCloud` ayarını `false` yapın.
+
 ## Ayarlar
 
 Okunma sırası: `appsettings.json`, `appsettings.Development.json`, user secrets, ortam değişkenleri. Sonra gelen öncekini ezer. Ortam değişkeninde iki nokta yerine iki alt çizgi yazılır: `Redis__Endpoint`.
@@ -66,6 +97,7 @@ Okunma sırası: `appsettings.json`, `appsettings.Development.json`, user secret
 | `MessageEncryption:Keys` | Şifreli içerik. 32 bayt, Base64. **Kaybolursa şifreli içerik bir daha açılamaz** | Evet |
 | `DevSeed:Password` | Örnek hesapların şifresi | Geliştirmede |
 | `LiveKit:ApiSecret` | Toplantı bileti ve webhook imzası | Evet |
+| `LiveKit:Cloud` | LiveKit Cloud adresi ve anahtarları (`Url`, `ApiKey`, `ApiSecret`) | `LiveKit:UseCloud` `true` ise |
 | `AwsS3`, `AzureBlobStorage` | Belge, sohbet dosyası ve fotoğraf deposu | Bölüm bulunmalı. Dosya işlemleri için gerçek değer gerekir |
 | `Redis:Endpoint`, `Redis:Password` | Ortak bellek. Boşsa Redis kapalıdır | Birden çok API varsa evet |
 | `EmailOptions` | SMTP hesabı | E-posta açıksa |

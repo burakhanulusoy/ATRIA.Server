@@ -59,7 +59,7 @@ flowchart LR
     end
     A --> P[("PostgreSQL<br/>veri ve iş kuyruğu")]
     A --> R[("Redis<br/>ortak bellek")]
-    A --> D["Dış servisler<br/>S3, Azure Blob, SMTP,<br/>SMS, OpenAI"]
+    A --> D["Dış servisler<br/>TurkeySMS, Turnstile, OpenAI,<br/>AWS S3, Azure Blob, SMTP"]
 ```
 
 Kod **Onion Architecture** ile katmanlara ayrılmıştır: iş kuralları veritabanını ve dış servisleri tanımaz, sadece arayüzlerini bilir. Her işlem bir komut ya da sorgudur (**CQRS**, MediatR). Uygulama tek parça yayımlanır, içi 25 özellik modülüne bölünmüştür (**modular monolith**).
@@ -74,6 +74,20 @@ Kod **Onion Architecture** ile katmanlara ayrılmıştır: iş kuralları verita
 | Belge üretimi | QuestPDF, ClosedXML |
 | İzleme | Serilog, Seq, .NET Health Checks |
 | Test ve teslim | xUnit v3, Testcontainers, Docker Compose, GitHub Actions |
+
+## Dış servisler
+
+| Servis | Ne için? | Denerken |
+|---|---|---|
+| **TurkeySMS** | Giriş, şifre yenileme ve numara doğrulama kodları | Sahtesi çalışır, SMS gitmez |
+| **Cloudflare Turnstile** | Giriş, "Şifremi unuttum" ve destek formunda bot kontrolü | Kapalı |
+| **LiveKit** | Görüntülü toplantı ve birebir arama | Docker'da kendi sunucumuz. Tek ayarla **LiveKit Cloud**'a geçilir |
+| **AWS S3** | Özlük belgeleri ve sohbet dosyaları | Kendi hesabınız gerekir |
+| **Azure Blob Storage** | Profil fotoğrafları ve şirket logoları | Kendi hesabınız gerekir |
+| **OpenAI** | Konuşmayı yazıya çevirme, toplantı özeti, Asistan | Sahtesi çalışır, ücret oluşmaz |
+| **SMTP** (Gmail) | Hesap, güvenlik, izin, destek ve sistem e-postaları | Kapalı |
+
+Her biri bir arayüzün arkasındadır, iş kuralları hangi firmanın kullanıldığını bilmez: [Mimari](docs/mimari.md#dış-servisler). Uygulamayı telefonda ya da başka bir bilgisayarda denemek için **ngrok** kullanılır: [İşletim](docs/isletim.md#dışarıya-açma-ngrok).
 
 ## Öne çıkan çözümler
 

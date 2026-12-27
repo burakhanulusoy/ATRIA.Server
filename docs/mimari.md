@@ -11,6 +11,9 @@ Bu belge Atria'nın sunucu tarafının nasıl çalıştığını anlatır. Seçi
 - [Arka plan işleri](#arka-plan-işleri)
 - [Yapay zekâ](#yapay-zekâ)
 - [Dosyalar](#dosyalar)
+- [Dış servisler](#dış-servisler)
+
+
 
 ## Katmanlar
 
@@ -168,3 +171,21 @@ sequenceDiagram
 ```
 
 Özlük belgeleri küçük ve hassas olduğu için API üzerinden yüklenir. Profil fotoğrafları ve logolar Azure Blob'da durur.
+
+
+## Dış servisler
+
+Application katmanı sadece arayüzü bilir, gerçek sınıf Infrastructure'dadır (**dependency inversion**). Servis değişince yeni bir sınıf yazılır, iş kuralları ve testler aynı kalır.
+
+| İş | Arayüz | Gerçek sınıf | Geliştirmede |
+|---|---|---|---|
+| SMS kodu | [`IVerificationCodeSender`](../Core/ATRIA.Application/Contracts/Infrastructure/IVerificationCodeSender.cs) | [`TurkeySmsCodeSender`](../Infrastructure/ATRIA.Infrastructure/Services/Sms/TurkeySmsCodeSender.cs) | `LogCodeSender`: kod log'a yazılır |
+| Bot kontrolü | [`ITurnstileVerifier`](../Core/ATRIA.Application/Contracts/Infrastructure/ITurnstileVerifier.cs) | [`CloudflareTurnstileVerifier`](../Infrastructure/ATRIA.Infrastructure/Services/Turnstile/CloudflareTurnstileVerifier.cs) | `DisabledTurnstileVerifier` |
+| Toplantı ve arama | [`ILiveKitService`](../Core/ATRIA.Application/Contracts/Infrastructure/ILiveKitService.cs) | [`LiveKitService`](../Infrastructure/ATRIA.Infrastructure/Services/LiveKit/LiveKitService.cs) | Aynı sınıf, Docker'daki LiveKit |
+| Özlük belgesi | [`IDocumentStorage`](../Core/ATRIA.Application/Contracts/Infrastructure/IDocumentStorage.cs) | [`S3DocumentStorage`](../Infrastructure/ATRIA.Infrastructure/Services/Storage/S3DocumentStorage.cs) | Aynı sınıf |
+| Sohbet dosyası | [`IChatAttachmentStorage`](../Core/ATRIA.Application/Contracts/Infrastructure/IChatAttachmentStorage.cs) | [`S3ChatAttachmentStorage`](../Infrastructure/ATRIA.Infrastructure/Services/Storage/S3ChatAttachmentStorage.cs) | Aynı sınıf |
+| Fotoğraf ve logo | [`IImageStorage`](../Core/ATRIA.Application/Contracts/Infrastructure/IImageStorage.cs) | [`AzureImageStorage`](../Infrastructure/ATRIA.Infrastructure/Services/Storage/AzureImageStorage.cs) | Aynı sınıf |
+| Yapay zekâ | [`IAiProvider`](../Core/ATRIA.Application/Contracts/Infrastructure/IAiProvider.cs) | [`OpenAiProvider`](../Infrastructure/ATRIA.Infrastructure/Services/Ai/OpenAiProvider.cs) | `FakeAiProvider`: hazır cevap verir |
+| E-posta | [`IEmailService`](../Core/ATRIA.Application/Contracts/Infrastructure/IEmailService.cs) | [`SmtpEmailService`](../Infrastructure/ATRIA.Infrastructure/Services/Email/SmtpEmailService.cs) | Aynı sınıf, gönderim kapatılabilir |
+
+Hangi sınıfın çalışacağını ayarlar seçer. Sahte SMS ve yapay zekâ geliştirme dışında seçilirse uygulama açılmaz. Turnstile dışındaki servislerin ayakta olup olmadığı 5 dakikada bir denenir: [İşletim](isletim.md#sistemi-izleme).
