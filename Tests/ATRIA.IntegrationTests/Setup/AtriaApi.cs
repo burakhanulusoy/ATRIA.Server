@@ -44,6 +44,13 @@ public sealed class AtriaApi(IReadOnlyDictionary<string, string> settings) : Web
         });
     }
 
+    // Bir servisi istek atmadan çalıştırır: gece işini hemen başlatmak ya da veritabanına bakmak için. Giriş yapmış kimse yoktur.
+    public async Task UseAsync<TService>(Func<TService, Task> action) where TService : notnull
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        await action(scope.ServiceProvider.GetRequiredService<TService>());
+    }
+
     // 5 dakikada bir OpenAI, S3 ve LiveKit gibi servislere bakan görev: testte internete çıkılmaz
     private static void RemoveHealthChecks(IServiceCollection services)
     {

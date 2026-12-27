@@ -1,6 +1,7 @@
 ﻿using ATRIA.Application.Base;
 using ATRIA.Application.Features.Auth.Commands;
 using ATRIA.Application.Features.Auth.Results;
+using ATRIA.Application.Features.Notifications.Results;
 using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Headers;
@@ -82,6 +83,20 @@ public sealed class Visitor
         return await ReadAsync<T>(response);
     }
 
+    public async Task<ApiResponse<T>> PutAsync<T>(string path, object body)
+    {
+        using HttpContent content = JsonContent.Create(body, body.GetType(), options: Json);
+        using HttpResponseMessage response = await client.PutAsync(path, content);
+        return await ReadAsync<T>(response);
+    }
+
+    // Zildeki bildirimler, en yeni üstte
+    public async Task<IReadOnlyList<NotificationResult>> OpenBellAsync()
+    {
+        ApiResponse<NotificationListResult> bell = await GetAsync<NotificationListResult>("/api/notifications");
+        return bell.Data.Items;
+    }
+
     // Dosya yükler (form-data). contentType: tarayıcının SÖYLEDİĞİ tür; dosyanın içi başka bir şey olabilir.
     public async Task<ApiResponse<T>> UploadAsync<T>(
         string path, byte[] file, string fileName, string contentType, string fieldName, string fieldValue)
@@ -124,6 +139,12 @@ public sealed class Visitor
 
         UseToken(secondStep.Data.AccessToken);
         return secondStep.Data;
+    }
+
+    // "Bu cihaza 30 gün güven": tarayıcı anahtarı saklar ve sonraki isteklerde gönderir
+    public void RememberDevice(string deviceToken)
+    {
+        client.DefaultRequestHeaders.Add("X-Trusted-Device", deviceToken);
     }
 
     // Kişinin telefonuna gelen son kod
