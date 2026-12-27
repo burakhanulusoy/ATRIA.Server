@@ -55,6 +55,27 @@ public class AdjustLeaveBalanceHandler(
             return BaseResult<LeaveBalanceResult>.Forbidden(message);
         }
 
+        // Kontrol ve kayıt aynı kilidin içinde: aynı anda gelen iki düzeltme ya da kişinin o an açtığı izin talebi
+        // bakiyeyi eksiye düşüremez (LeaveLocks). Bildirim kilidin dışında.
+        (LeaveBalanceAdjustment? adjustment, BaseResult<LeaveBalanceResult>? error) = await unitOfWork.ExecuteExclusivelyAsync(
+            LeaveLocks.ForBalanceOf(employee.Id), () => CheckAndSaveAsync(request, employee, companyId, userId, cancellationToken), cancellationToken);
+
+        if (adjustment is null)
+        {
+            return error!;
+        }
+
+        // GÜNCEL BAKİYE + BİLDİRİM
+        LeaveBalanceResult balance = await balanceService.GetAsync(employee.Id, companyId, request.Year);
+        await notifications.NotifyBalanceAdjustedAsync(employee, adjustment, balance);
+
+        return BaseResult<LeaveBalanceResult>.Success(balance);
+    }
+
+    // Düzeltilebiliyorsa kaydeder ve Adjustment döner; düzeltilemiyorsa Error doludur
+    private async Task<(LeaveBalanceAdjustment? Adjustment, BaseResult<LeaveBalanceResult>? Error)> CheckAndSaveAsync(
+        AdjustLeaveBalanceCommand request, AppUser employee, Guid companyId, Guid userId, CancellationToken cancellationToken)
+    {
         // ---------- 3) EKSİ DÜZELTME: bakiye eksiye düşemez ----------
         // Geçmiş bir yıl eksiltilirse fark devirle sonraki yıllara da geçer; bu yüzden düzeltilen yıldan
         // bu yıla kadar HER yıl kontrol edilir (en fazla 3 yıl).
@@ -68,9 +89,9 @@ public class AdjustLeaveBalanceHandler(
 
                 if (yearBalance.Available + request.Days < 0)
                 {
-                    return BaseResult<LeaveBalanceResult>.Fail("Days",
+                    return (null, BaseResult<LeaveBalanceResult>.Fail("Days",
                         $"Bakiye eksiye düşemez. {year} yılında kullanılabilir bakiye {LeaveFormatter.FormatDays(yearBalance.Available)}.",
-                        ErrorType.Validation);
+                        ErrorType.Validation));
                 }
             }
         }
@@ -92,7 +113,6 @@ public class AdjustLeaveBalanceHandler(
 
         adjustmentRepository.Add(adjustment);
 
-
         // İşlem kaydı: düzeltmeyle aynı SaveChanges'te yazılır. Özet: "+2 gün (2026)"
         string daysText = FormatSignedDays(adjustment.Days);
         await auditLog.AddAsync(new AuditEntry
@@ -111,16 +131,10 @@ public class AdjustLeaveBalanceHandler(
             ]
         }, cancellationToken);
 
-
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // ---------- 5) GÜNCEL BAKİYE + BİLDİRİM ----------
-        LeaveBalanceResult balance = await balanceService.GetAsync(employee.Id, companyId, request.Year);
-        await notifications.NotifyBalanceAdjustedAsync(employee, adjustment, balance);
-
-        return BaseResult<LeaveBalanceResult>.Success(balance);
+        return (adjustment, null);
     }
-
 
     // "+2 gün", "-0,5 gün" (Türkçe ondalık virgül)
     private static string FormatSignedDays(decimal days)
@@ -128,6 +142,4 @@ public class AdjustLeaveBalanceHandler(
         string sign = days > 0 ? "+" : string.Empty;
         return $"{sign}{days.ToString("0.#", CultureInfo.GetCultureInfo("tr-TR"))} gün";
     }
-
-
 }

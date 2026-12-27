@@ -15,4 +15,14 @@ public interface IUnitOfWork
     //         ... birden çok kayıt işlemi ...
     //     }, cancellationToken);
     Task ExecuteInTransactionAsync(Func<Task> operation, CancellationToken cancellationToken = default);
+
+
+
+
+    // Aynı anahtarla gelen işlemleri SIRAYA sokar: ikincisi, birincisi kaydedip bitene kadar bekler. Hangi API'ye geldikleri
+    // fark etmez, farklı anahtarlar birbirini beklemez. "Önce bak, uygunsa yaz" işlerinde (bakiye) BAKMAK da işlemin içinde olmalı.
+    // operation tek transaction'da çalışır; ExecuteInTransactionAsync'in içinden çağrılmaz.
+    Task<T> ExecuteExclusivelyAsync<T>(string key, Func<Task<T>> operation, CancellationToken cancellationToken = default);
+
+
 }
